@@ -3,6 +3,8 @@ import java.util.zip.ZipFile
 
 plugins {
     java
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.plugin.lombok)
     alias(libs.plugins.run.paper)
 }
 
@@ -12,14 +14,27 @@ base {
 
 dependencies {
     implementation(project(":cia-core"))
+    implementation(project(":cia-extension-runtime"))
     implementation(project(":cia-paper-adapter"))
     implementation(project(":cia-game-runtime"))
 
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)
+    compileOnly(libs.luckperms.api)
+    compileOnly(libs.lombok)
+    annotationProcessor(libs.lombok)
+
+    testImplementation(testFixtures(project(":cia-paper-api")))
+    testImplementation(libs.paper.api)
+    testCompileOnly(libs.lombok)
+    testAnnotationProcessor(libs.lombok)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+kotlinLombok {
+    lombokConfigurationFile(rootProject.file("lombok.config"))
 }
 
 val bundledModulePaths = listOf(
@@ -30,7 +45,6 @@ val bundledModulePaths = listOf(
     ":cia-extension-api",
     ":cia-extension-runtime",
     ":cia-kotlin-api",
-    ":cia-content-dsl",
     ":cia-core"
 )
 val defaultContentExtensionJar = project(":cia-default-content").tasks.named<Jar>("jar")
@@ -47,12 +61,7 @@ val runtimeLibraries = listOf(
 tasks.jar {
     for (modulePath in bundledModulePaths) {
         val module = project(modulePath)
-        from(module.extensions.getByType<SourceSetContainer>().named("main").map { it.output }) {
-            exclude(
-                "META-INF/services/javax.annotation.processing.Processor",
-                "**/extension/processor/**"
-            )
-        }
+        from(module.extensions.getByType<SourceSetContainer>().named("main").map { it.output })
     }
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
@@ -101,7 +110,9 @@ val verifyPluginJar = tasks.register("verifyPluginJar") {
                 jar.entries()
                         .asSequence()
                         .none {
-                            it.name.startsWith("top/ourisland/creepersiarena/defaultcontent/")
+                            it.name.startsWith("top/ourisland/creepersiarena/defaultcontent/") ||
+                                    it.name.startsWith("top/ourisland/creepersiarena/api/extension/processor/") ||
+                                    it.name == "META-INF/services/javax.annotation.processing.Processor"
                         }
             )
             val metadata = requireNotNull(jar.getEntry("META-INF/cia/libraries.txt"))

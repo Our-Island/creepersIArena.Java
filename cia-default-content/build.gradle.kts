@@ -9,9 +9,9 @@ base {
 }
 
 dependencies {
-    compileOnly(project(":cia-extension-api"))
+    compileOnly(project(":cia-paper-api"))
 
-    annotationProcessor(project(":cia-extension-api"))
+    annotationProcessor(project(mapOf("path" to ":cia-paper-api", "configuration" to "metadataProcessor")))
 
     compileOnly(libs.paper.api)
 
@@ -21,7 +21,9 @@ dependencies {
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
 
-    testImplementation(project(":cia-extension-api"))
+    testImplementation(project(":cia-paper-api"))
+    testImplementation(project(":cia-game-runtime"))
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)
     testImplementation(libs.junit.jupiter)

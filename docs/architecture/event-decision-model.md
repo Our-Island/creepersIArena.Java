@@ -1,41 +1,34 @@
 # Synchronous events and serialized commands
 
-## Two-region probe
+## Event decisions
 
-The isolated test plugin created and removed ore at (0, 200, 0) and (8192, 200, 0) in a disposable
-overworld. Never run it in a user world. On Paper 26.3-273 and Folia 26.3-30 it used simulated
-players with real region schedulers, event dispatch and world writes. Each run required two
-cancellations, two accepted commands, two rejections and zero errors.
+PaperEventBridge evaluates read-only decisions from one immutable snapshot. HIGH skips cancelled
+damage and preserves friendly-fire cancellation. Resolve projectile ownership from captured IDs.
+A deferred command cannot authorize a world write that already happened.
 
-1. Read one atomic snapshot on the owning thread. Decide using IDs, phase, identity, team and
-   locally owned facts. HIGH skips cancelled damage. Cancel same-team damage and allow opposing
-   teams. At HIGHEST cancel the break, disable drops and clear experience before returning. Never
-   wait for the actor or defer cancellation to Flow.
-2. Both regions submit at revision zero before consumption starts. Neither submission waits for the
-   other region. The consumer sequences by enqueue order. Revalidate the second coordinate against
-   current state, then dispatch each removal to its owning region and report completion.
-3. After both completions, submit a duplicate coordinate from the old revision. Replace the session
-   and submit an old-session command. Neither rejection may change the new game. Order commands
-   within a session independently of regional clocks. Check EffectId and generations before
-   dispatch, before execution and on completion.
+## Steal mining
 
-## Production requirements
+The production StealGameplayListener and the isolated probe inherit the same
+[break handler](../../cia-default-content/src/main/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/mining/StealMiningListener.kt).
+HIGHEST skips cancelled events. Production ignores players outside the active game. An in-game
+break is cancelled even outside the playing phase. Only a configured redstone target suppresses
+drops and experience. The LOWEST main-hand interaction continues to check the ready button
+first and uses the same mining operation for a left click. It still receives cancelled events.
 
-Disposition.UNCHANGED preserves existing event values, including cancellation by other plugins. The
-event bridge synchronously applies event-specific fields. Decision carries only the verdict and
-optional follow-up command. The published snapshot determines PvP outcomes. Publish a complete
-revision before exposing a join or team change. Resolve projectiles by registered shooter ID without
-cross-region reads.
+Each playing phase has a separate MiningRound. A short synchronized operation verifies the
+round is open, checks the exact miner instance, team, cooldown and pending coordinate, then
+credits one point and starts the cooldown. No world access, feedback or actor wait occurs
+inside that operation. Death and departure revoke the miner. The block owner checks the
+material and performs feedback, rest interruption, AIR replacement and sound in that order.
+The claim stays pending until the handler exits, including during reentrant events. A fresh ore
+at the same location may be mined later. If feedback or removal throws, keep the earlier score,
+report the failure and exclude the coordinate until the next round.
 
-Preserve LOWEST for Steal main-hand interaction and HIGHEST for breaking. The probe deferred setting
-AIR to exercise scheduling. Production must retain the original synchronous world change on the
-owning region. If exclusivity is needed, atomically validate and reserve the session, round, player
-cooldown and coordinate. Submit at most one valid command. The actor must recognize committed
-operations and score exactly once. Unauthorized commands cannot generate writes.
-
-Later rejection cannot undo damage or changes already observed by other plugins. Differences in
-blocks, feedback, scores or cancellation block listener migration. Phase 5 must exercise real
-players, competing claims, phase changes, disconnects, projectiles and downstream listeners.
+Finish closes admission and defers the winner decision until pending claims have completed.
+The timeline reads the committed count directly. The probe submits observations to the actor
+to check mailbox ordering. A receipt cannot veto or duplicate an already committed score.
+MiningRoundTest races two claimants and separately races a claim with retirement and phase end.
+It covers replaced miners and failure after commitment.
 
 ## Running the isolated adapter probe
 
@@ -52,8 +45,8 @@ competing commands for one coordinate, rejection after replacement and entity re
 With `-Dcia.probePlayers=true`, connect two test clients on startup. Wait for `PLAYERS READY`
 after both clients have teleported, received messages and passed inventory and position checks.
 Disconnect both and require `OWNERSHIP PASS` after retirement of their pending tasks. Check both
-ownership log lines and inspect the server log for errors. The isolated test does not run the
-production Battle or Steal listeners.
+ownership log lines and inspect the server log for errors. The probe supplies its own game lookup and
+feedback. It does not install the production plugin.
 
 ### Verification on 26.3
 
@@ -65,5 +58,8 @@ production Battle or Steal listeners.
 Both clients joined through the server protocol. The probe sent each to a separate destination,
 checked three apples in slot zero, sent a message and waited for disconnect. Both outstanding entity
 tasks retired. PvP and break events were synthetic. The host registered ordinary listeners with
-their original priorities and cancellation flags. The check for concurrent claims covers the session
-reducer, not the production Steal scoring path.
+their original priorities and cancellation flags. Each simulated mining attempt reentered the
+handler on the same coordinate before removal. The second attempt left the block intact.
+The two connected players exercised a pre-cancelled event, blue mining, defending and cooldown
+rejection. Only one point was awarded. This isolates mining from production match setup and
+does not certify the full plugin on Folia.

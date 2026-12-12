@@ -1,5 +1,9 @@
 # Relational schema and migration
 
+Keep the current schema by default. Assess each change separately and get approval for the affected
+fields, data mapping and rollback procedure before migrating. The following proposal applies if a
+separate target is approved.
+
 Create separate tables under a configurable prefix such as cia_next_. Stop on table or index
 collisions. Map all 99 baseline columns, preserving types, defaults, key order and nullability. Use
 double precision for coordinates and original epoch milliseconds for timestamps. Preserve UUIDs,
@@ -23,7 +27,7 @@ commits on MySQL, and DOUBLE PRECISION and native booleans on PostgreSQL. Avoid 
 integer SUM behavior and implicit time zone conversion. The baseline covered an in-memory SQLite
 copy and original H2 initialization and gameplay only.
 
-## Phase 7 procedure
+## Verification for an approved migration
 
 1. Stop writes. Identify engine, version, prefix, extensions and available space. Create a
    timestamped backup with a checksum and test restoration in isolation.

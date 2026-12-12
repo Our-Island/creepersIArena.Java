@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.game.runtime
 
+import org.slf4j.Logger
 import top.ourisland.creepersiarena.game.api.*
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
@@ -82,6 +83,7 @@ class GameSessionManager(
     private val definitions: GameDefinitionRegistry,
     private val arenas: (GameModeId) -> List<ArenaId>,
     private val dispatcher: GameEffectDispatcher,
+    private val logger: Logger,
     private val hooks: SessionHooks = object : SessionHooks {},
 ) {
 
@@ -93,10 +95,10 @@ class GameSessionManager(
     fun metrics(): MailboxMetrics? =
         current.get()?.metrics()
 
-    fun active(): GameSession? =
+    fun active(): RunningSession? =
         current.get()?.takeIf { it.lifecycle == Lifecycle.ACTIVE }
 
-    suspend fun start(mode: GameModeId, arena: ArenaId? = null): GameSession =
+    suspend fun start(mode: GameModeId, arena: ArenaId? = null): RunningSession =
         lock.withLock {
             check(!closed) { "Session manager closed" }
             parent.ensureActive()
@@ -136,6 +138,7 @@ class GameSessionManager(
             context,
             definition.createSession(context),
             dispatcher,
+            logger,
             hooks
         )
 

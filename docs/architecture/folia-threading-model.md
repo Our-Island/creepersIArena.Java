@@ -40,7 +40,8 @@ on the event thread.
 
 ## Production integration gate
 
-Gradle checks production bytecode for direct scheduler dependencies in core and Default Content.
+Gradle checks production bytecode for direct scheduler dependencies in core, Default Content,
+paper-api, extension-runtime and paper-plugin.
 This covers scheduler entry points only. Before enabling Folia in the production descriptor:
 
 1. Replace global reads of live players in skill, regeneration, particle and mutation loops with

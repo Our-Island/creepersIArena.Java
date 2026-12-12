@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.kotlin.api
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.slf4j.helpers.NOPLogger.NOP_LOGGER
 import top.ourisland.creepersiarena.game.api.GameSeconds
 import top.ourisland.creepersiarena.game.api.GameTicks
 import top.ourisland.creepersiarena.game.runtime.LogicalClock
@@ -18,7 +19,7 @@ class ClockAdaptersTest {
 
     @Test
     fun slowCollectorReceivesEveryDeadlineAfterCatchUp() = runTest {
-        val clock = LogicalClock()
+        val clock = LogicalClock(NOP_LOGGER)
         val ticks = async(start = CoroutineStart.UNDISPATCHED) {
             clock.pulses(GameSeconds(1)).take(3).toList()
         }
@@ -38,7 +39,7 @@ class ClockAdaptersTest {
 
     @Test
     fun cancellationRemovesWaitersAndShutdownEndsCollection() = runTest {
-        val clock = LogicalClock()
+        val clock = LogicalClock(NOP_LOGGER)
         val deadline = clock.deadline(GameSeconds(2))
         val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
             clock.waitUntil(deadline)

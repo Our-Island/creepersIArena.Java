@@ -7,9 +7,9 @@ import top.ourisland.creepersiarena.api.economy.cosmetic.CosmeticSlot;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmetic;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticRegistry;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
-import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
+import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 
 import java.util.Collection;
 

@@ -4,9 +4,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.economy.store.*;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
-import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
+import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;

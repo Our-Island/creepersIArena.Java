@@ -1,10 +1,9 @@
 package top.ourisland.creepersiarena.game.runtime
 
-import top.ourisland.creepersiarena.game.api.Envelope
-import top.ourisland.creepersiarena.game.api.Outcome
-import top.ourisland.creepersiarena.game.api.Receipt
-import java.util.concurrent.CompletableFuture
+import top.ourisland.creepersiarena.game.api.*
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.channels.Channel
 
 data class MailboxMetrics(
@@ -14,9 +13,9 @@ data class MailboxMetrics(
     val rejected: Long
 )
 
-internal class Pending(val input: Envelope) {
+internal class Pending(val input: Envelope, val completion: Boolean = false) {
 
-    val result = CompletableFuture<Receipt>()
+    val result = CompletableDeferred<Receipt>()
     val enqueued = System.nanoTime()
 
 }
@@ -26,18 +25,34 @@ internal class SessionMailbox(private val revision: () -> Long) {
     private val queued = LinkedHashSet<Pending>()
     private val rejected = AtomicLong()
     private var peak = 0
-    private val channel = Channel(Channel.UNLIMITED, onUndeliveredElement = ::reject)
+    private val channel = Channel<Pending>(1024, onUndeliveredElement = ::reject)
 
-    fun offer(input: Envelope): CompletableFuture<Receipt> {
+    fun offer(input: Envelope): Deferred<Receipt> {
         val item = Pending(input)
+        val result = synchronized(queued) {
+            queued.add(item)
+            channel.trySend(item).also {
+                if (it.isFailure) queued.remove(item)
+                peak = maxOf(peak, queued.size)
+            }
+        }
 
+        if (result.isFailure) {
+            rejected.incrementAndGet()
+            val outcome = if (result.isClosed) Outcome.CLOSED else Outcome.BUSY
+            item.result.complete(Receipt(outcome, revision()))
+        }
+
+        return item.result
+    }
+
+    suspend fun deliver(input: Envelope) {
+        val item = Pending(input, completion = true)
         synchronized(queued) {
             queued.add(item)
             peak = maxOf(peak, queued.size)
         }
-
-        if (!channel.trySend(item).isSuccess) reject(item)
-        return item.result
+        channel.send(item)
     }
 
     suspend fun receive(): Pending =
@@ -45,7 +60,7 @@ internal class SessionMailbox(private val revision: () -> Long) {
             synchronized(queued) { queued.remove(item) }
         }
 
-    fun reject(item: Pending) {
+    private fun reject(item: Pending) {
         synchronized(queued) { queued.remove(item) }
         rejected.incrementAndGet()
         item.result.complete(Receipt(Outcome.CLOSED, revision()))

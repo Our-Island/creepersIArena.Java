@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.game.runtime
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.slf4j.helpers.NOPLogger.NOP_LOGGER
 import top.ourisland.creepersiarena.game.api.GameSeconds
 import top.ourisland.creepersiarena.game.api.GameTicks
 import kotlin.time.Duration.Companion.seconds
@@ -13,7 +14,7 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
-private class FakeGameClock(val clock: LogicalClock = LogicalClock()) {
+private class FakeGameClock(val clock: LogicalClock = LogicalClock(NOP_LOGGER)) {
 
     fun advance(ticks: Int) =
         repeat(ticks) { clock.advance(1) }
@@ -25,7 +26,7 @@ class LogicalClockTest {
     @Test
     fun slowServerPulsesOnlyAffectMetrics() {
         val time = TestTimeSource()
-        val clock = LogicalClock(time)
+        val clock = LogicalClock(NOP_LOGGER, time)
 
         clock.pulse(1.0, 5) {}
         time += 4.seconds
@@ -90,7 +91,7 @@ class LogicalClockTest {
 
     @Test
     fun rotationPreservesRemainderAndPublishesEveryIntermediateStep() {
-        val clock = LogicalClock()
+        val clock = LogicalClock(NOP_LOGGER)
         val events = mutableListOf<Long>()
 
         clock.every(GameSeconds(1)) { events += it.value }.use {
@@ -106,7 +107,7 @@ class LogicalClockTest {
 
     @Test
     fun deadlinesDoNotWrapOrSurviveShutdown() {
-        val clock = LogicalClock()
+        val clock = LogicalClock(NOP_LOGGER)
         val pending = clock.await(GameSeconds(2))
         clock.pulse(1.0, 1) {}
 

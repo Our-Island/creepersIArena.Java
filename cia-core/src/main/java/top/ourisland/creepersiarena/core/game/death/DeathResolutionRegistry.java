@@ -2,9 +2,9 @@ package top.ourisland.creepersiarena.core.game.death;
 
 import top.ourisland.creepersiarena.api.game.death.*;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
-import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
+import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 
 import java.util.List;
 

@@ -6,17 +6,24 @@ base {
     archivesName.set("cia-example-extension-java")
 }
 
+val legacy = sourceSets.create("legacy")
+
 dependencies {
     compileOnly(project(":cia-extension-api"))
-    annotationProcessor(project(":cia-extension-api"))
-    compileOnly(libs.paper.api)
-    compileOnly(libs.jspecify)
+    add(legacy.compileOnlyConfigurationName, project(":cia-paper-api"))
+    add(legacy.compileOnlyConfigurationName, libs.paper.api)
+    add(legacy.compileOnlyConfigurationName, libs.jspecify)
+    add(
+        legacy.annotationProcessorConfigurationName,
+        project(mapOf("path" to ":cia-paper-api", "configuration" to "metadataProcessor"))
+    )
 }
 
 tasks.jar {
+    from(legacy.output)
     archiveExtension.set("cia.jar")
 }
 
-tasks.compileJava {
+tasks.named<JavaCompile>(legacy.compileJavaTaskName) {
     options.compilerArgs.add("-Acia.extension.version=${project.version}")
 }

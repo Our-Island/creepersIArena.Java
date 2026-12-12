@@ -4,9 +4,18 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":cia-extension-api"))
+    api(project(":cia-extension-api"))
+    api(project(":cia-paper-api"))
+    implementation(project(":cia-game-runtime"))
+    implementation(libs.kotlinx.coroutines.core)
+    compileOnlyApi(libs.slf4j.api)
+    compileOnly(libs.jspecify)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
+
+    testCompileOnly(libs.jspecify)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.slf4j.api)
 }
 
 val samples = configurations.create("extensionSamples") {
@@ -17,7 +26,7 @@ val samples = configurations.create("extensionSamples") {
 dependencies {
     samples(project(":cia-example-extension-java"))
     samples(project(":cia-example-extension-kotlin"))
-    testImplementation(project(":cia-content-dsl"))
+    testImplementation(project(":cia-kotlin-api"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

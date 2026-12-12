@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.game.runtime
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.slf4j.helpers.NOPLogger.NOP_LOGGER
 import top.ourisland.creepersiarena.game.api.*
 import java.util.*
 import kotlinx.coroutines.*
@@ -27,9 +28,10 @@ class GameSessionManagerTest {
         UUID.randomUUID(),
         UUID.randomUUID()
     )
+    private val other = token.copy(player = PlayerId(UUID.randomUUID()))
     private val log = mutableListOf<String>()
     private val registry = GameDefinitionRegistry()
-    private val clock = LogicalClock()
+    private val clock = LogicalClock(NOP_LOGGER)
     private val started = CompletableDeferred<Unit>()
     private val cancelled = CompletableDeferred<Unit>()
 
@@ -41,6 +43,8 @@ class GameSessionManagerTest {
         LEAVE,
         EMIT,
         SUSPEND,
+        TRANSFER,
+        DISPLAY,
         FAIL
 
     }
@@ -50,6 +54,13 @@ class GameSessionManagerTest {
         FIRST,
         SECOND,
         WAIT
+
+    }
+
+    private enum class PlayerWork : IndependentPlayerEffect {
+
+        TRANSFER,
+        DISPLAY
 
     }
 
@@ -105,6 +116,9 @@ class GameSessionManagerTest {
                                 true
                             )
 
+                        Input.TRANSFER -> Transition(state, listOf(PlayerWork.TRANSFER), true)
+                        Input.DISPLAY -> Transition(state, listOf(PlayerWork.DISPLAY), true)
+
                         Input.FAIL ->
                             error("broken reducer")
 
@@ -117,7 +131,10 @@ class GameSessionManagerTest {
 
                 override fun snapshot(state: State, revision: Long): GameSnapshot {
                     val players = if (state.joined) {
-                        mapOf(token.player to PlayerSnapshot(token, PlayerState.IN_GAME))
+                        listOf(token, other).associateBy(
+                            Participation::player,
+                            { PlayerSnapshot(it, PlayerState.IN_GAME) }
+                        )
                     } else {
                         emptyMap()
                     }
@@ -137,7 +154,7 @@ class GameSessionManagerTest {
             log += "${id.sequence}:${id.index}:$effect"
             when (effect) {
                 Effect.FIRST -> Input.INCREMENT
-                Effect.WAIT -> try {
+                Effect.WAIT, PlayerWork.TRANSFER -> try {
                     started.complete(Unit)
                     clock.await(GameSeconds(1)).await()
                     Input.INCREMENT
@@ -173,6 +190,7 @@ class GameSessionManagerTest {
             registry,
             { arenas },
             dispatcher,
+            NOP_LOGGER,
             hooks
         )
     }
@@ -186,6 +204,41 @@ class GameSessionManagerTest {
             null,
             command
         )
+
+    @Test
+    fun cancellingEitherCallerLeavesQueuedCommandsInOrder() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        val first = session.prepare(Input.INCREMENT)
+        val waiting = launch(start = CoroutineStart.UNDISPATCHED) { session.send(first) }
+        waiting.cancel()
+
+        val second = session
+                .submit(session.prepare(Input.INCREMENT))
+                .toCompletableFuture()
+        second.cancel(false)
+
+        assertEquals(Receipt(Outcome.DUPLICATE, 2), session.send(first))
+        assertEquals(Receipt(Outcome.ACCEPTED, 3), session.send(Input.INCREMENT))
+        manager.close()
+    }
+
+    @Test
+    fun delayedCommandRetainsOriginalPhaseAndParticipation() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        val beforePhase = session.prepare(Input.INCREMENT, token)
+
+        session.send(Input.NEXT)
+        assertEquals(Outcome.STALE, session.send(beforePhase).outcome)
+
+        val beforeLeave = session.prepare(Input.INCREMENT, token)
+        session.send(Input.LEAVE)
+        assertEquals(Outcome.STALE, session.send(beforeLeave).outcome)
+
+        manager.close()
+        assertEquals(Outcome.CLOSED, session.send(Input.INCREMENT).outcome)
+    }
 
     @Test
     fun rotationIsIndependentPerModeAndSkipsTheLastExplicitChoice() {
@@ -261,6 +314,95 @@ class GameSessionManagerTest {
 
         assertEquals(listOf("start:first", "1:0:FIRST", "1:1:SECOND"), log)
 
+        manager.close()
+    }
+
+    @Test
+    fun independentTargetsCanOverlapWithoutPassingAnOrderedEffect() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        session.send(Input.TRANSFER, token)
+        started.await()
+        session.send(Input.DISPLAY, token)
+        session.send(Input.DISPLAY, other)
+        session.send(Input.EMIT)
+        session.send(Input.DISPLAY, other)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("start:first", "1:0:TRANSFER", "3:0:DISPLAY"), log)
+
+        clock.advance(20)
+        testScheduler.runCurrent()
+        assertEquals(
+            listOf("2:0:DISPLAY", "4:0:FIRST", "4:1:SECOND", "5:0:DISPLAY"),
+            log.drop(3)
+        )
+        manager.close()
+    }
+
+    @Test
+    fun leavingInvalidatesQueuedWorkAndReleasesUnrelatedBarriers() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        session.send(Input.TRANSFER, token)
+        started.await()
+        session.send(Input.DISPLAY, token)
+        session.send(Input.EMIT)
+        session.send(Input.LEAVE)
+        testScheduler.runCurrent()
+
+        assertTrue(cancelled.isCompleted)
+        assertEquals(listOf("start:first", "1:0:TRANSFER", "3:0:FIRST", "3:1:SECOND"), log)
+        manager.close()
+    }
+
+    @Test
+    fun overloadedCommandsCanBeRetriedAndSlowObserversKeepTheLatestSnapshot() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        val revisions = mutableListOf<Long>()
+        val pending = List(1100) { session.prepare(Input.INCREMENT) }
+        val results = pending.map(session::submit)
+        session.observe { revisions += it.revision() }
+        testScheduler.runCurrent()
+
+        val outcomes = results.map { it.await().outcome }
+        val accepted = outcomes.count { it == Outcome.ACCEPTED }
+        assertTrue(accepted in 1 until results.size)
+        assertTrue(outcomes.drop(accepted).all { it == Outcome.BUSY })
+        assertEquals(0L, revisions.first())
+        assertEquals(accepted.toLong(), revisions.last())
+        assertTrue(revisions.size < accepted)
+        assertTrue(revisions.zipWithNext().all { (a, b) -> a < b })
+        assertEquals(Outcome.ACCEPTED, session.send(pending.last()).outcome)
+        manager.close()
+    }
+
+    @Test
+    fun rejectionFloodDoesNotPreventAnAcceptedTransition() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        val rejected = session.prepare(Input.REJECT)
+        session.send(rejected)
+        repeat(4095) { session.send(Input.REJECT) }
+
+        assertEquals(Receipt(Outcome.BUSY, 0), session.send(Input.REJECT))
+        assertEquals(Receipt(Outcome.ACCEPTED, 1), session.send(Input.INCREMENT))
+        assertEquals(Receipt(Outcome.STALE, 1), session.send(rejected))
+        assertEquals(Receipt(Outcome.REJECTED, 1), session.send(Input.REJECT))
+        manager.close()
+    }
+
+    @Test
+    fun expiredEnvelopesCannotReplayAfterEviction() = runTest {
+        val manager = manager()
+        val session = manager.start(mode)
+        val first = session.prepare(Input.INCREMENT)
+        session.send(first)
+        repeat(4096) { session.send(Input.INCREMENT) }
+
+        assertEquals(Receipt(Outcome.STALE, 4097), session.send(first))
+        assertEquals(Receipt(Outcome.ACCEPTED, 4098), session.send(Input.INCREMENT))
         manager.close()
     }
 

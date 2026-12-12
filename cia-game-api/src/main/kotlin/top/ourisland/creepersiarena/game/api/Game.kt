@@ -104,6 +104,7 @@ enum class Outcome {
     REJECTED,
     STALE,
     DUPLICATE,
+    BUSY,
     CLOSED
 
 }
@@ -113,6 +114,9 @@ interface GameState
 interface GameCommand
 
 interface GameEffect
+
+/** May run beside other participants' work. Requires a participation on the source command. */
+interface IndependentPlayerEffect : GameEffect
 
 /** Immutable data published as a whole. A phase ID must be unique within its session. */
 interface GameSnapshot {

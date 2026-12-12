@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealModeConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.Ore;
 
 import java.util.List;
 import java.util.UUID;
@@ -24,17 +26,21 @@ class StealStateTest {
         state.alive.add(blue);
         state.setTeam(red, StealTeam.RED);
         state.setTeam(blue, StealTeam.BLUE);
-        state.startMineCooldown(blue, 2);
+        state.beginMining();
+        var round = state.mining;
+        var miner = round.miner(blue);
+        var ore = new Ore(UUID.randomUUID(), 1, 2, 3);
+        assertInstanceOf(MiningRound.Claim.class, round.claim(miner, ore)).close();
 
         assertTrue(state.isParticipant(red));
         assertEquals(1, state.participantsOn(StealTeam.RED));
         assertEquals(1, state.livingOn(StealTeam.BLUE));
-        assertEquals(2, state.mineCooldown(blue));
-
-        state.tickMineCooldowns();
-        assertEquals(1, state.mineCooldown(blue));
-        state.tickMineCooldowns();
-        assertEquals(0, state.mineCooldown(blue));
+        for (int seconds = state.modeConfig().mineCooldownSeconds(); seconds > 0; seconds--) {
+            var cooling = assertInstanceOf(MiningRound.Cooling.class, round.claim(miner, ore));
+            assertEquals(seconds, cooling.getSeconds());
+            round.tick();
+        }
+        assertInstanceOf(MiningRound.Claim.class, round.claim(miner, ore)).close();
 
         state.markDead(red);
         assertFalse(state.isAlive(red));
@@ -58,12 +64,14 @@ class StealStateTest {
         state.roundIndex = 3;
         state.redWins = 2;
         state.blueWins = 1;
-        state.minedBlocks = 7;
         state.targetMineCount = 3;
         state.participants.add(player);
         state.alive.add(player);
         state.setTeam(player, StealTeam.BLUE);
-        state.startMineCooldown(player, 3);
+        state.beginMining();
+        var miner = state.mining.miner(player);
+        var ore = new Ore(UUID.randomUUID(), 1, 2, 3);
+        assertInstanceOf(MiningRound.Claim.class, state.mining.claim(miner, ore)).close();
 
         state.resetWholeGame();
 
@@ -72,12 +80,12 @@ class StealStateTest {
         assertEquals(0, state.roundIndex);
         assertEquals(0, state.redWins);
         assertEquals(0, state.blueWins);
-        assertEquals(0, state.minedBlocks);
+        assertEquals(0, state.mining.getScore());
         assertEquals(10, state.targetMineCount);
         assertTrue(state.participants.isEmpty());
         assertTrue(state.alive.isEmpty());
         assertTrue(state.teams.isEmpty());
-        assertTrue(state.mineCooldowns.isEmpty());
+        assertNull(state.mining.miner(player));
     }
 
 }

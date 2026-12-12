@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.game.runtime
 
+import org.slf4j.Logger
 import top.ourisland.creepersiarena.game.api.GameClock
 import top.ourisland.creepersiarena.game.api.GameSeconds
 import top.ourisland.creepersiarena.game.api.GameTicks
@@ -44,6 +45,7 @@ data class ClockMetrics(
 )
 
 class LogicalClock(
+    private val logger: Logger,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : GameClock, AutoCloseable {
 
@@ -162,11 +164,7 @@ class LogicalClock(
                 timer.listener.accept(tick)
             } catch (error: Exception) {
                 timer.close()
-                System.getLogger(javaClass.name).log(
-                    System.Logger.Level.ERROR,
-                    "Clock listener failed",
-                    error
-                )
+                logger.error("Clock listener failed at tick {}", tick.value, error)
             }
         }
     }

@@ -11,11 +11,11 @@ import top.ourisland.creepersiarena.api.game.mode.IModeAbilityPolicy;
 import top.ourisland.creepersiarena.api.identity.CiaConfigPaths;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
-import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
 import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
+import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 import top.ourisland.creepersiarena.paper.adapter.BukkitAbilityConfigView;
 
 import java.util.*;

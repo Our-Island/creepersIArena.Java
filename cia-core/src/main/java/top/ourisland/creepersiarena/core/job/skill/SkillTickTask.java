@@ -12,7 +12,6 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.skill.event.SkillContext;
 import top.ourisland.creepersiarena.api.skill.event.impl.TickEvent;
-import top.ourisland.creepersiarena.core.bootstrap.module.SkillModule;
 import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
@@ -67,11 +66,6 @@ public final class SkillTickTask {
         return tick.get();
     }
 
-    /**
-     * Executes one skill tick.
-     *
-     * <p>Scheduled via Paper/Folia schedulers from {@link SkillModule}.
-     */
     public void tick() {
         int steps = scaledClock.steps(tickScale.getAsDouble(), Math.max(1, maxStepsPerRun.getAsInt()));
         if (steps <= 0) return;

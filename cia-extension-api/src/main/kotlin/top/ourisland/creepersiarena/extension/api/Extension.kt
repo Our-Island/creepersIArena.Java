@@ -1,6 +1,7 @@
 package top.ourisland.creepersiarena.extension.api
 
 import top.ourisland.creepersiarena.game.api.*
+import java.util.concurrent.CompletionStage
 
 @JvmRecord
 data class ExtensionId(val value: String)
@@ -47,13 +48,32 @@ data class SkillDefinition(
     val executor: SkillExecutor,
 )
 
-class ExtensionDefinition(
+fun interface EffectHandler<E : GameEffect> {
+
+    /** Complete the stage when all owned work has stopped. A null result ends the effect. */
+    fun execute(id: EffectId, effect: E): CompletionStage<GameCommand?>
+
+}
+
+class EffectBinding<E : GameEffect>(
+    val type: Class<E>,
+    private val handler: EffectHandler<E>,
+) {
+
+    fun execute(id: EffectId, effect: GameEffect): CompletionStage<GameCommand?> =
+        handler.execute(id, type.cast(effect))
+
+}
+
+class ExtensionDefinition @JvmOverloads constructor(
     modes: List<GameModeDefinition<*>>,
-    skills: List<SkillDefinition>
+    skills: List<SkillDefinition>,
+    effects: List<EffectBinding<*>> = emptyList(),
 ) {
 
     val modes: List<GameModeDefinition<*>> = java.util.List.copyOf(modes)
     val skills: List<SkillDefinition> = java.util.List.copyOf(skills)
+    val effects: List<EffectBinding<*>> = java.util.List.copyOf(effects)
 
 }
 

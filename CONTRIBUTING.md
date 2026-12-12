@@ -21,15 +21,14 @@ Keep Java in `src/main/java`, Kotlin in `src/main/kotlin` and corresponding test
 |---|---|
 | `cia-game-api` | Platform-independent identifiers, commands, transitions, effects, sessions and snapshots |
 | `cia-game-runtime` | Session manager, ordered command processing, effect dispatch and lifecycle scopes |
-| `cia-paper-api` | Platform capabilities, Bukkit-facing contracts and public helpers |
+| `cia-paper-api` | Paper capabilities and the v1 entry point and context |
 | `cia-paper-adapter` | Paper implementations of platform contracts |
-| `cia-extension-api` | Extension SPI, descriptors and Java metadata processing |
-| `cia-extension-runtime` | Isolated class loading and registration ownership |
-| `cia-kotlin-api` | Coroutine and Flow adapters over the Java-facing contracts |
-| `cia-content-dsl` | Kotlin builders for immutable content definitions |
-| `cia-core` | Infrastructure, commands, services and the active plugin's game flow |
+| `cia-extension-api` | JVM extension SPI, metadata, registration and service contracts |
+| `cia-extension-runtime` | Descriptor parsing, isolated loading, registration ownership and unloading |
+| `cia-kotlin-api` | Coroutine and Flow adapters and immutable content builders |
+| `cia-core` | Infrastructure, services and the active plugin's game flow |
 | `cia-default-content` | Built-in modes, jobs, skills and resources in a separately loaded extension |
-| `cia-paper-plugin` | Paper entrypoints, dependency loading, local server task and plugin JAR assembly |
+| `cia-paper-plugin` | Paper entrypoints, bootstrap, commands, host context and plugin assembly |
 | `cia-example-extension-java` | Java extension and public SPI example |
 | `cia-example-extension-kotlin` | Kotlin content DSL and public SPI example |
 
@@ -73,19 +72,18 @@ CIA extension jars use a `cia-extension.yml` descriptor at the jar root. Extensi
 descriptor and the `ServiceLoader` provider file by annotating exactly one `ICiaExtension` implementation with
 `@CiaExtensionInfo`; handwritten descriptors should be avoided unless a test fixture intentionally needs one. The
 annotation and descriptor model live in `cia-extension-api/src/main/java/top/ourisland/creepersiarena/api/extension`, while
-descriptor reading and validation live in `cia-core/src/main/java/top/ourisland/creepersiarena/core/extension/metadata`.
+descriptor reading and validation live in `cia-extension-runtime/src/main/java/top/ourisland/creepersiarena/core/extension/metadata`.
 Descriptor reading must not load classes or run extension lifecycle code.
 
-CIA extension runtime loading lives in `cia-core/src/main/java/top/ourisland/creepersiarena/core/extension/loading`.
+CIA extension runtime loading lives in `cia-extension-runtime/src/main/java/top/ourisland/creepersiarena/core/extension/loading`.
 The loader may scan `extensions/*.cia.jar`, create one class loader per extension jar, discover
 `ICiaExtension` through `ServiceLoader`, and call `onLoad`, `onEnable`, and `onDisable`. Keep loading behavior separate
 from descriptor parsing so metadata-only tools can inspect jars without executing extension code.
 
 
-`cia-extension-api` intentionally contains the `@CiaExtensionInfo` annotation processor. Extension projects should use the same
-artifact as both `compileOnly` API and `annotationProcessor` metadata generator, then pass the project version with
-`-Acia.extension.version=<version>`. Do not introduce a Gradle plugin for extension metadata generation until the
-annotation processor is insufficient.
+For v1 Java extensions, use `cia-paper-api` as a compile-only dependency and select its `metadataProcessor`
+configuration on the annotation processor path. Pass `-Acia.extension.version=<version>` to javac.
+See [Default Content](cia-default-content/build.gradle.kts) for the Gradle configuration.
 
 Runtime registries must preserve component ownership. Jobs, skills, modes, listeners, and extension-installed resources
 should be traceable back to `core`, a CIA extension id. When adding a new registry, expose enough

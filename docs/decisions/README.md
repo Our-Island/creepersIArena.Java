@@ -9,7 +9,7 @@ The original plan approved ADR-001 through ADR-007. The remaining proposals awai
 - [ADR-005 Gameplay parity](ADR-005.md)
 - [ADR-006 Shared contracts](ADR-006.md)
 - [ADR-007 Single cutover](ADR-007.md)
-- [ADR-008 Thirteen projects](ADR-008.md)
+- [ADR-008 Module and classpath boundaries](ADR-008.md)
 - [ADR-009 One writer per session](ADR-009.md)
 - [ADR-010 Clocks and scopes](ADR-010.md)
 - [ADR-011 Synchronous event decisions](ADR-011.md)

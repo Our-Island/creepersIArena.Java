@@ -4,12 +4,20 @@ import top.ourisland.creepersiarena.content.dsl.content
 import top.ourisland.creepersiarena.extension.api.ExtensionContext
 import top.ourisland.creepersiarena.extension.api.ICiaExtension
 import top.ourisland.creepersiarena.game.api.*
+import java.util.concurrent.CompletableFuture
 
 class KotlinExample : ICiaExtension {
+
+    data class Notice(val count: Long) : GameEffect
+
+    data class Displayed(val count: Long) : GameCommand
 
     data class Use(val player: PlayerId) : GameCommand
 
     override fun onLoad(context: ExtensionContext) = context.content {
+        effect<Notice> { _, notice ->
+            CompletableFuture.completedFuture(Displayed(notice.count))
+        }
         mode(
             ExampleMode(
                 GameModeId(
@@ -69,7 +77,7 @@ class ExampleMode(private val key: GameModeId) : GameModeDefinition<ExampleMode.
                 if (input.command is KotlinExample.Use) {
                     Transition(
                         State(state.count + 1),
-                        emptyList(),
+                        listOf(KotlinExample.Notice(state.count + 1)),
                         true
                     )
                 } else {

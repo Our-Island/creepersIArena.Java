@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealModeConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound;
 
 import java.util.*;
 
@@ -12,7 +13,7 @@ final class StealState {
     final Set<UUID> participants = new LinkedHashSet<>();
     final Set<UUID> alive = new LinkedHashSet<>();
     final Map<UUID, StealTeam> teams = new LinkedHashMap<>();
-    final Map<UUID, Integer> mineCooldowns = new LinkedHashMap<>();
+    volatile MiningRound mining;
     private final StealModeConfig modeConfig;
     private final StealArenaConfig arenaConfig;
     StealPhase phase = StealPhase.LOBBY;
@@ -20,13 +21,13 @@ final class StealState {
     int roundIndex;
     int redWins;
     int blueWins;
-    int minedBlocks;
     int targetMineCount = 10;
     int tourStep = -1;
     boolean closing;
 
     StealState(StealModeConfig modeConfig, StealArenaConfig arenaConfig) {
         this.modeConfig = Objects.requireNonNull(modeConfig, "modeConfig");
+        mining = new MiningRound(modeConfig.mineCooldownSeconds());
         this.arenaConfig = Objects.requireNonNull(arenaConfig, "arenaConfig");
         this.targetMineCount = Math.max(1, modeConfig.targetMineCount());
     }
@@ -45,22 +46,20 @@ final class StealState {
         roundIndex = 0;
         redWins = 0;
         blueWins = 0;
-        minedBlocks = 0;
+        resetMining();
         targetMineCount = Math.max(1, modeConfig.targetMineCount());
         tourStep = -1;
         closing = false;
         participants.clear();
         alive.clear();
         teams.clear();
-        mineCooldowns.clear();
     }
 
     void resetRoundCounters(int targetMineCount) {
-        minedBlocks = 0;
+        resetMining();
         this.targetMineCount = Math.max(1, targetMineCount);
         alive.clear();
         alive.addAll(participants);
-        mineCooldowns.clear();
     }
 
     boolean isParticipant(UUID id) {
@@ -72,7 +71,9 @@ final class StealState {
     }
 
     void markDead(UUID id) {
-        if (id != null) alive.remove(id);
+        if (id == null) return;
+        mining.leave(id);
+        alive.remove(id);
     }
 
     void removeParticipant(UUID id) {
@@ -80,7 +81,7 @@ final class StealState {
         participants.remove(id);
         alive.remove(id);
         teams.remove(id);
-        mineCooldowns.remove(id);
+        mining.leave(id);
     }
 
     void setTeam(UUID id, StealTeam team) {
@@ -121,26 +122,18 @@ final class StealState {
         return Collections.unmodifiableSet(participants);
     }
 
-    int mineCooldown(UUID id) {
-        if (id == null) return 0;
-        return Math.max(0, mineCooldowns.getOrDefault(id, 0));
+    void resetMining() {
+        mining.finish();
+        mining = new MiningRound(modeConfig.mineCooldownSeconds());
     }
 
-    void startMineCooldown(UUID id, int seconds) {
-        if (id != null && seconds > 0) mineCooldowns.put(id, seconds);
-    }
-
-    void tickMineCooldowns() {
-        Iterator<Map.Entry<UUID, Integer>> it = mineCooldowns.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<UUID, Integer> entry = it.next();
-            int next = entry.getValue() - 1;
-            if (next <= 0) {
-                it.remove();
-            } else {
-                entry.setValue(next);
-            }
+    void beginMining() {
+        var next = new MiningRound(modeConfig.mineCooldownSeconds());
+        for (var player : alive) {
+            if (isParticipant(player)) next.join(player, team(player) == StealTeam.BLUE);
         }
+        mining.finish();
+        mining = next;
     }
 
 }

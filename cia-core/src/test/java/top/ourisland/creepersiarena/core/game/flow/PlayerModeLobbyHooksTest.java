@@ -1,7 +1,6 @@
 package top.ourisland.creepersiarena.core.game.flow;
 
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
 import top.ourisland.creepersiarena.api.game.mode.IModePlayerFlow;
 import top.ourisland.creepersiarena.api.game.mode.context.ModeLobbyContext;
@@ -15,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.slf4j.helpers.NOPLogger.NOP_LOGGER;
 import static top.ourisland.creepersiarena.api.testsupport.TestBukkit.player;
 
 class PlayerModeLobbyHooksTest {
@@ -50,7 +50,7 @@ class PlayerModeLobbyHooksTest {
                 return true;
             }
         };
-        var hooks = new PlayerModeLobbyHooks(LoggerFactory.getLogger(getClass()), () -> runtime, () -> flow);
+        var hooks = new PlayerModeLobbyHooks(NOP_LOGGER, () -> runtime, () -> flow);
 
         assertFalse(hooks.showJobSelector(player, session));
         assertEquals(List.of(TeamId.parse("red"), TeamId.parse("blue")), hooks.selectableTeams(player, session));
@@ -63,7 +63,7 @@ class PlayerModeLobbyHooksTest {
     void fallbackKeepsCoreLobbyStatesButDoesNotInventTeams() {
         var player = player(UUID.randomUUID());
         var session = new PlayerSession(player);
-        var hooks = new PlayerModeLobbyHooks(LoggerFactory.getLogger(getClass()), () -> null, () -> null);
+        var hooks = new PlayerModeLobbyHooks(NOP_LOGGER, () -> null, () -> null);
 
         assertTrue(hooks.showJobSelector(player, session));
         assertTrue(hooks.allowJobSelection(player, session));

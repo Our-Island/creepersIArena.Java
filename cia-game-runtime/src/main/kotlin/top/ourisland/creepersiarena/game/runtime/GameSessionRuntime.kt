@@ -1,31 +1,35 @@
 package top.ourisland.creepersiarena.game.runtime
 
+import org.slf4j.Logger
 import top.ourisland.creepersiarena.game.api.*
 import java.util.*
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.future.asCompletableFuture
 
 internal class GameSessionRuntime<S : GameState>(
     private val parent: CoroutineScope,
     val context: Creation,
     private val logic: GameSessionLogic<S>,
     private val dispatcher: GameEffectDispatcher,
+    private val logger: Logger,
     private val hooks: SessionHooks,
-) : GameSession {
+) : RunningSession {
 
     private var state = logic.initialState()
     private val published = AtomicReference(snapshotOf(state, 0))
     private val mailbox = SessionMailbox { snapshot().revision() }
-    private val seen = HashSet<CommandId>()
+    private val seen = ReplayWindow()
     private val observers = mutableSetOf<Channel<GameSnapshot>>()
     private val participants = mutableMapOf<Participation, CoroutineScope>()
     private val cleanup = CompletableDeferred<Unit>()
     private val ready = CompletableDeferred<Unit>()
     private val stopReason = AtomicReference<String?>()
-    private val effects = Channel<Batch>(Channel.UNLIMITED)
+    private val effects = EffectQueue()
     private lateinit var actor: Job
     private lateinit var sessionScope: CoroutineScope
     private lateinit var phaseScope: CoroutineScope
@@ -33,14 +37,6 @@ internal class GameSessionRuntime<S : GameState>(
 
     private val status = AtomicReference(Lifecycle.CREATED)
     val lifecycle: Lifecycle get() = status.get()
-
-    private class Batch(
-        val owner: CoroutineScope,
-        val sequence: Long,
-        val snapshot: GameSnapshot,
-        val participation: Participation?,
-        val effects: List<GameEffect>,
-    )
 
     suspend fun start() {
         check(status.compareAndSet(Lifecycle.CREATED, Lifecycle.STARTING))
@@ -55,10 +51,6 @@ internal class GameSessionRuntime<S : GameState>(
                     phaseScope = newPhase(snapshot().phase())
                     hooks.starting(context, snapshot())
                     ensureActive()
-                    launch {
-                        for (batch in effects) dispatch(batch)
-                    }
-
                     check(status.compareAndSet(Lifecycle.STARTING, Lifecycle.ACTIVE))
                     ready.complete(Unit)
                     while (isActive) process(mailbox.receive())
@@ -67,17 +59,12 @@ internal class GameSessionRuntime<S : GameState>(
                 if (error !is CancellationException || isActive) {
                     failure = error
                     status.set(Lifecycle.FAILED)
-                    logger.log(
-                        System.Logger.Level.ERROR,
-                        "Session $context failed at command $sequence",
-                        error
-                    )
+                    logger.error("Session {} failed at command {}", context, sequence, error)
                 }
                 ready.completeExceptionally(error)
             } finally {
                 status.set(Lifecycle.ENDING)
                 mailbox.close()
-                effects.cancel()
                 synchronized(observers) {
                     observers.forEach { it.cancel() }
                     observers.clear()
@@ -90,7 +77,7 @@ internal class GameSessionRuntime<S : GameState>(
                     }
                     cleanup.complete(Unit)
                 } catch (error: Throwable) {
-                    logger.log(System.Logger.Level.ERROR, "Session cleanup failed: $context", error)
+                    logger.error("Session cleanup failed: {}", context, error)
                     cleanup.completeExceptionally(error)
                 } finally {
                     status.set(Lifecycle.ENDED)
@@ -100,26 +87,35 @@ internal class GameSessionRuntime<S : GameState>(
         ready.await()
     }
 
-    private fun newPhase(id: PhaseInstanceId) = CoroutineScope(
-        sessionScope.coroutineContext +
-            SupervisorJob(sessionScope.coroutineContext.job) +
-            CoroutineName("phase-${id.value}")
-    )
+    private fun newPhase(id: PhaseInstanceId) =
+        CoroutineScope(
+            sessionScope.coroutineContext +
+                    SupervisorJob(sessionScope.coroutineContext.job) +
+                    CoroutineName("phase-${id.value}")
+        )
 
-    private fun snapshotOf(value: S, revision: Long) = logic.snapshot(value, revision).also {
-        check(it.session() == context.session && it.revision() == revision) {
-            "Invalid snapshot identity"
+    private fun snapshotOf(value: S, revision: Long) =
+        logic.snapshot(value, revision).also {
+            check(it.session() == context.session && it.revision() == revision) {
+                "Invalid snapshot identity"
+            }
         }
-    }
 
-    override fun snapshot(): GameSnapshot = published.get()
+    override fun snapshot(): GameSnapshot =
+        published.get()
 
-    override fun submit(input: Envelope): CompletionStage<Receipt> {
+    override fun submit(input: Envelope): CompletionStage<Receipt> =
+        enqueue(input).asCompletableFuture()
+
+    override suspend fun send(input: Envelope): Receipt =
+        enqueue(input).await()
+
+    private fun enqueue(input: Envelope): Deferred<Receipt> {
         if (lifecycle == Lifecycle.ACTIVE)
             return mailbox.offer(input)
 
         mailbox.rejected()
-        return java.util.concurrent.CompletableFuture.completedStage(
+        return CompletableDeferred(
             Receipt(
                 Outcome.CLOSED,
                 snapshot().revision()
@@ -127,22 +123,24 @@ internal class GameSessionRuntime<S : GameState>(
         )
     }
 
-    fun metrics() = mailbox.metrics()
+    fun metrics() =
+        mailbox.metrics()
 
     override fun observe(listener: Consumer<GameSnapshot>): AutoCloseable {
-        val updates = Channel<GameSnapshot>(Channel.UNLIMITED)
-        synchronized(observers) {
+        val updates = Channel<GameSnapshot>(32, BufferOverflow.DROP_OLDEST)
+        val initial = synchronized(observers) {
             check(lifecycle == Lifecycle.ACTIVE)
             observers.add(updates)
-            updates.trySend(snapshot())
+            snapshot()
         }
 
         val subscription = sessionScope.launch {
             try {
+                listener.accept(initial)
                 for (value in updates) listener.accept(value)
             } catch (error: Exception) {
                 if (error !is CancellationException) {
-                    logger.log(System.Logger.Level.WARNING, "Snapshot listener failed", error)
+                    logger.warn("Snapshot listener failed for session {}", context.session, error)
                 }
             } finally {
                 synchronized(observers) { observers.remove(updates) }
@@ -159,7 +157,10 @@ internal class GameSessionRuntime<S : GameState>(
 
     private suspend fun process(item: Pending) {
         try {
-            val outcome = decide(item.input, ++sequence)
+            val outcome = decide(item, ++sequence)
+            check(!item.completion || outcome != Outcome.BUSY) {
+                "Effect completion overloaded at command $sequence"
+            }
             if (outcome != Outcome.ACCEPTED) mailbox.rejected()
             item.result.complete(Receipt(outcome, snapshot().revision()))
         } catch (error: Throwable) {
@@ -172,7 +173,8 @@ internal class GameSessionRuntime<S : GameState>(
         token == null || (view as? ParticipantSnapshot)?.players()
                 ?.get(token.player)?.participation == token
 
-    private suspend fun decide(input: Envelope, order: Long): Outcome {
+    private suspend fun decide(item: Pending, order: Long): Outcome {
+        val input = item.input
         val before = snapshot()
 
         if (
@@ -184,11 +186,21 @@ internal class GameSessionRuntime<S : GameState>(
             return Outcome.STALE
         }
 
-        if (!seen.add(input.id)) return Outcome.DUPLICATE
+        if (!item.completion) seen.check(input)?.let { return it }
 
         val transition = logic.reduce(state, input)
+        if (!effects.hasRoom(transition.effects.size)) return Outcome.BUSY
+        require(
+            input.participation != null || transition.effects.none { it is IndependentPlayerEffect }
+        ) {
+            "Independent player effects require a participation"
+        }
+
+        val revision = before.revision() + if (transition.accepted) 1 else 0
+        if (!item.completion && !seen.remember(input, revision)) return Outcome.BUSY
+
         if (transition.accepted) {
-            val next = snapshotOf(transition.state, before.revision() + 1)
+            val next = snapshotOf(transition.state, revision)
             if (before.phase() != next.phase()) {
                 phaseScope.coroutineContext.job.cancelAndJoin()
                 participants.clear()
@@ -214,49 +226,54 @@ internal class GameSessionRuntime<S : GameState>(
             check(transition.state == state) { "Rejected command changed state" }
         }
 
-        if (transition.effects.isNotEmpty()) {
-            val token = input.participation
-            val owner = if (token == null || !validParticipant(snapshot(), token)) {
-                phaseScope
-            } else {
-                participants.getOrPut(token) {
-                    CoroutineScope(
-                        phaseScope.coroutineContext + SupervisorJob(phaseScope.coroutineContext.job)
-                    )
-                }
-            }
-
-            effects.send(Batch(owner, order, snapshot(), token, transition.effects))
+        val view = snapshot()
+        transition.effects.forEachIndexed { index, effect ->
+            val id = EffectId(context.session, order, index)
+            schedule(id, effect, view, input.participation)
         }
 
         return if (transition.accepted) Outcome.ACCEPTED else Outcome.REJECTED
     }
 
-    private suspend fun dispatch(batch: Batch) {
-        for ((index, effect) in batch.effects.withIndex()) {
-            if (!batch.owner.isActive || !validParticipant(snapshot(), batch.participation)) return
+    private fun schedule(
+        id: EffectId,
+        effect: GameEffect,
+        view: GameSnapshot,
+        token: Participation?,
+    ) {
+        if (!validParticipant(view, token)) return
 
-            val id = EffectId(context.session, batch.sequence, index)
+        val owner = if (token == null) {
+            phaseScope
+        } else {
+            participants.getOrPut(token) {
+                val parent = phaseScope.coroutineContext
+                CoroutineScope(parent + SupervisorJob(parent.job))
+            }
+        }
+        val target = if (effect is IndependentPlayerEffect) token else null
+
+        effects.schedule(sessionScope, target) dispatch@{
+            if (!owner.isActive) return@dispatch
+
             val completion = try {
-                batch.owner.async { dispatcher.dispatch(id, effect) }.await()
+                owner.async { dispatcher.dispatch(id, effect) }.await()
             } catch (cancelled: CancellationException) {
                 currentCoroutineContext().ensureActive()
-                if (!batch.owner.isActive) return
-                throw IllegalStateException("Effect $id cancelled unexpectedly", cancelled)
-            }
+                if (!owner.isActive) return@dispatch
 
-            if (completion != null) {
-                submit(
-                    Envelope(
-                        CommandId(UUID.randomUUID()),
-                        context.session,
-                        batch.snapshot.revision(),
-                        batch.snapshot.phase(),
-                        batch.participation,
-                        completion
-                    )
-                )
-            }
+                throw IllegalStateException("Effect $id cancelled unexpectedly", cancelled)
+            } ?: return@dispatch
+
+            val input = Envelope(
+                CommandId(UUID.randomUUID()),
+                context.session,
+                view.revision(),
+                view.phase(),
+                token,
+                completion
+            )
+            mailbox.deliver(input)
         }
     }
 
@@ -272,12 +289,6 @@ internal class GameSessionRuntime<S : GameState>(
 
         actor.join()
         cleanup.await()
-    }
-
-    private companion object {
-
-        val logger = System.getLogger(GameSessionRuntime::class.java.name)
-
     }
 
 }

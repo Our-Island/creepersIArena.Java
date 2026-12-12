@@ -10,11 +10,11 @@ base {
 
 dependencies {
     implementation(project(":cia-paper-adapter"))
-    implementation(project(":cia-extension-runtime"))
+    api(project(":cia-extension-runtime"))
     implementation(project(":cia-game-runtime"))
     api(project(":cia-extension-api"))
+    api(project(":cia-paper-api"))
     compileOnly(libs.paper.api)
-    compileOnly(libs.luckperms.api)
 
     compileOnly(libs.jspecify)
     compileOnly(libs.lombok)

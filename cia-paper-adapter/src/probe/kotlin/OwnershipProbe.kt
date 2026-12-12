@@ -4,23 +4,24 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.block.Block
 import org.bukkit.damage.DamageSource
 import org.bukkit.damage.DamageType
-import org.bukkit.entity.ArmorStand
-import org.bukkit.entity.Cow
-import org.bukkit.entity.Entity
-import org.bukkit.entity.Player
-import org.bukkit.entity.Snowball
+import org.bukkit.entity.*
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.java.JavaPlugin
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.StealMiningListener
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.runtime.GameDefinitionRegistry
 import top.ourisland.creepersiarena.game.runtime.GameSessionManager
+import top.ourisland.creepersiarena.game.runtime.RunningSession
 import top.ourisland.creepersiarena.paper.adapter.*
 import top.ourisland.creepersiarena.paper.api.Decision
 import top.ourisland.creepersiarena.paper.api.Disposition
@@ -29,7 +30,6 @@ import java.lang.reflect.Proxy
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.logging.Level
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -48,9 +48,12 @@ class OwnershipProbe : JavaPlugin(), Listener {
     private val teams = ConcurrentHashMap<UUID, Int>()
     private val decisions = ConcurrentHashMap<UUID, Boolean>()
     private val miner = UUID(0, 1)
+    private val simulated = MiningRound(0).apply { join(miner, true) }
+    private val live = MiningRound(3)
+    private val quits = Channel<UUID>(2)
     private val submitted = ConcurrentLinkedQueue<Deferred<Receipt>>()
     private lateinit var scheduler: PaperScheduler
-    private lateinit var session: GameSession
+    private lateinit var session: RunningSession
     private val mode = GameModeId(ContentId(Namespace("probe"), "mine"))
 
     private inner class Mining : GameModeDefinition<State> {
@@ -93,6 +96,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
         scheduler = PaperScheduler(this)
         PaperEventBridge.register(this, scheduler)
         PaperEventBridge.register(this, this)
+        PaperEventBridge.register(this, MiningEvents())
         val world = server.worlds.first()
         val targets = listOf(0, 8192).map {
             Position(
@@ -113,12 +117,12 @@ class OwnershipProbe : JavaPlugin(), Listener {
                             exercisePlayers(targets)
                         }
                     }
-                    logger.info("OWNERSHIP PASS")
+                    slF4JLogger.info("OWNERSHIP PASS")
                 } catch (error: Throwable) {
                     if (error is CancellationException) {
                         ensureActive()
                     }
-                    logger.log(Level.SEVERE, "OWNERSHIP FAIL", error)
+                    slF4JLogger.error("OWNERSHIP FAIL", error)
                 }
             }
         }
@@ -129,11 +133,20 @@ class OwnershipProbe : JavaPlugin(), Listener {
         logins.trySend(event.player.uniqueId).getOrThrow()
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onQuit(event: PlayerQuitEvent) {
+        val id = event.player.uniqueId
+        live.leave(id)
+        quits.trySend(id)
+    }
+
     private suspend fun exercisePlayers(targets: List<Position>) {
         val effects = PaperEffects(scheduler)
         val players = targets.associateWith { logins.receive() }
         check(players.values.toSet().size == targets.size)
 
+        val blue = players.values.first()
+        val tokens = players.values.associateWith { live.join(it, it == blue) }
         val results = effects.fanOut(players.entries) { (position, id) ->
             val floor = position.copy(y = position.y - 1)
             check(effects.block(floor, Material.STONE) == TaskResult.COMPLETED)
@@ -146,15 +159,32 @@ class OwnershipProbe : JavaPlugin(), Listener {
                 val snapshot = player.playerSnapshot()
                 check(snapshot.online && snapshot.entity.position.region == position.region)
                 check(player.inventory.getItem(0)?.amount == 3)
+                val block = position.resolve().block.getRelative(1, 0, 0)
+                check(Bukkit.isOwnedByCurrentRegion(block))
+                block.setType(Material.REDSTONE_ORE, false)
+                val cancelled = BlockBreakEvent(block, player).apply { isCancelled = true }
+                cancelled.callEvent()
+                check(cancelled.isDropItems && block.type == Material.REDSTONE_ORE)
+                val event = BlockBreakEvent(block, player)
+                event.callEvent()
+                check(event.isCancelled && !event.isDropItems && event.expToDrop == 0)
+                check((block.type == Material.AIR) == (id == blue))
+                block.setType(Material.DEEPSLATE_REDSTONE_ORE, false)
+                BlockBreakEvent(block, player).callEvent()
+                check(block.type == Material.DEEPSLATE_REDSTONE_ORE)
+                block.setType(Material.AIR, false)
             }
         }
 
         check(results.all { it == TaskResult.COMPLETED })
+        check(live.score == 1)
         val pending = players.values.map { id ->
             scheduler.entity(id, 400) { error("Disconnected player task ran") }
         }
-        logger.info("PLAYERS READY")
+        slF4JLogger.info("PLAYERS READY")
         for (task in pending) check(task.completion().await() == TaskResult.RETIRED)
+        repeat(tokens.size) { check(live.miner(quits.receive()) == null) }
+        check(live.finish() && live.score == 1)
     }
 
     private suspend fun exercise(targets: List<Position>) {
@@ -163,11 +193,13 @@ class OwnershipProbe : JavaPlugin(), Listener {
             scope,
             registry,
             { listOf(ArenaId("test")) },
-            { _, _ -> null }
+            { _, _ -> null },
+            slF4JLogger
         )
         session = manager.start(mode)
         val effects = PaperEffects(scheduler)
         val first = session.snapshot()
+        val old = session.prepare(Mine(0))
         val results = effects.fanOut(targets) { target ->
             effects.world(target) { location ->
                 val block = location.block
@@ -182,20 +214,22 @@ class OwnershipProbe : JavaPlugin(), Listener {
                 check(block.type == Material.AIR)
                 val other = targets.first { it != target }.region
                 val owns = Bukkit.isOwnedByCurrentRegion(location.world, other.chunkX, other.chunkZ)
-                logger.info("x=${block.x} ownsOther=$owns")
+                slF4JLogger.info("x={} ownsOther={}", block.x, owns)
             }
         }
 
         check(results.all { it == TaskResult.COMPLETED })
         check(observed == setOf(0, 8192))
+        check(simulated.finish() && simulated.score == 2)
         check(submitted.size == 2)
         check(submitted.awaitAll().map { it.revision }.sorted() == listOf(1L, 2L))
-        val claims = List(2) { session.submit(request(first, 42)) }
+        val claims = List(2) {
+            session.submit(request(first, 42))
+        }
         check(claims.map { it.await().outcome } == listOf(Outcome.ACCEPTED, Outcome.REJECTED))
-        val old = request(first, 0)
-        check(session.submit(old).await().outcome == Outcome.REJECTED)
+        check(session.send(old).outcome == Outcome.REJECTED)
         session = manager.start(mode)
-        check(session.submit(old).await().outcome == Outcome.STALE)
+        check(session.send(old).outcome == Outcome.STALE)
         manager.close()
 
         val spawned = CompletableDeferred<UUID>()
@@ -221,7 +255,10 @@ class OwnershipProbe : JavaPlugin(), Listener {
         )
 
     private fun participant() =
-        Proxy.newProxyInstance(classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+        Proxy.newProxyInstance(
+            classLoader,
+            arrayOf(Player::class.java)
+        ) { _, method, _ ->
             when (method.name) {
                 "getUniqueId" -> miner
                 "getName" -> "ProbeMiner"
@@ -269,7 +306,11 @@ class OwnershipProbe : JavaPlugin(), Listener {
         }
     }
 
-    private fun checkHit(victim: Cow, source: DamageSource, cancelled: Boolean) {
+    private fun checkHit(
+        victim: Cow,
+        source: DamageSource,
+        cancelled: Boolean
+    ) {
         val before = victim.health
         victim.damage(1.0, source)
 
@@ -277,13 +318,20 @@ class OwnershipProbe : JavaPlugin(), Listener {
         check(observed == cancelled) {
             "Expected cancelled=$cancelled for ${source.damageType}, observed $observed"
         }
-        check(if (cancelled) victim.health == before else victim.health < before)
+        check(
+            if (cancelled) {
+                victim.health == before
+            } else {
+                victim.health < before
+            }
+        )
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun observeDamage(event: EntityDamageByEntityEvent) {
         val id = event.entity.uniqueId
-        if (id in teams.keys) decisions[id] = event.isCancelled
+        if (id in teams.keys)
+            decisions[id] = event.isCancelled
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -292,37 +340,65 @@ class OwnershipProbe : JavaPlugin(), Listener {
         val id = event.damager.uniqueId
         val source = teams[shooters[id] ?: id] ?: return
 
-        PaperEventBridge.decide(event, session, source == target, { _, friendly ->
-            val result = if (friendly) Disposition.CANCEL else Disposition.UNCHANGED
-            Decision(result, null)
-        }) {}
+        PaperEventBridge.decide(
+            event,
+            session,
+            source == target,
+            { _, friendly ->
+                val result = if (friendly) Disposition.CANCEL else Disposition.UNCHANGED
+                Decision(result, null)
+            }
+        ) {}
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    fun onBreak(event: BlockBreakEvent) {
-        if (event.player.uniqueId != miner) return
-        val block = event.block
-        check(Bukkit.isOwnedByCurrentRegion(block))
-        val result = PaperEventBridge.decide(event, session, block.x, { view, x ->
-            Decision(Disposition.CANCEL, request(view, x))
-        }) {
-            event.isDropItems = false
-            event.expToDrop = 0
-            block.setType(Material.AIR, false)
+    private inner class MiningEvents : StealMiningListener<MiningRound>() {
+
+        override fun activeGame(player: Player) = when {
+            player.uniqueId == miner -> simulated
+            live.miner(player.uniqueId) != null -> live
+            else -> null
         }
 
-        submitted.add(scope.async { checkNotNull(result).await() })
+        override fun target(game: MiningRound, block: Block): Boolean {
+            check(Bukkit.isOwnedByCurrentRegion(block))
+            return block.y == 200
+        }
+
+        override fun round(game: MiningRound) =
+            game
+
+        override fun feedback(game: MiningRound, player: Player, decision: MiningRound.Decision) {
+            if (game !== simulated || decision !is MiningRound.Claim) return
+
+            val ore = decision.ore
+            val block = checkNotNull(Bukkit.getWorld(ore.world)).getBlockAt(ore.x, ore.y, ore.z)
+            val competitor = BlockBreakEvent(block, player)
+            competitor.callEvent()
+            check(competitor.isCancelled && !competitor.isDropItems)
+            check(block.type == Material.REDSTONE_ORE)
+
+            val input = session.prepare(Mine(ore.x))
+            val receipt = session.submit(input)
+            submitted.add(scope.async { receipt.await() })
+        }
+
+        override fun removed(player: Player) =
+            Unit
+
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun observeBreak(event: BlockBreakEvent) {
-        if (event.player.uniqueId != miner) return
-        if (event.isCancelled && event.block.type == Material.AIR) observed.add(event.block.x)
+        if (event.player.uniqueId != miner)
+            return
+        if (event.isCancelled && event.block.type == Material.AIR)
+            observed.add(event.block.x)
     }
 
     override fun onDisable() {
         scope.cancel()
-        if (::scheduler.isInitialized) scheduler.close()
+        if (::scheduler.isInitialized)
+            scheduler.close()
     }
 
 }

@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    compileOnly(project(":cia-content-dsl"))
+    compileOnly(project(":cia-kotlin-api"))
 }
 
 tasks.jar {

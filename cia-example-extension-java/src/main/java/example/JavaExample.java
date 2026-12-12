@@ -1,5 +1,6 @@
 package example;
 
+import top.ourisland.creepersiarena.extension.api.EffectBinding;
 import top.ourisland.creepersiarena.extension.api.ExtensionContext;
 import top.ourisland.creepersiarena.extension.api.ExtensionDefinition;
 import top.ourisland.creepersiarena.extension.api.ICiaExtension;
@@ -7,6 +8,7 @@ import top.ourisland.creepersiarena.extension.api.SkillDefinition;
 import top.ourisland.creepersiarena.game.api.*;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public final class JavaExample implements ICiaExtension {
 
@@ -18,13 +20,25 @@ public final class JavaExample implements ICiaExtension {
                 Use::new
         );
         var mode = new Mode(new GameModeId(new ContentId(context.namespace(), "sample_mode")));
-        return new ExtensionDefinition(List.of(mode), List.of(skill));
+        var binding = new EffectBinding<>(
+                Notice.class,
+                (id, notice) -> CompletableFuture.completedFuture(new Displayed(notice.count()))
+        );
+        return new ExtensionDefinition(List.of(mode), List.of(skill), List.of(binding));
     }
 
     public void onEnable(ExtensionContext context) {
     }
 
     public void onDisable(ExtensionContext context) {
+    }
+
+    record Notice(long count) implements GameEffect {
+
+    }
+
+    record Displayed(long count) implements GameCommand {
+
     }
 
     record Use(PlayerId player) implements GameCommand {
@@ -59,7 +73,7 @@ public final class JavaExample implements ICiaExtension {
                             accepted
                                     ? new State(state.count() + 1)
                                     : state,
-                            List.of(),
+                            accepted ? List.of(new Notice(state.count() + 1)) : List.of(),
                             accepted
                     );
                 }

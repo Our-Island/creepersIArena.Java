@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime;
 
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
@@ -8,9 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -20,17 +17,18 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.projectiles.ProjectileSource;
-import org.jspecify.annotations.Nullable;
-import top.ourisland.creepersiarena.api.game.GameSession;
 import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.StealMiningListener;
 import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
-public final class StealGameplayListener implements Listener {
+public final class StealGameplayListener
+        extends StealMiningListener<StealGameplayListener.ActiveSteal> {
 
     private final ActiveGameView gameManager;
     private final PlayerSessionStore sessions;
@@ -62,14 +60,14 @@ public final class StealGameplayListener implements Listener {
             var active = activeSteal();
             if (active == null || active.state().phase != StealPhase.ROUND_PLAYING) return;
             var block = event.getClickedBlock();
-            if (block == null || !isRedstoneOre(block.getType()) || !active.state()
+            if (block == null || !isOre(block) || !active.state()
                     .arenaConfig()
                     .isRedstoneTarget(block)) {
                 return;
             }
 
             event.setCancelled(true);
-            tryMineRedstone(event.getPlayer(), block, active);
+            mine(active, event.getPlayer(), block);
         }
     }
 
@@ -77,29 +75,40 @@ public final class StealGameplayListener implements Listener {
         var session = gameManager.active();
         if (session == null || !session.mode().equals(DefaultModeIds.STEAL)) return null;
         if (!(gameManager.timeline() instanceof StealTimeline timeline)) return null;
-        return new ActiveSteal(session, timeline, timeline.state());
+        return new ActiveSteal(timeline, timeline.state(), timeline.state().mining);
     }
 
-    private boolean isRedstoneOre(Material material) {
-        return material == Material.DEEPSLATE_REDSTONE_ORE || material == Material.REDSTONE_ORE;
+    @Override
+    protected ActiveSteal activeGame(Player player) {
+        var active = activeSteal();
+        if (active == null) return null;
+
+        var session = sessions.get(player);
+        return session != null && session.state() == PlayerState.IN_GAME ? active : null;
     }
 
-    private boolean tryMineRedstone(
-            @Nullable Player player,
-            @Nullable Block block,
-            @Nullable ActiveSteal active
-    ) {
-        if (player == null || block == null || active == null) return false;
-        boolean accepted = active.timeline().onMinedRedstone(player, active.state().modeConfig());
-        if (!accepted) return false;
+    @Override
+    protected boolean target(ActiveSteal game, Block block) {
+        return game.state().phase == StealPhase.ROUND_PLAYING
+                && game.state().arenaConfig().isRedstoneTarget(block);
+    }
 
-        if (restState != null) {
+    @Override
+    protected MiningRound round(ActiveSteal game) {
+        return game.mining();
+    }
+
+    @Override
+    protected void feedback(ActiveSteal game, Player player, MiningRound.Decision decision) {
+        game.timeline().miningFeedback(player, decision);
+        if (decision instanceof MiningRound.Claim && restState != null) {
             restState.breakRest(player, "objective_action");
         }
+    }
 
-        block.setType(Material.AIR, false);
+    @Override
+    protected void removed(Player player) {
         player.playSound(player, Sound.BLOCK_DEEPSLATE_BREAK, SoundCategory.BLOCKS, 1.0f, 1.0f);
-        return true;
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -188,34 +197,6 @@ public final class StealGameplayListener implements Listener {
         return null;
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBlockBreak(BlockBreakEvent event) {
-        var active = activeSteal();
-        if (active == null) return;
-
-        var player = event.getPlayer();
-        var playerSession = sessions.get(player);
-        if (playerSession == null || playerSession.state() != PlayerState.IN_GAME) return;
-
-        if (active.state().phase != StealPhase.ROUND_PLAYING) {
-            event.setCancelled(true);
-            return;
-        }
-
-        boolean target = active.state()
-                .arenaConfig()
-                .isRedstoneTarget(event.getBlock()) && isRedstoneOre(event.getBlock().getType());
-        if (!target) {
-            event.setCancelled(true);
-            return;
-        }
-
-        event.setCancelled(true);
-        event.setDropItems(false);
-        event.setExpToDrop(0);
-        tryMineRedstone(player, event.getBlock(), active);
-    }
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
         var active = activeSteal();
@@ -241,10 +222,10 @@ public final class StealGameplayListener implements Listener {
         active.timeline().onPlayerDeathResolved(victim);
     }
 
-    private record ActiveSteal(
-            GameSession session,
+    record ActiveSteal(
             StealTimeline timeline,
-            StealState state
+            StealState state,
+            MiningRound mining
     ) {
 
     }

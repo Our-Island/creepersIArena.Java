@@ -32,6 +32,7 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealModeConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound;
 import top.ourisland.creepersiarena.paper.api.Msg;
 
 import java.util.*;
@@ -81,6 +82,7 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
 
     @Override
     public void onStop(TickContext ctx) {
+        state.mining.finish();
         state.bossBars.hideAllTracked();
     }
 
@@ -197,7 +199,7 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
         state.redWins = 0;
         state.blueWins = 0;
         state.roundIndex = 0;
-        state.minedBlocks = 0;
+        state.resetMining();
         state.phase = StealPhase.SPECTATOR_TOUR;
         state.remainingSeconds = cfg.spectatorTourSeconds();
         state.tourStep = -1;
@@ -393,10 +395,9 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
             @NonNull Collection<Player> players
     ) {
         setSelectionBarriers(arenaCfg, false);
+        state.beginMining();
         state.phase = StealPhase.ROUND_PLAYING;
         state.remainingSeconds = cfg.timePerRoundSeconds();
-        state.minedBlocks = 0;
-        state.mineCooldowns.clear();
 
         for (var p : players) {
             p.setGameMode(GameMode.ADVENTURE);
@@ -427,15 +428,15 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
                     players,
                     state.remainingSeconds,
                     cfg.timePerRoundSeconds(),
-                    state.minedBlocks,
+                    state.mining.getScore(),
                     state.targetMineCount
             );
         } else {
             state.bossBars.hideRound(players);
         }
 
-        state.tickMineCooldowns();
-        if (state.minedBlocks >= state.targetMineCount)
+        state.mining.tick();
+        if (state.mining.getScore() >= state.targetMineCount)
             return endRound(cfg, StealTeam.BLUE, StealRoundReason.BLUE_MINED);
 
         StealRoundReason elimination = evaluateEliminationReason();
@@ -502,36 +503,23 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
         return List.of(new GameAction.ToHub(playersToHub));
     }
 
-    boolean onMinedRedstone(Player player, StealModeConfig cfg) {
-        if (player == null || state.phase != StealPhase.ROUND_PLAYING) return false;
-        var playerId = player.getUniqueId();
-        if (!state.isParticipant(playerId) || !state.isAlive(playerId)) return false;
+    void miningFeedback(Player player, MiningRound.Decision decision) {
+        if (decision == MiningRound.Ineligible.INSTANCE) return;
+        if (!abilityEnabled(DefaultContentAbilities.STEAL_OBJECTIVE_FEEDBACK, "steal_objective_feedback")) return;
 
-        var team = state.team(playerId);
-        boolean feedback = abilityEnabled(DefaultContentAbilities.STEAL_OBJECTIVE_FEEDBACK, "steal_objective_feedback");
-        if (team != StealTeam.BLUE) {
-            if (feedback) Msg.actionBar(player, Component.text("红队需要守护红石矿", NamedTextColor.RED));
-            return false;
-        }
-
-        int cooldown = state.mineCooldown(playerId);
-        if (cooldown > 0) {
-            if (feedback) Msg.actionBar(player, Component.text("铁镐冷却中：" + cooldown + "s", NamedTextColor.YELLOW));
-            return false;
-        }
-
-        state.minedBlocks++;
-        state.startMineCooldown(playerId, cfg.mineCooldownSeconds());
-        if (feedback) {
+        if (decision == MiningRound.Defending.INSTANCE) {
+            Msg.actionBar(player, Component.text("红队需要守护红石矿", NamedTextColor.RED));
+        } else if (decision instanceof MiningRound.Cooling cooldown) {
+            Msg.actionBar(player, Component.text("铁镐冷却中：" + cooldown.getSeconds() + "s", NamedTextColor.YELLOW));
+        } else if (decision instanceof MiningRound.Claim claim) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 5 * 20, 0, true, false, false));
             player.playSound(player, Sound.ITEM_TOTEM_USE, SoundCategory.PLAYERS, 0.2f, 0.0f);
             broadcast(Component.text("☸ ", NamedTextColor.BLUE)
                     .append(player.displayName())
                     .append(Component.text(" 拆除了一块红石矿 ( ", NamedTextColor.BLUE))
-                    .append(Component.text(state.minedBlocks, NamedTextColor.BLUE))
+                    .append(Component.text(claim.getScore(), NamedTextColor.BLUE))
                     .append(Component.text(" / " + state.targetMineCount + " )", NamedTextColor.BLUE)));
         }
-        return true;
     }
 
     private boolean abilityEnabled(AbilityId id, String reason) {
@@ -597,6 +585,11 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
             StealRoundReason reason
     ) {
         if (state.phase != StealPhase.ROUND_PLAYING) return List.of();
+        if (!state.mining.finish()) return List.of();
+        if (state.mining.getScore() >= state.targetMineCount) {
+            winner = StealTeam.BLUE;
+            reason = StealRoundReason.BLUE_MINED;
+        }
         state.addWin(winner);
 
         for (var p : onlineParticipants()) {
@@ -694,7 +687,7 @@ final class StealTimeline implements IModeTimeline, IModeAbilityPolicy {
         state.participants.clear();
         state.alive.clear();
         state.teams.clear();
-        state.mineCooldowns.clear();
+        state.resetMining();
 
         for (var p : onlineAudiencePlayers()) {
             var ps = runtime.sessionStore().get(p);
