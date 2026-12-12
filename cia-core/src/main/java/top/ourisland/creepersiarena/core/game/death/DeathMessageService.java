@@ -7,7 +7,7 @@ import top.ourisland.creepersiarena.api.ability.CoreAbilities;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.game.death.DeathResult;
 import top.ourisland.creepersiarena.core.game.GameManager;
-import top.ourisland.creepersiarena.core.utils.Msg;
+import top.ourisland.creepersiarena.paper.api.Msg;
 
 import java.util.Optional;
 

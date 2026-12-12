@@ -11,10 +11,10 @@ import top.ourisland.creepersiarena.api.economy.cosmetic.CosmeticSlot;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmetic;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticService;
 import top.ourisland.creepersiarena.api.economy.store.*;
-import top.ourisland.creepersiarena.core.economy.store.StorePurchaseRepository;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.economy.DefaultCurrencies;
 import top.ourisland.creepersiarena.defaultcontent.economy.cosmetic.particle.DefaultParticleCosmetics;
+import top.ourisland.creepersiarena.paper.api.PurchaseRecorder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ public final class DefaultParticleStoreItem implements IStoreItem {
     private final ICosmeticService cosmetics;
     private final ICurrencyRegistry currencies;
     private final IAbilityGate abilities;
-    private final StorePurchaseRepository purchases;
+    private final PurchaseRecorder purchases;
     private final boolean free;
 
     public DefaultParticleStoreItem(
@@ -43,7 +43,7 @@ public final class DefaultParticleStoreItem implements IStoreItem {
             ICosmeticService cosmetics,
             ICurrencyRegistry currencies,
             IAbilityGate abilities,
-            StorePurchaseRepository purchases,
+            PurchaseRecorder purchases,
             boolean free
     ) {
         this.id = id;

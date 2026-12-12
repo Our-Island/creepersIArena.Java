@@ -5,7 +5,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import top.ourisland.creepersiarena.api.economy.store.StoreId;
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId;
-import top.ourisland.creepersiarena.core.identity.CiaIdPdcCodec;
+import top.ourisland.creepersiarena.paper.api.CiaIdPdcCodec;
 
 public final class StoreItemCodec {
 

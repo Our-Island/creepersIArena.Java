@@ -12,8 +12,8 @@ import top.ourisland.creepersiarena.api.config.StrictConfig;
 import top.ourisland.creepersiarena.api.economy.cosmetic.CosmeticId;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticRegistry;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ParticleSchedule;
-import top.ourisland.creepersiarena.core.economy.cosmetic.CosmeticService;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentIds;
+import top.ourisland.creepersiarena.paper.api.ParticleSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +40,7 @@ public final class DefaultParticleCosmetics {
         var viewerRadius = StrictConfig.decimal(trail, "viewer-radius", 15.0D, TRAIL_PATH + ".viewer-radius");
         requirePositive(viewerRadius, TRAIL_PATH + ".viewer-radius");
 
-        var runtime = context.getService(CosmeticService.class);
+        var runtime = context.getService(ParticleSettings.class);
         if (runtime != null) runtime.viewerRadius(viewerRadius);
 
         var cosmeticsRoot = StrictConfig.section(trail, "cosmetics", TRAIL_PATH + ".cosmetics");

@@ -8,7 +8,7 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
-import top.ourisland.creepersiarena.core.identity.CiaIdPdcCodec;
+import top.ourisland.creepersiarena.paper.api.CiaIdPdcCodec;
 
 import java.util.Optional;
 

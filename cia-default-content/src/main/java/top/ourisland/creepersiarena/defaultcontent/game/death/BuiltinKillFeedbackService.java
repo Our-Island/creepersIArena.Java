@@ -9,9 +9,9 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent;
 import top.ourisland.creepersiarena.api.game.death.DeathResult;
-import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 /**
  * Default-content presentation for resolved kills.
@@ -24,9 +24,9 @@ public final class BuiltinKillFeedbackService implements Listener {
 
     private static final int REGENERATION_TICKS = 3 * 20;
 
-    private final GameManager gameManager;
+    private final ActiveGameView gameManager;
 
-    public BuiltinKillFeedbackService(GameManager gameManager) {
+    public BuiltinKillFeedbackService(ActiveGameView gameManager) {
         this.gameManager = gameManager;
     }
 

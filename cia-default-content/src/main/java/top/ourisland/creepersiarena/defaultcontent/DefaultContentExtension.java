@@ -15,10 +15,7 @@ import top.ourisland.creepersiarena.api.game.death.IDeathResolutionRegistry;
 import top.ourisland.creepersiarena.api.game.mutation.IMutationRegistry;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
-import top.ourisland.creepersiarena.core.game.GameManager;
-import top.ourisland.creepersiarena.core.game.death.DamageAttributionStore;
-import top.ourisland.creepersiarena.core.job.skill.SkillTickTask;
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
+import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore;
 import top.ourisland.creepersiarena.defaultcontent.economy.DefaultCurrencies;
 import top.ourisland.creepersiarena.defaultcontent.economy.cosmetic.particle.DefaultParticleCosmetics;
 import top.ourisland.creepersiarena.defaultcontent.economy.cosmetic.particle.ParticlePreviewDisplayService;
@@ -31,6 +28,9 @@ import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.Steal
 import top.ourisland.creepersiarena.defaultcontent.game.mutation.acceleratedtime.AcceleratedTimeMutationEffect;
 import top.ourisland.creepersiarena.defaultcontent.job.listener.SkillImplementationListener;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
+import top.ourisland.creepersiarena.paper.api.AttributionTicks;
+import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.function.LongSupplier;
 
@@ -68,19 +68,19 @@ public final class DefaultContentExtension implements ICiaExtension {
     @Override
     public void onEnable(ICiaExtensionContext context) {
         var sessions = context.requireService(PlayerSessionStore.class);
-        var runtime = context.requireService(SkillRuntime.class);
-        var tickTask = context.requireService(SkillTickTask.class);
-        var gameManager = context.requireService(GameManager.class);
+        var skillState = context.requireService(ISkillStateStore.class);
+        var tickTask = context.requireService(SkillTicks.class);
+        var gameManager = context.requireService(ActiveGameView.class);
         var restState = context.getService(IRestStateService.class);
 
         BuiltinCombatUtils.installSessions(sessions);
         registerDefaultAbilities(context);
         registerMutationContent(context);
-        registerDeathContent(context, sessions, runtime);
+        registerDeathContent(context, sessions, skillState);
         registerEconomyStoreAndCosmetics(context);
 
         context.registerListener(
-                new SkillImplementationListener(sessions, runtime, tickTask, () -> context.getService(IAbilityGate.class)),
+                new SkillImplementationListener(sessions, skillState, tickTask, () -> context.getService(IAbilityGate.class)),
                 new BuiltinKillFeedbackService(gameManager),
                 new BattleGameplayListener(gameManager, sessions),
                 new BattleRespawnEffectsListener(
@@ -142,9 +142,9 @@ public final class DefaultContentExtension implements ICiaExtension {
     private void registerDeathContent(
             ICiaExtensionContext context,
             PlayerSessionStore sessions,
-            SkillRuntime runtime
+            ISkillStateStore skillState
     ) {
-        var attributionStore = context.getService(DamageAttributionStore.class);
+        var attributionStore = context.getService(AttributionTicks.class);
         LongSupplier currentTick = attributionStore == null ? () -> 0L : attributionStore::currentTick;
         var catalog = BuiltinDeathMessageCatalog.load(
                 context.plugin().getDataFolder().toPath().resolve("death-messages.yml"),
@@ -165,7 +165,7 @@ public final class DefaultContentExtension implements ICiaExtension {
         registry.registerCleanupParticipant(
                 context.owner(),
                 DeathCleanupParticipantId.parse("cia:builtin_death_cleanup"),
-                new BuiltinDeathCleanupParticipant(runtime.store())
+                new BuiltinDeathCleanupParticipant(skillState)
         );
     }
 

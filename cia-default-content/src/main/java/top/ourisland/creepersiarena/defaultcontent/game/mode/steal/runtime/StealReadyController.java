@@ -12,10 +12,9 @@ import top.ourisland.creepersiarena.api.game.GameSession;
 import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
-import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
-import top.ourisland.creepersiarena.core.utils.Msg;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.paper.api.LobbyKits;
+import top.ourisland.creepersiarena.paper.api.Msg;
 
 import java.util.List;
 
@@ -26,8 +25,7 @@ final class StealReadyController {
 
     private final GameRuntime runtime;
     private final StealState state;
-    private final LobbyItemService lobbyItems;
-    private final ConfigManager configManager;
+    private final LobbyKits lobbyItems;
     private final StealReadyItemCodec readyItems = new StealReadyItemCodec();
 
     StealReadyController(
@@ -36,8 +34,7 @@ final class StealReadyController {
     ) {
         this.runtime = runtime;
         this.state = state;
-        this.lobbyItems = runtime.requireService(LobbyItemService.class);
-        this.configManager = runtime.requireService(ConfigManager.class);
+        this.lobbyItems = runtime.requireService(LobbyKits.class);
     }
 
     boolean isReadyButton(ItemStack item) {
@@ -60,7 +57,7 @@ final class StealReadyController {
         var inventory = player.getInventory();
         var desired = readyItems.readyButton(StealPlayerState.ready(session), ready, required);
         if (!readyItems.isReadyButton(inventory.getItem(0))) {
-            lobbyItems.applyHubKit(player, session, configManager.globalConfig(), List.of(StealTeam.RED.id(), StealTeam.BLUE.id()), false);
+            lobbyItems.applyHubKit(player, session, List.of(StealTeam.RED.id(), StealTeam.BLUE.id()), false);
         }
         if (!desired.isSimilar(inventory.getItem(0))) {
             inventory.setItem(0, desired);

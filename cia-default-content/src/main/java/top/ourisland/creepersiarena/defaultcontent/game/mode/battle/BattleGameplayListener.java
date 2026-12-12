@@ -16,17 +16,17 @@ import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent
 import top.ourisland.creepersiarena.api.game.death.DeathResult;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 public final class BattleGameplayListener implements Listener {
 
-    private final GameManager gameManager;
+    private final ActiveGameView gameManager;
     private final PlayerSessionStore sessions;
 
     public BattleGameplayListener(
-            GameManager gameManager,
+            ActiveGameView gameManager,
             PlayerSessionStore sessions
     ) {
         this.gameManager = gameManager;

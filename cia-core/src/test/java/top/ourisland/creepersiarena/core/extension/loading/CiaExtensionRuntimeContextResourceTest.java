@@ -9,6 +9,7 @@ import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
 
 import java.io.InputStreamReader;
 import java.net.URL;

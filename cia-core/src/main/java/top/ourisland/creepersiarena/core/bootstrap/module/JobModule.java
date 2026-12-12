@@ -12,6 +12,7 @@ import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent
 import top.ourisland.creepersiarena.core.config.ConfigManager;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.job.JobManager;
+import top.ourisland.creepersiarena.paper.api.JobLookup;
 
 import java.util.Set;
 
@@ -39,6 +40,7 @@ public final class JobModule implements IBootstrapModule {
             int regJobs = registerCatalogJobs(jobManager, catalog, disabled, rt.log());
             rt.log().info("[Job] Registered {} jobs with {} disabled.", regJobs, disabled);
 
+            rt.putService(JobLookup.class, jobManager::getJob);
             rt.putService(JobManager.class, jobManager);
         }, "Loading jobs...", "Finished loading jobs.");
     }

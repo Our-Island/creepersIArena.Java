@@ -4,6 +4,7 @@ import lombok.Getter;
 import top.ourisland.creepersiarena.api.ICiaExtensionContext;
 import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor;
 import top.ourisland.creepersiarena.api.extension.ICiaExtension;
+import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
 
 import java.nio.file.Path;
 import java.time.Instant;

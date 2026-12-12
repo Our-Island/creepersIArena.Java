@@ -27,11 +27,7 @@ subprojects {
             sourceCompatibility = jv
             targetCompatibility = jv
 
-            if (JavaVersion.current() < jv) {
-                toolchain {
-                    languageVersion.set(JavaLanguageVersion.of(javaVersionInt))
-                }
-            }
+            toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersionInt))
         }
 
         tasks.withType<JavaCompile>().configureEach {
@@ -43,5 +39,82 @@ subprojects {
             useJUnitPlatform()
             failOnNoDiscoveredTests = false
         }
+    }
+}
+
+val allowedProjects = mapOf(
+    "game-api" to emptySet(),
+    "game-runtime" to setOf("game-api"),
+    "paper-api" to setOf("game-api"),
+    "paper-adapter" to setOf("game-api", "game-runtime", "paper-api"),
+    "extension-api" to setOf("game-api", "paper-api"),
+    "extension-runtime" to setOf("extension-api", "game-api", "game-runtime", "paper-api"),
+    "kotlin-api" to setOf("extension-api", "game-api"),
+    "content-dsl" to setOf("kotlin-api", "extension-api", "game-api", "paper-api"),
+    "core" to setOf(
+        "game-api",
+        "paper-api",
+        "extension-api",
+        "game-runtime",
+        "paper-adapter",
+        "extension-runtime"
+    ),
+    "default-content" to setOf(
+        "extension-api",
+        "game-api",
+        "paper-api",
+        "kotlin-api",
+        "content-dsl"
+    ),
+    "paper-plugin" to setOf("core", "game-runtime", "paper-adapter", "extension-runtime"),
+    "example-extension-java" to setOf("extension-api", "paper-api"),
+    "example-extension-kotlin" to setOf("extension-api", "kotlin-api", "content-dsl"),
+)
+
+subprojects {
+    plugins.withType<JavaPlugin> {
+        val module = name.removePrefix("cia-")
+        val allowed = allowedProjects.getValue(module).map { ":cia-$it" }.toSet()
+        val main = extensions.getByType<SourceSetContainer>().named("main")
+        val output = main.map { it.output.classesDirs }
+        val mainPaths = listOf(
+            configurations.named("compileClasspath"),
+            configurations.named("runtimeClasspath")
+        )
+        val verifyBoundaries = tasks.register("verifyBoundaries") {
+            dependsOn(tasks.named("classes"))
+            val projectPaths = providers.provider {
+                mainPaths.flatMap {
+                    it.get().allDependencies.withType<ProjectDependency>()
+                            .map { dep -> dep.path }
+                }.distinct()
+            }
+            inputs.property("projectPaths", projectPaths)
+            inputs.files(output)
+            doLast {
+                val forbidden = projectPaths.get().toSet() - allowed
+                check(forbidden.isEmpty()) { "$module cannot depend on $forbidden" }
+                val denied = when (module) {
+                    "game-api", "game-runtime" -> listOf(
+                        "org/bukkit/",
+                        "io/papermc/",
+                        "com/destroystokyo/paper/"
+                    )
+
+                    "default-content", "extension-api" ->
+                        listOf("top/ourisland/creepersiarena/core/")
+                    else -> emptyList()
+                }
+                if (denied.isNotEmpty()) {
+                    output.get().asFileTree.matching { include("**/*.class") }.forEach { file ->
+                        val bytes = file.readText(Charsets.ISO_8859_1)
+                        for (prefix in denied) {
+                            check(prefix !in bytes) { "$file references $prefix" }
+                        }
+                    }
+                }
+            }
+        }
+        tasks.named("check") { dependsOn(verifyBoundaries) }
     }
 }

@@ -20,8 +20,8 @@ import top.ourisland.creepersiarena.api.economy.store.StoreId;
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId;
 import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.core.economy.store.StorePurchaseRepository;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentIds;
+import top.ourisland.creepersiarena.paper.api.PurchaseRecorder;
 
 import java.util.ArrayList;
 
@@ -42,7 +42,7 @@ public final class DefaultParticleStore {
         var wallet = context.requireService(IWalletService.class);
         var currencies = context.requireService(ICurrencyRegistry.class);
         var abilities = context.requireService(IAbilityGate.class);
-        var purchases = context.getService(StorePurchaseRepository.class);
+        var purchases = context.getService(PurchaseRecorder.class);
         var yml = YamlConfiguration.loadConfiguration(
                 context.plugin().getDataFolder().toPath().resolve("config.yml").toFile()
         );

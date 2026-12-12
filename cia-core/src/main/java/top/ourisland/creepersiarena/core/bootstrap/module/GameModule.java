@@ -2,8 +2,8 @@ package top.ourisland.creepersiarena.core.bootstrap.module;
 
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
 import top.ourisland.creepersiarena.api.game.mode.GameModeId;
+import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
 import top.ourisland.creepersiarena.api.game.mode.IGameMode;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
@@ -19,6 +19,7 @@ import top.ourisland.creepersiarena.core.game.flow.GameFlow;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -66,6 +67,7 @@ public final class GameModule implements IBootstrapModule {
                     rt.requireService(IAbilityGate.class)
             );
 
+            rt.putService(ActiveGameView.class, gameManager);
             rt.putAllServices(Map.of(
                     GameManager.class, gameManager,
                     GameRuntime.class, runtime,

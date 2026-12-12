@@ -3,9 +3,9 @@ package top.ourisland.creepersiarena.defaultcontent;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
-import top.ourisland.creepersiarena.core.job.JobManager;
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
-import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
+import top.ourisland.creepersiarena.paper.api.JobLookup;
+import top.ourisland.creepersiarena.paper.api.PlayerSkills;
+import top.ourisland.creepersiarena.paper.api.SkillHotbar;
 
 import java.util.function.LongSupplier;
 
@@ -17,15 +17,15 @@ import java.util.function.LongSupplier;
  */
 public final class DefaultLoadoutService {
 
-    private final JobManager jobs;
-    private final SkillRegistry skillRegistry;
-    private final SkillHotbarRenderer skillRenderer;
+    private final JobLookup jobs;
+    private final PlayerSkills skillRegistry;
+    private final SkillHotbar skillRenderer;
     private final LongSupplier nowTick;
 
     public DefaultLoadoutService(
-            @lombok.NonNull JobManager jobs,
-            @lombok.NonNull SkillRegistry skillRegistry,
-            @lombok.NonNull SkillHotbarRenderer skillRenderer,
+            @lombok.NonNull JobLookup jobs,
+            @lombok.NonNull PlayerSkills skillRegistry,
+            @lombok.NonNull SkillHotbar skillRenderer,
             @lombok.NonNull LongSupplier nowTick
     ) {
         this.jobs = jobs;

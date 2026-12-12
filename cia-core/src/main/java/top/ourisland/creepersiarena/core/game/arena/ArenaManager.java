@@ -12,7 +12,7 @@ import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.region.Bounds2D;
 import top.ourisland.creepersiarena.api.region.Region2D;
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig;
-import top.ourisland.creepersiarena.core.config.model.BukkitArenaConfigView;
+import top.ourisland.creepersiarena.paper.api.BukkitArenaConfigView;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;

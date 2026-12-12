@@ -19,10 +19,10 @@ import top.ourisland.creepersiarena.api.config.StrictConfig;
 import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
-import top.ourisland.creepersiarena.core.game.GameManager;
-import top.ourisland.creepersiarena.core.utils.AttributeUtils;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
+import top.ourisland.creepersiarena.paper.api.AttributeUtils;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,7 +40,7 @@ public final class BattleRespawnEffectsListener implements Listener {
     private static final String VISUALS_PATH = "game.abilities.cia.battle_respawn_visuals.settings";
 
     private final Plugin plugin;
-    private final GameManager gameManager;
+    private final ActiveGameView gameManager;
     private final PlayerSessionStore sessions;
     private final IAbilityGate abilities;
     private final Map<UUID, ScheduledTask> tasks = new HashMap<>();
@@ -49,7 +49,7 @@ public final class BattleRespawnEffectsListener implements Listener {
 
     public BattleRespawnEffectsListener(
             Plugin plugin,
-            GameManager gameManager,
+            ActiveGameView gameManager,
             PlayerSessionStore sessions,
             IAbilityGate abilities
     ) {

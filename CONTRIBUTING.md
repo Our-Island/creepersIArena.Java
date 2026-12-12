@@ -14,46 +14,32 @@ how a change should be tested on a Paper server.
 
 This repository is a Minecraft Paper plugin. Treat changes as plugin changes first, not as generic library changes.
 
-The repository is a Gradle multi-module project. The current modules are:
+The build targets JDK 25 and Minecraft 26.3. Use the Gradle wrapper and the versions in `gradle/libs.versions.toml`.
+Keep Java in `src/main/java`, Kotlin in `src/main/kotlin` and corresponding tests under `src/test`.
 
-| Module                  | Description                                                                                                                                                                         |
-|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `cia-api`               | stable CreepersIArena Extension API: extension entrypoints, public annotations, content contracts, ids, sessions, mode/skill/job contracts, runtime views, and generic config views |
-| `cia-core`              | plugin runtime implementation: bootstrap, discovery, command handling, game flow, managers, listeners, registries, extension loading, and utility code                              |
-| `cia-paper-plugin`      | Paper-specific entrypoints, `paper-plugin.yml`, local Paper run task, and final plugin jar assembly                                                                                 |
-| `cia-default-content`   | built-in CreepersIArena jobs, skills, and game modes packaged as a CIA extension jar                                                                                                |
-| `cia-example-extension` | minimal non-Paper CIA extension jar used to verify extension packaging and loader behavior                                                                                          |
+| Module | Responsibility |
+|---|---|
+| `cia-game-api` | Platform-independent identifiers, commands, transitions, effects, sessions and snapshots |
+| `cia-game-runtime` | Session manager, ordered command processing, effect dispatch and lifecycle scopes |
+| `cia-paper-api` | Platform capabilities, Bukkit-facing contracts and public helpers |
+| `cia-paper-adapter` | Paper implementations of platform contracts |
+| `cia-extension-api` | Extension SPI, descriptors and Java metadata processing |
+| `cia-extension-runtime` | Isolated class loading and registration ownership |
+| `cia-kotlin-api` | Coroutine and Flow adapters over the Java-facing contracts |
+| `cia-content-dsl` | Kotlin builders for immutable content definitions |
+| `cia-core` | Infrastructure, commands, services and the active plugin's game flow |
+| `cia-default-content` | Built-in modes, jobs, skills and resources in a separately loaded extension |
+| `cia-paper-plugin` | Paper entrypoints, dependency loading, local server task and plugin JAR assembly |
+| `cia-example-extension-java` | Java extension and public SPI example |
+| `cia-example-extension-kotlin` | Kotlin content DSL and public SPI example |
 
-The public extension package is:
+Keep both game projects independent of Paper. The public API and default content must use capabilities instead of
+importing core services. The root build checks direct project dependencies and bytecode boundaries during `check`.
+The plugin project verifies the embedded extension against its standalone artifact.
 
-```text
-top.ourisland.creepersiarena.api
-```
-
-API types must not depend on `cia-core`. If an extension-facing type needs to expose runtime state, prefer moving a
-small stable view or value type into `cia-api` instead of importing a core manager into the API module.
-
-The runtime implementation package remains:
-
-```text
-top.ourisland.creepersiarena
-```
-
-Current top-level source areas inside `cia-core/src/main/java/top/ourisland/creepersiarena` include:
-
-| Package   | Description                                                                                             |
-|-----------|---------------------------------------------------------------------------------------------------------|
-| `command` | command handling and admin/runtime command behavior                                                     |
-| `config`  | configuration loading, file orchestration, core-owned config models, and generic arena config envelopes |
-| `core`    | plugin bootstrap, internal components, permissions, extension loading, and services                     |
-| `game`    | game flow, arena managers, lobby/player/protection/listener behavior                                    |
-| `job`     | job and skill runtime, UI, and core-owned listeners                                                     |
-| `utils`   | shared helpers that are not tied to a single feature                                                    |
-
-Paper-only bootstrap classes live in `cia-paper-plugin/src/main/java`. Shared gameplay/runtime code should stay in
-`cia-core` unless it is being intentionally promoted to the public extension API in `cia-api`. Built-in gameplay content
-belongs in `cia-default-content` and should register jobs, skills, modes, and content-specific listeners through
-`CiaExtensionContext` rather than being wired straight into core managers.
+The current production loader consumes descriptor version 1. The Java and Kotlin examples also exercise the
+definition-based SPI through ServiceLoader in isolation. The session engine is tested without starting a server.
+The plugin continues to use one game flow until its platform and content migration is complete.
 
 Resource files are part of the plugin contract. Changes to `cia-paper-plugin/src/main/resources/paper-plugin.yml`,
 `cia-core/src/main/resources/config.yml`, `cia-core/src/main/resources/arena.yml`,
@@ -69,7 +55,7 @@ job/skill language keys belong in `cia-default-content` and should be installed 
 through `ArenaConfigView`. Do not add `battle`, `steal`, or other default-content-specific fields to core config models.
 
 Default-content helpers such as built-in item factories, built-in persistent-data keys, built-in combat helpers, and
-content-specific listeners should live in `cia-default-content`, not `cia-core` or `cia-api`. Public API configuration
+content-specific listeners should live in `cia-default-content`, not `cia-core` or `cia-extension-api`. Public API configuration
 types should be generic views only; mode-specific, arena-specific, or job-specific typed configuration belongs with the
 implementation that owns it. Core arena config should only describe generic arena identity, mode id, anchor/range, named
 spawn groups, and a raw settings view for mode-owned fields.
@@ -86,7 +72,7 @@ Bundled default content is packaged as a real CIA extension. `cia-paper-plugin` 
 CIA extension jars use a `cia-extension.yml` descriptor at the jar root. Extension modules should generate that
 descriptor and the `ServiceLoader` provider file by annotating exactly one `ICiaExtension` implementation with
 `@CiaExtensionInfo`; handwritten descriptors should be avoided unless a test fixture intentionally needs one. The
-annotation and descriptor model live in `cia-api/src/main/java/top/ourisland/creepersiarena/api/extension`, while
+annotation and descriptor model live in `cia-extension-api/src/main/java/top/ourisland/creepersiarena/api/extension`, while
 descriptor reading and validation live in `cia-core/src/main/java/top/ourisland/creepersiarena/core/extension/metadata`.
 Descriptor reading must not load classes or run extension lifecycle code.
 
@@ -96,7 +82,7 @@ The loader may scan `extensions/*.cia.jar`, create one class loader per extensio
 from descriptor parsing so metadata-only tools can inspect jars without executing extension code.
 
 
-`cia-api` intentionally contains the `@CiaExtensionInfo` annotation processor. Extension projects should use the same
+`cia-extension-api` intentionally contains the `@CiaExtensionInfo` annotation processor. Extension projects should use the same
 artifact as both `compileOnly` API and `annotationProcessor` metadata generator, then pass the project version with
 `-Acia.extension.version=<version>`. Do not introduce a Gradle plugin for extension metadata generation until the
 annotation processor is insufficient.
@@ -239,9 +225,8 @@ public interface IGamePhase {
 Do not introduce interface names like `ArenaComponent`, `GamePhase`, or `ComponentLike` when the type is meant to be an
 interface in the existing project style.
 
-Do not introduce large unrelated rewrites. Use the same language as the surrounding code unless there is a clear reason
-to change it. Java is the default choice for most Paper runtime, game, command, and listener code. Kotlin is acceptable
-where the surrounding package already uses Kotlin or where it clearly improves configuration or data-model code.
+Use Kotlin for new runtime, game logic and content. Keep public extension contracts callable from Java.
+Use CompletionStage at asynchronous SPI boundaries and expose coroutine helpers in the Kotlin API.
 
 ## Visibility and Encapsulation
 

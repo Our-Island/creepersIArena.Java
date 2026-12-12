@@ -6,8 +6,8 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId;
 import top.ourisland.creepersiarena.api.skill.SkillId;
-import top.ourisland.creepersiarena.core.identity.CiaIdPdcCodec;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys;
+import top.ourisland.creepersiarena.paper.api.CiaIdPdcCodec;
 
 import java.util.Optional;
 import java.util.UUID;

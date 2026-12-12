@@ -13,6 +13,7 @@ import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.game.death.*;
 import top.ourisland.creepersiarena.core.game.flow.GameFlow;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.paper.api.AttributionTicks;
 
 import java.util.Map;
 
@@ -55,6 +56,7 @@ public final class DeathModule implements IBootstrapModule {
                     namespaces
             );
 
+            rt.putService(AttributionTicks.class, attributionStore::currentTick);
             rt.putAllServices(Map.of(
                     DeathResolutionRegistry.class, registry,
                     IDeathResolutionRegistry.class, registry,

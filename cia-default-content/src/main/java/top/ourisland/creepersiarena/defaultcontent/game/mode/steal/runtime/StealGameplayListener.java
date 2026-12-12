@@ -27,17 +27,17 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
-import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 public final class StealGameplayListener implements Listener {
 
-    private final GameManager gameManager;
+    private final ActiveGameView gameManager;
     private final PlayerSessionStore sessions;
     private final IRestStateService restState;
 
     public StealGameplayListener(
-            GameManager gameManager,
+            ActiveGameView gameManager,
             PlayerSessionStore sessions,
             IRestStateService restState
     ) {

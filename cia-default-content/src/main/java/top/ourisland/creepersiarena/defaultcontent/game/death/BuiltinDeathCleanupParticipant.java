@@ -9,10 +9,10 @@ import top.ourisland.creepersiarena.api.ability.AbilityId;
 import top.ourisland.creepersiarena.api.game.death.IDeathCleanupParticipant;
 import top.ourisland.creepersiarena.api.skill.SkillId;
 import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore;
-import top.ourisland.creepersiarena.core.utils.AttributeUtils;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys;
+import top.ourisland.creepersiarena.paper.api.AttributeUtils;
 
 import java.util.List;
 import java.util.UUID;

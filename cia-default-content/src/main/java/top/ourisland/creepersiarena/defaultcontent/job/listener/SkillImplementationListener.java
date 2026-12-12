@@ -17,13 +17,13 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.api.skill.SkillId;
-import top.ourisland.creepersiarena.core.job.skill.SkillTickTask;
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
-import top.ourisland.creepersiarena.core.utils.EntityStateUtils;
+import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore;
 import top.ourisland.creepersiarena.defaultcontent.DefaultJobIds;
 import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 import top.ourisland.creepersiarena.defaultcontent.game.death.BuiltinDamageAttributionMarker;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys;
+import top.ourisland.creepersiarena.paper.api.EntityStateUtils;
+import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -34,18 +34,18 @@ public final class SkillImplementationListener implements Listener {
     private static final String TAG_CREEPER_FIREWORK_OWNER = "cia_skill3_owner:";
 
     private final PlayerSessionStore sessions;
-    private final SkillRuntime runtime;
-    private final SkillTickTask tickTask;
+    private final ISkillStateStore skillState;
+    private final SkillTicks tickTask;
     private final Supplier<IAbilityGate> abilities;
 
     public SkillImplementationListener(
             PlayerSessionStore sessions,
-            SkillRuntime runtime,
-            SkillTickTask tickTask,
+            ISkillStateStore skillState,
+            SkillTicks tickTask,
             Supplier<IAbilityGate> abilities
     ) {
         this.sessions = sessions;
-        this.runtime = runtime;
+        this.skillState = skillState;
         this.tickTask = tickTask;
         this.abilities = abilities == null ? () -> null : abilities;
     }
@@ -121,9 +121,9 @@ public final class SkillImplementationListener implements Listener {
     }
 
     private void reduceCooldown(Player owner, SkillId skillId, long now, long ticks) {
-        long end = runtime.store().cooldownEndsAtTick(owner.getUniqueId(), skillId);
+        long end = skillState.cooldownEndsAtTick(owner.getUniqueId(), skillId);
         if (end <= now) return;
-        runtime.store().cooldownEndsAtTick(owner.getUniqueId(), skillId, Math.max(now, end - ticks));
+        skillState.cooldownEndsAtTick(owner.getUniqueId(), skillId, Math.max(now, end - ticks));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

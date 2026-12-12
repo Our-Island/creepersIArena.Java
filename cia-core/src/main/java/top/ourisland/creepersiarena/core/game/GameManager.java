@@ -14,6 +14,7 @@ import top.ourisland.creepersiarena.core.bootstrap.discovery.RegisteredComponent
 import top.ourisland.creepersiarena.core.game.arena.ArenaManager;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +23,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Getter
-public final class GameManager {
+public final class GameManager implements ActiveGameView {
 
     private final ArenaManager arenaManager;
     private final Logger logger;

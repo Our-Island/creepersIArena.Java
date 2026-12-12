@@ -10,9 +10,9 @@ import top.ourisland.creepersiarena.api.skill.ISkillIcon;
 import top.ourisland.creepersiarena.api.skill.SkillType;
 import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.api.skill.event.Triggers;
-import top.ourisland.creepersiarena.core.utils.AttributeUtils;
-import top.ourisland.creepersiarena.core.utils.EntityStateUtils;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.AttributeUtils;
+import top.ourisland.creepersiarena.paper.api.EntityStateUtils;
 
 import java.util.List;
 

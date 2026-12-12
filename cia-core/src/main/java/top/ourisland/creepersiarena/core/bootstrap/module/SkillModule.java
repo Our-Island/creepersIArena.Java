@@ -6,6 +6,7 @@ import top.ourisland.creepersiarena.api.ability.CoreAbilities;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
+import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
@@ -24,6 +25,9 @@ import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
 import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
 import top.ourisland.creepersiarena.core.job.skill.ui.SkillItemCodec;
+import top.ourisland.creepersiarena.paper.api.PlayerSkills;
+import top.ourisland.creepersiarena.paper.api.SkillHotbar;
+import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.Map;
 
@@ -91,6 +95,10 @@ public final class SkillModule implements IBootstrapModule {
                     () -> rt.getService(IAbilityGate.class)
             );
 
+            rt.putService(ISkillStateStore.class, skillStore);
+            rt.putService(SkillTicks.class, tickTask::nowTick);
+            rt.putService(PlayerSkills.class, skillRegistry::skillsOf);
+            rt.putService(SkillHotbar.class, skillRenderer::render);
             rt.putAllServices(Map.of(
                     SkillItemCodec.class, skillCodec,
                     SkillRegistry.class, skillRegistry,

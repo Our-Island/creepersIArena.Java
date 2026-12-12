@@ -31,6 +31,7 @@ import top.ourisland.creepersiarena.core.game.mutation.MutationRegistry;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.job.JobManager;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
+import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;

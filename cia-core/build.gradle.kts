@@ -9,7 +9,10 @@ base {
 }
 
 dependencies {
-    api(project(":cia-api"))
+    implementation(project(":cia-paper-adapter"))
+    implementation(project(":cia-extension-runtime"))
+    implementation(project(":cia-game-runtime"))
+    api(project(":cia-extension-api"))
     compileOnly(libs.paper.api)
     compileOnly(libs.luckperms.api)
 
@@ -19,12 +22,11 @@ dependencies {
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
 
-    testImplementation(testFixtures(project(":cia-api")))
+    testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
-
 
 val javaVersionInt = libs.versions.java.get().toInt()
 

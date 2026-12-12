@@ -26,13 +26,13 @@ import top.ourisland.creepersiarena.api.game.mode.IModeAbilityPolicy;
 import top.ourisland.creepersiarena.api.game.mode.IModeTimeline;
 import top.ourisland.creepersiarena.api.game.mode.context.TickContext;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
-import top.ourisland.creepersiarena.core.utils.Msg;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealModeConfig;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.paper.api.Msg;
 
 import java.util.*;
 import java.util.stream.Collectors;

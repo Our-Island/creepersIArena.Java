@@ -16,8 +16,8 @@ import top.ourisland.creepersiarena.api.game.mode.context.JoinContext;
 import top.ourisland.creepersiarena.api.game.mode.context.JoinSource;
 import top.ourisland.creepersiarena.api.game.mode.context.LeaveContext;
 import top.ourisland.creepersiarena.api.game.mode.context.RespawnContext;
-import top.ourisland.creepersiarena.core.utils.Msg;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
+import top.ourisland.creepersiarena.paper.api.Msg;
 
 final class StealRules implements IModeRules {
 

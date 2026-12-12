@@ -15,15 +15,14 @@ import top.ourisland.creepersiarena.api.game.mode.context.ModeLobbyContext;
 import top.ourisland.creepersiarena.api.game.mode.context.ModePlayerContext;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
-import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
-import top.ourisland.creepersiarena.core.job.JobManager;
-import top.ourisland.creepersiarena.core.job.skill.SkillTickTask;
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
-import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
-import top.ourisland.creepersiarena.core.utils.Msg;
 import top.ourisland.creepersiarena.defaultcontent.DefaultLoadoutService;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
+import top.ourisland.creepersiarena.paper.api.JobLookup;
+import top.ourisland.creepersiarena.paper.api.LobbyKits;
+import top.ourisland.creepersiarena.paper.api.Msg;
+import top.ourisland.creepersiarena.paper.api.PlayerSkills;
+import top.ourisland.creepersiarena.paper.api.SkillHotbar;
+import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.List;
 
@@ -34,7 +33,6 @@ final class StealPlayerFlow implements IModePlayerFlow {
 
     private final DefaultLoadoutService kit;
     private final StealLobbyUi lobbyUi;
-    private final ConfigManager configManager;
     private final StealState state;
 
     StealPlayerFlow(
@@ -43,13 +41,12 @@ final class StealPlayerFlow implements IModePlayerFlow {
             StealLobbyUi lobbyUi
     ) {
         this.kit = new DefaultLoadoutService(
-                runtime.requireService(JobManager.class),
-                runtime.requireService(SkillRegistry.class),
-                runtime.requireService(SkillHotbarRenderer.class),
-                runtime.requireService(SkillTickTask.class)::nowTick
+                runtime.requireService(JobLookup.class),
+                runtime.requireService(PlayerSkills.class),
+                runtime.requireService(SkillHotbar.class),
+                runtime.requireService(SkillTicks.class)::nowTick
         );
         this.lobbyUi = lobbyUi;
-        this.configManager = runtime.requireService(ConfigManager.class);
         this.state = state;
     }
 
@@ -155,8 +152,8 @@ final class StealPlayerFlow implements IModePlayerFlow {
     }
 
     private void runtimeApplyJobSelectionKit(Player player, ModePlayerContext ctx) {
-        var lobbyItems = ctx.runtime().requireService(LobbyItemService.class);
-        lobbyItems.applyJobSelectionKit(player, ctx.session(), configManager.globalConfig());
+        var lobbyItems = ctx.runtime().requireService(LobbyKits.class);
+        lobbyItems.applyJobSelectionKit(player, ctx.session());
     }
 
     private ItemStack bluePickaxe(int cooldownSeconds) {

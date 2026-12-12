@@ -8,7 +8,6 @@ import top.ourisland.creepersiarena.api.ability.IAbilityRegistry;
 import top.ourisland.creepersiarena.api.ability.SimpleAbility;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticRegistry;
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticService;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
@@ -17,7 +16,9 @@ import top.ourisland.creepersiarena.core.database.JdbcDatabaseService;
 import top.ourisland.creepersiarena.core.economy.cosmetic.CosmeticRegistry;
 import top.ourisland.creepersiarena.core.economy.cosmetic.CosmeticService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.core.player.PlayerDataService;
+import top.ourisland.creepersiarena.paper.api.ParticleSettings;
 
 @CiaBootstrapModule(name = "cosmetic", order = 690)
 public final class CosmeticModule implements IBootstrapModule {
@@ -40,6 +41,7 @@ public final class CosmeticModule implements IBootstrapModule {
             );
             rt.putService(CosmeticRegistry.class, registry);
             rt.putService(ICosmeticRegistry.class, registry);
+            rt.putService(ParticleSettings.class, service::viewerRadius);
             rt.putService(CosmeticService.class, service);
             rt.putService(ICosmeticService.class, service);
             rt.requireService(IAbilityRegistry.class).registerAbility(

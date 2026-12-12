@@ -12,13 +12,13 @@ import top.ourisland.creepersiarena.api.game.mode.IModePlayerFlow;
 import top.ourisland.creepersiarena.api.game.mode.context.ModeLobbyContext;
 import top.ourisland.creepersiarena.api.game.mode.context.ModePlayerContext;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
-import top.ourisland.creepersiarena.core.job.JobManager;
-import top.ourisland.creepersiarena.core.job.skill.SkillTickTask;
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
-import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
-import top.ourisland.creepersiarena.core.utils.AttributeUtils;
-import top.ourisland.creepersiarena.core.utils.Msg;
 import top.ourisland.creepersiarena.defaultcontent.DefaultLoadoutService;
+import top.ourisland.creepersiarena.paper.api.AttributeUtils;
+import top.ourisland.creepersiarena.paper.api.JobLookup;
+import top.ourisland.creepersiarena.paper.api.Msg;
+import top.ourisland.creepersiarena.paper.api.PlayerSkills;
+import top.ourisland.creepersiarena.paper.api.SkillHotbar;
+import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,10 +45,10 @@ public final class BattlePlayerFlow implements IModePlayerFlow {
         this.state = state;
         this.teams = teams;
         this.kit = new DefaultLoadoutService(
-                runtime.requireService(JobManager.class),
-                runtime.requireService(SkillRegistry.class),
-                runtime.requireService(SkillHotbarRenderer.class),
-                runtime.requireService(SkillTickTask.class)::nowTick
+                runtime.requireService(JobLookup.class),
+                runtime.requireService(PlayerSkills.class),
+                runtime.requireService(SkillHotbar.class),
+                runtime.requireService(SkillTicks.class)::nowTick
         );
     }
 

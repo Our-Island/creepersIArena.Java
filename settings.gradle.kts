@@ -1,9 +1,17 @@
 rootProject.name = "creepersIArena.Java"
 
 include(
-    "cia-api",
+    "cia-game-api",
+    "cia-game-runtime",
+    "cia-paper-api",
+    "cia-paper-adapter",
+    "cia-extension-api",
+    "cia-extension-runtime",
+    "cia-kotlin-api",
+    "cia-content-dsl",
     "cia-core",
-    "cia-paper-plugin",
     "cia-default-content",
-    "cia-example-extension"
+    "cia-paper-plugin",
+    "cia-example-extension-java",
+    "cia-example-extension-kotlin",
 )

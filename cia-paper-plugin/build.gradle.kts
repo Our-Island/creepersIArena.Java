@@ -1,4 +1,5 @@
 import org.gradle.jvm.tasks.Jar
+import java.util.zip.ZipFile
 
 plugins {
     java
@@ -20,44 +21,49 @@ dependencies {
 }
 
 val bundledModulePaths = listOf(
-    ":cia-api",
+    ":cia-game-api",
+    ":cia-game-runtime",
+    ":cia-paper-api",
+    ":cia-paper-adapter",
+    ":cia-extension-api",
+    ":cia-extension-runtime",
+    ":cia-kotlin-api",
+    ":cia-content-dsl",
     ":cia-core"
 )
-
 val defaultContentExtensionJar = project(":cia-default-content").tasks.named<Jar>("jar")
-val bundledExtensionsDir = layout.buildDirectory.dir("generated/bundled-extensions")
-
-val copyBundledExtensions by tasks.registering(Copy::class) {
-    description = "Copy the cia-default-content.cia.jar into the plugin JAR."
-    dependsOn(defaultContentExtensionJar)
-
-    from(defaultContentExtensionJar.flatMap { it.archiveFile }) {
-        rename { "cia-default-content.cia.jar" }
-    }
-
-    into(bundledExtensionsDir.map {
-        it.dir("META-INF/cia/bundled-extensions")
-    })
-}
+val runtimeLibraries = listOf(
+    libs.kotlin.stdlib,
+    libs.kotlinx.coroutines.coreJvm,
+    libs.hikari,
+    libs.sqlite,
+    libs.h2,
+    libs.mysql,
+    libs.postgresql
+).joinToString("\n") { it.get().toString() }
 
 tasks.jar {
-    dependsOn(copyBundledExtensions)
-
     for (modulePath in bundledModulePaths) {
         val module = project(modulePath)
-        dependsOn(module.tasks.named("classes"))
-
-        val sourceSets = module.extensions.getByType<SourceSetContainer>()
-        from(sourceSets.named("main").map { it.output })
+        from(module.extensions.getByType<SourceSetContainer>().named("main").map { it.output }) {
+            exclude(
+                "META-INF/services/javax.annotation.processing.Processor",
+                "**/extension/processor/**"
+            )
+        }
     }
-
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
 tasks.processResources {
-    dependsOn(copyBundledExtensions)
-
-    from(bundledExtensionsDir)
+    from(defaultContentExtensionJar.flatMap { it.archiveFile }) {
+        into("META-INF/cia/bundled-extensions")
+        rename { "cia-default-content.cia.jar" }
+    }
+    inputs.property("runtimeLibraries", runtimeLibraries)
+    filesMatching("META-INF/cia/libraries.txt") {
+        expand("libraries" to runtimeLibraries)
+    }
 
     val props = mapOf(
         "version" to project.version,
@@ -77,3 +83,31 @@ tasks {
         minecraftVersion(libs.versions.minecraft.get())
     }
 }
+
+val verifyPluginJar = tasks.register("verifyPluginJar") {
+    val plugin = tasks.jar.flatMap { it.archiveFile }
+    val content = defaultContentExtensionJar.flatMap { it.archiveFile }
+    inputs.files(plugin, content)
+    doLast {
+        ZipFile(plugin.get().asFile).use { jar ->
+            val path = "META-INF/cia/bundled-extensions/cia-default-content.cia.jar"
+            val embedded = requireNotNull(jar.getEntry(path))
+            jar.getInputStream(embedded).use { stream ->
+                check(stream.readBytes().contentEquals(content.get().asFile.readBytes()))
+            }
+            check(
+                jar.entries()
+                        .asSequence()
+                        .none {
+                            it.name.startsWith("top/ourisland/creepersiarena/defaultcontent/")
+                        }
+            )
+            val metadata = requireNotNull(jar.getEntry("META-INF/cia/libraries.txt"))
+            jar.getInputStream(metadata)
+                    .bufferedReader()
+                    .use { check(it.readText().trim() == runtimeLibraries) }
+        }
+    }
+}
+
+tasks.check { dependsOn(verifyPluginJar) }

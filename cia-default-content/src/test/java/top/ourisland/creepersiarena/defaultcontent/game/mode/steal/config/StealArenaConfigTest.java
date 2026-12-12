@@ -2,7 +2,7 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.core.config.model.BukkitArenaConfigView;
+import top.ourisland.creepersiarena.paper.api.BukkitArenaConfigView;
 
 import java.util.List;
 import java.util.Map;

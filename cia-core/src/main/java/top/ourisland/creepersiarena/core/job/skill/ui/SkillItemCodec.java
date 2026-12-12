@@ -6,7 +6,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
 import top.ourisland.creepersiarena.api.skill.SkillId;
-import top.ourisland.creepersiarena.core.identity.CiaIdPdcCodec;
+import top.ourisland.creepersiarena.paper.api.CiaIdPdcCodec;
 
 public final class SkillItemCodec {
 

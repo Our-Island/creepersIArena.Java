@@ -24,7 +24,7 @@ import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyAction;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
-import top.ourisland.creepersiarena.core.utils.Msg;
+import top.ourisland.creepersiarena.paper.api.Msg;
 
 import java.util.*;
 import java.util.function.Consumer;
