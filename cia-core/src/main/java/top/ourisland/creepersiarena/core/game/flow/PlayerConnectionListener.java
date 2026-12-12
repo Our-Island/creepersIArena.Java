@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.slf4j.Logger;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 public final class PlayerConnectionListener implements Listener {
 
@@ -28,16 +29,14 @@ public final class PlayerConnectionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         var p = e.getPlayer();
-        // Run next tick on the player's scheduler.
-        // Paper docs: https://docs.papermc.io/paper/dev/folia-support/
-        p.getScheduler().run(plugin, task -> {
+        PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
             try {
-                log.info("[player] join: name={} uuid={}", p.getName(), p.getUniqueId());
-                flow.onPlayerJoinServer(p);
+                log.info("[player] join: name={} uuid={}", onlinePlayer.getName(), onlinePlayer.getUniqueId());
+                flow.onPlayerJoinServer(onlinePlayer);
             } catch (Throwable t) {
-                log.warn("[player] join failed: name={}", p.getName(), t);
+                log.warn("[player] join failed: name={}", onlinePlayer.getName(), t);
             }
-        }, null);
+        }, null, 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

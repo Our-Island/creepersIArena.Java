@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.game.lobby;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -12,6 +10,8 @@ import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 import java.util.Map;
 import java.util.UUID;
@@ -25,7 +25,7 @@ public final class LobbyEntryListener implements Listener {
     private final PlayerSessionStore store;
     private final GameFlow flow;
 
-    private final Map<UUID, ScheduledTask> pending = new ConcurrentHashMap<>();
+    private final Map<UUID, Task> pending = new ConcurrentHashMap<>();
 
     public LobbyEntryListener(
             Plugin plugin,
@@ -74,11 +74,8 @@ public final class LobbyEntryListener implements Listener {
         if (pending.containsKey(id)) return;
 
         long ticks = Math.max(1L, (long) Math.ceil(zone.timeMs() / 50.0));
-        var task = p.getScheduler().runDelayed(plugin, _ -> {
-            pending.remove(id);
-
-            Player now = Bukkit.getPlayer(id);
-            if (now == null || !now.isOnline()) return;
+        var task = PaperTasks.of(plugin).later(p, (now, handle) -> {
+            if (!pending.remove(id, handle) || !now.isOnline()) return;
 
             var ss = store.get(now);
             if (ss == null || ss.state() != PlayerState.HUB) return;
@@ -89,17 +86,16 @@ public final class LobbyEntryListener implements Listener {
 
             log.info("[LobbyEntry] join game triggered: name={} stayedMs={}", now.getName(), zone.timeMs());
             flow.requestJoinFromHubEntrance(now);
-        }, () -> pending.remove(id), ticks);
+        }, null, ticks);
 
-        if (task != null) {
-            pending.put(id, task);
-        }
+        pending.put(id, task);
+        task.completion().whenComplete((_, _) -> pending.remove(id, task));
         log.debug("[LobbyEntry] countdown started: name={} timeMs={} ticks={}", p.getName(), zone.timeMs(), ticks);
     }
 
     private void cancel(UUID id) {
-        ScheduledTask t = pending.remove(id);
-        if (t != null) t.cancel();
+        Task t = pending.remove(id);
+        if (t != null) t.close();
     }
 
     @EventHandler
@@ -110,7 +106,7 @@ public final class LobbyEntryListener implements Listener {
     public void cancelAll() {
         for (var e : pending.entrySet()) {
             try {
-                e.getValue().cancel();
+                e.getValue().close();
             } catch (Throwable _) {
             }
         }

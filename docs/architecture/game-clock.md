@@ -20,3 +20,24 @@ Each accumulator keeps a separate Double remainder. Replace nonfinite or nonposi
 1.0. Add the scale and run min(max(1, cap), floor(remainder).toInt()) steps. Subtract only completed
 steps and clamp negative remainders to zero. Preserve intermediate states and whole steps above the
 cap. Record pulse latency, steps, backlog and subscriptions.
+
+## Runtime and verification
+
+[ServerTickSource](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
+supplies physical repetitions. The adapter returns a cancellable task. GameTickModule owns one
+LogicalClock across arena changes. Each accepted game second publishes 20 ticks before running the
+original flow and death services. The monotonic timestamp only counts pulses more than one server
+tick late. It never advances gameplay.
+
+SkillTickTask owns a separate accumulator and renders the hotbar once after a batch. Regeneration
+runs one service tick per step. MutationService passes the entire batch to the active effect and
+resets only on the existing effect reset paths. No domain borrows another domain's remainder.
+
+For Kotlin, use waitFor, waitUntil and pulses from cia-kotlin-api inside the owning coroutine.
+Periodic collection uses absolute deadlines. A slow collector receives intermediate ticks in order
+without an unbounded queue. Java subscriptions returned by every must be closed by their owner.
+Callbacks run during the pulse and must stay short.
+
+Run the game-runtime and kotlin-api tests for invalid scales, cap changes, retained backlog,
+overflow, cancellation, observer cleanup and delayed collection. The session tests cancel real clock
+waits on phase changes, participant departure and mode unload.

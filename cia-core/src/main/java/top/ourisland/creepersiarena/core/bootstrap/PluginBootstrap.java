@@ -1,7 +1,6 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
 import lombok.Getter;
-import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.AnnotationComponentScanner;
@@ -10,6 +9,7 @@ import top.ourisland.creepersiarena.core.bootstrap.discovery.ModuleOrderResolver
 import top.ourisland.creepersiarena.core.extension.loading.BundledExtensionExtractor;
 import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionManager;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -128,7 +128,7 @@ public final class PluginBootstrap {
         }
 
         try {
-            HandlerList.unregisterAll(rt.plugin());
+            PaperEventBridge.unregisterAll(rt.plugin());
         } catch (Throwable t) {
             log.warn("[Bootstrap] Unregister listeners failed: {}", t.getMessage(), t);
         }

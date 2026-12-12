@@ -13,6 +13,7 @@ import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
 import top.ourisland.creepersiarena.paper.api.AttributeUtils;
 import top.ourisland.creepersiarena.paper.api.EntityStateUtils;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -56,11 +57,11 @@ public class Skill1 implements ISkillDefinition {
             EntityStateUtils.applyHiddenEffect(p, PotionEffectType.JUMP_BOOST, 60, 4);
 
             var plugin = ctx.plugin();
-            p.getScheduler().runDelayed(
-                    plugin,
-                    _ -> {
+            PaperTasks.of(plugin).later(
+                    p,
+                    (onlinePlayer, _) -> {
                         if (previous != null) {
-                            AttributeUtils.setBaseValue(p, previous, Attribute.KNOCKBACK_RESISTANCE);
+                            AttributeUtils.setBaseValue(onlinePlayer, previous, Attribute.KNOCKBACK_RESISTANCE);
                         }
                     },
                     null,

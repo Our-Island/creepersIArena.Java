@@ -9,6 +9,7 @@ import top.ourisland.creepersiarena.api.skill.SkillType;
 import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.job.WolongJob;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -48,14 +49,14 @@ public class Skill1 implements ISkillDefinition {
             );
 
             var plugin = ctx.plugin();
-            p.getScheduler().runDelayed(
-                    plugin,
-                    _ -> {
-                        if (!p.isOnline()) return;
-                        p.setVelocity(dir.clone().multiply(1.1).setY(0.85));
-                        p.getWorld().spawnParticle(
+            PaperTasks.of(plugin).later(
+                    p,
+                    (onlinePlayer, _) -> {
+                        if (!onlinePlayer.isOnline()) return;
+                        onlinePlayer.setVelocity(dir.clone().multiply(1.1).setY(0.85));
+                        onlinePlayer.getWorld().spawnParticle(
                                 Particle.EXPLOSION,
-                                p.getLocation().add(0, 1, 0),
+                                onlinePlayer.getLocation().add(0, 1, 0),
                                 1,
                                 0,
                                 0,

@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import org.bukkit.Bukkit;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.ability.IAbilityRegistry;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
@@ -14,10 +12,12 @@ import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule
 import top.ourisland.creepersiarena.core.command.AdminRuntimeState;
 import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.game.mutation.MutationService;
-import top.ourisland.creepersiarena.core.game.mutation.ScaledTickAccumulator;
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationListener;
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationService;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.game.runtime.ScaledTickAccumulator;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 import java.util.stream.IntStream;
 
@@ -50,26 +50,16 @@ public final class RegenerationModule implements IBootstrapModule {
             var service = rt.requireService(RegenerationService.class);
             var scaledClock = new ScaledTickAccumulator();
 
-            ScheduledTask task = Bukkit.getServer().getGlobalRegionScheduler().runAtFixedRate(
-                    rt.plugin(),
-                    _ -> {
-                        var mutation = rt.getService(MutationService.class);
-                        var admin = rt.getService(AdminRuntimeState.class);
+            Task task = PaperTasks.of(rt.plugin()).repeatTicks(1L, 1L, () -> {
+                var mutation = rt.getService(MutationService.class);
+                var admin = rt.getService(AdminRuntimeState.class);
 
-                        double mutationScale = mutation == null ? 1.0D : mutation.serverTickScale();
-                        double regenerationScale = admin == null ? 1.0D : admin.regenerationFactor();
-                        double scale = mutationScale * Math.max(0.0D, regenerationScale);
-
-                        int maxSteps = mutation == null ? 1 : mutation.maxLogicalStepsPerRun();
-                        if (regenerationScale > 1.0D) {
-                            maxSteps = Math.max(maxSteps, (int) Math.ceil(regenerationScale));
-                        }
-                        int steps = scaledClock.steps(scale, maxSteps);
-                        IntStream.range(0, steps).forEach(_ -> service.tick());
-                    },
-                    1L,
-                    1L
-            );
+                double mutationScale = mutation == null ? 1.0D : mutation.serverTickScale();
+                double regenerationScale = admin == null ? 1.0D : admin.regenerationFactor();
+                int maxSteps = mutation == null ? 1 : mutation.maxLogicalStepsPerRun();
+                int steps = scaledClock.regenerationSteps(mutationScale, regenerationScale, maxSteps);
+                IntStream.range(0, steps).forEach(_ -> service.tick());
+            });
 
             rt.trackTask(task);
             rt.putService(RegenerationTickHandle.class, new RegenerationTickHandle(task));
@@ -85,7 +75,7 @@ public final class RegenerationModule implements IBootstrapModule {
             var handle = rt.getService(RegenerationTickHandle.class);
             if (handle == null) return;
             try {
-                handle.task().cancel();
+                handle.task().close();
             } catch (Throwable _) {
             }
         }, "Stopping resting regeneration tick...", "Resting regeneration tick stopped.");
@@ -108,7 +98,7 @@ public final class RegenerationModule implements IBootstrapModule {
         return true;
     }
 
-    public record RegenerationTickHandle(ScheduledTask task) {
+    public record RegenerationTickHandle(Task task) {
 
     }
 

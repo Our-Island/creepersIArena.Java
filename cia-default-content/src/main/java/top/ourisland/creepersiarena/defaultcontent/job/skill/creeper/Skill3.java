@@ -19,6 +19,7 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 import top.ourisland.creepersiarena.defaultcontent.game.death.BuiltinDamageAttributionMarker;
 import top.ourisland.creepersiarena.defaultcontent.game.death.DefaultContentDeathCauses;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -106,22 +107,22 @@ public class Skill3 implements ISkillDefinition {
             fw.addPassenger(p);
             var plugin = ctx.plugin();
             final int[] t = {0};
-            fw.getScheduler().runAtFixedRate(
-                    plugin,
-                    task -> {
-                        if (!fw.isValid() || fw.isDead()) {
-                            task.cancel();
+            PaperTasks.of(plugin).repeating(
+                    fw,
+                    (ownedFw, task) -> {
+                        if (!ownedFw.isValid() || ownedFw.isDead()) {
+                            task.close();
                             return;
                         }
                         Vector vel = dir.clone().multiply(forward);
                         vel.setY(up);
-                        fw.setVelocity(vel);
+                        ownedFw.setVelocity(vel);
                         t[0]++;
                         if (t[0] >= rideTicks) {
-                            task.cancel();
+                            task.close();
                             if (p.isInsideVehicle()) p.leaveVehicle();
-                            if (fw.isValid() && !fw.isDead()) fw.detonate();
-                            fw.remove();
+                            if (ownedFw.isValid() && !ownedFw.isDead()) ownedFw.detonate();
+                            ownedFw.remove();
                         }
                     },
                     null,

@@ -1,0 +1,5 @@
+name: CiaOwnershipProbe
+main: probe.OwnershipProbe
+version: '1'
+api-version: '26.3'
+folia-supported: true

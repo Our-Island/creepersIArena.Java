@@ -1,10 +1,7 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import org.bukkit.Bukkit;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.ability.IAbilityRegistry;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
@@ -16,6 +13,9 @@ import top.ourisland.creepersiarena.core.game.mutation.MutationRegistry;
 import top.ourisland.creepersiarena.core.game.mutation.MutationResetReason;
 import top.ourisland.creepersiarena.core.game.mutation.MutationService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 @CiaBootstrapModule(name = "mutation", order = 1120)
 public final class MutationModule implements IBootstrapModule {
@@ -47,12 +47,7 @@ public final class MutationModule implements IBootstrapModule {
     public StageTask start(BootstrapRuntime rt) {
         return StageTask.of(() -> {
             var service = rt.requireService(MutationService.class);
-            ScheduledTask task = Bukkit.getServer().getGlobalRegionScheduler().runAtFixedRate(
-                    rt.plugin(),
-                    _ -> service.tick(),
-                    1L,
-                    1L
-            );
+            Task task = PaperTasks.of(rt.plugin()).repeatTicks(1L, 1L, service::tick);
             rt.trackTask(task);
             rt.putService(MutationTickHandle.class, new MutationTickHandle(task));
         }, "Starting mutation tick...", "Mutation tick started.");
@@ -67,7 +62,7 @@ public final class MutationModule implements IBootstrapModule {
             var handle = rt.getService(MutationTickHandle.class);
             if (handle == null) return;
             try {
-                handle.task().cancel();
+                handle.task().close();
             } catch (Throwable _) {
             }
         }, "Stopping mutation tick...", "Mutation tick stopped.");
@@ -91,7 +86,7 @@ public final class MutationModule implements IBootstrapModule {
         return true;
     }
 
-    public record MutationTickHandle(ScheduledTask task) {
+    public record MutationTickHandle(Task task) {
 
     }
 

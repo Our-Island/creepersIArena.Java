@@ -20,6 +20,7 @@ import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys;
 import top.ourisland.creepersiarena.paper.api.AttributeUtils;
 import top.ourisland.creepersiarena.paper.api.EntityStateUtils;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -69,13 +70,13 @@ public class Skill2 implements ISkillDefinition {
                 var delay = ThreadLocalRandom.current().nextLong(20L, 50L);
                 var offset = new Vector(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
 
-                p.getScheduler().runDelayed(
-                        ctx.plugin(),
-                        _ -> {
-                            if (!p.isOnline()) return;
-                            var center = p.getLocation().add(offset);
+                PaperTasks.of(ctx.plugin()).later(
+                        p,
+                        (onlinePlayer, _) -> {
+                            if (!onlinePlayer.isOnline()) return;
+                            var center = onlinePlayer.getLocation().add(offset);
                             center.getWorld().spawnParticle(Particle.EXPLOSION, center, 1, 0, 0, 0, 0);
-                            for (var target : BuiltinCombatUtils.nearbyOtherPlayers(p, 6.0)) {
+                            for (var target : BuiltinCombatUtils.nearbyOtherPlayers(onlinePlayer, 6.0)) {
                                 double d = target.getLocation().distance(center);
                                 if (d > 5.0) continue;
                                 double dmg = switch ((int) Math.floor(d)) {
@@ -86,7 +87,7 @@ public class Skill2 implements ISkillDefinition {
                                     default -> 3.0;
                                 };
                                 BuiltinCombatUtils.damage(
-                                        p,
+                                        onlinePlayer,
                                         target,
                                         dmg,
                                         DefaultContentDeathCauses.ysahanFishExplosion(),
@@ -113,33 +114,33 @@ public class Skill2 implements ISkillDefinition {
                 (byte) 1
         );
 
-        p.getScheduler().runAtFixedRate(
-                plugin,
-                task -> {
+        PaperTasks.of(plugin).repeating(
+                p,
+                (onlinePlayer, task) -> {
                     var until = EntityStateUtils.timedUntil(
-                            p.getPersistentDataContainer(),
+                            onlinePlayer.getPersistentDataContainer(),
                             BuiltinKeys.key("ysahan_whale_until")
                     );
                     long now = System.currentTimeMillis();
-                    if (!p.isOnline() || until == null || until <= now) {
+                    if (!onlinePlayer.isOnline() || until == null || until <= now) {
                         EntityStateUtils.clearTimed(
-                                p.getPersistentDataContainer(),
+                                onlinePlayer.getPersistentDataContainer(),
                                 BuiltinKeys.key("ysahan_whale_until")
                         );
-                        p.getPersistentDataContainer().remove(BuiltinKeys.key("ysahan_whale_task"));
-                        p.setExp(0f);
-                        p.setLevel(0);
-                        AttributeUtils.setBaseValue(p, 1.0, Attribute.SCALE);
-                        task.cancel();
+                        onlinePlayer.getPersistentDataContainer().remove(BuiltinKeys.key("ysahan_whale_task"));
+                        onlinePlayer.setExp(0f);
+                        onlinePlayer.setLevel(0);
+                        AttributeUtils.setBaseValue(onlinePlayer, 1.0, Attribute.SCALE);
+                        task.close();
                         return;
                     }
-                    EntityStateUtils.applyHiddenEffect(p, org.bukkit.potion.PotionEffectType.SPEED, 15);
-                    EntityStateUtils.applyHiddenEffect(p, org.bukkit.potion.PotionEffectType.JUMP_BOOST, 15);
-                    EntityStateUtils.applyHiddenEffect(p, org.bukkit.potion.PotionEffectType.STRENGTH, 15);
-                    EntityStateUtils.applyHiddenEffect(p, org.bukkit.potion.PotionEffectType.RESISTANCE, 15);
-                    p.setExp((float) Math.clamp((until - now) / 8000.0, 0.0, 1.0));
-                    p.setLevel((int) Math.ceil((until - now) / 1000.0));
-                    AttributeUtils.setBaseValue(p, 1.3, Attribute.SCALE);
+                    EntityStateUtils.applyHiddenEffect(onlinePlayer, org.bukkit.potion.PotionEffectType.SPEED, 15);
+                    EntityStateUtils.applyHiddenEffect(onlinePlayer, org.bukkit.potion.PotionEffectType.JUMP_BOOST, 15);
+                    EntityStateUtils.applyHiddenEffect(onlinePlayer, org.bukkit.potion.PotionEffectType.STRENGTH, 15);
+                    EntityStateUtils.applyHiddenEffect(onlinePlayer, org.bukkit.potion.PotionEffectType.RESISTANCE, 15);
+                    onlinePlayer.setExp((float) Math.clamp((until - now) / 8000.0, 0.0, 1.0));
+                    onlinePlayer.setLevel((int) Math.ceil((until - now) / 1000.0));
+                    AttributeUtils.setBaseValue(onlinePlayer, 1.3, Attribute.SCALE);
                 },
                 null,
                 1L,

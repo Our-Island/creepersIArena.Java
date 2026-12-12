@@ -14,6 +14,7 @@ import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.game.death.DefaultContentDeathCauses;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -53,27 +54,27 @@ public class Skill1 implements ISkillDefinition {
 
             final int[] waves = {0};
             final int[] hits = {0};
-            p.getScheduler().runAtFixedRate(
-                    plugin,
-                    task -> {
-                        if (!p.isOnline() || waves[0] >= 6) {
-                            task.cancel();
+            PaperTasks.of(plugin).repeating(
+                    p,
+                    (currentPlayer, task) -> {
+                        if (!currentPlayer.isOnline() || waves[0] >= 6) {
+                            task.close();
                             var bonus = Math.min(12.0, hits[0] * 2.0);
                             if (bonus > 0) {
-                                double applied = Math.max(p.getAbsorptionAmount(), bonus);
-                                p.setAbsorptionAmount(applied);
-                                p.getScheduler().runDelayed(plugin, _t -> {
-                                    if (p.isOnline() && p.getAbsorptionAmount() <= applied + 0.01) {
-                                        p.setAbsorptionAmount(0.0);
+                                double applied = Math.max(currentPlayer.getAbsorptionAmount(), bonus);
+                                currentPlayer.setAbsorptionAmount(applied);
+                                PaperTasks.of(plugin).later(currentPlayer, (onlinePlayer, _t) -> {
+                                    if (onlinePlayer.isOnline() && onlinePlayer.getAbsorptionAmount() <= applied + 0.01) {
+                                        onlinePlayer.setAbsorptionAmount(0.0);
                                     }
                                 }, null, 100L);
                             }
                             return;
                         }
-                        var target = BuiltinCombatUtils.rayOtherPlayer(p, 14.0, 1.2);
-                        p.getWorld().spawnParticle(
+                        var target = BuiltinCombatUtils.rayOtherPlayer(currentPlayer, 14.0, 1.2);
+                        currentPlayer.getWorld().spawnParticle(
                                 Particle.CRIT,
-                                p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(1.2)),
+                                currentPlayer.getEyeLocation().add(currentPlayer.getEyeLocation().getDirection().multiply(1.2)),
                                 8,
                                 0.1,
                                 0.1,
@@ -82,14 +83,14 @@ public class Skill1 implements ISkillDefinition {
                         );
                         if (target != null) {
                             BuiltinCombatUtils.damage(
-                                    p,
+                                    currentPlayer,
                                     target,
                                     1.0,
                                     DefaultContentDeathCauses.bloodlineSkill1(),
                                     id()
                             );
                             BuiltinCombatUtils.glow(target, 20);
-                            p.addPotionEffect(new PotionEffect(
+                            currentPlayer.addPotionEffect(new PotionEffect(
                                     PotionEffectType.STRENGTH,
                                     20,
                                     0,

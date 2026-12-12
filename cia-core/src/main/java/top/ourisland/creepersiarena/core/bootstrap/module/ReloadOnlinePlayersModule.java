@@ -6,6 +6,7 @@ import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 /**
  * Module attempting to fix issues occurred when reloading the plugin.
@@ -29,14 +30,14 @@ public final class ReloadOnlinePlayersModule implements IBootstrapModule {
             if (online == 0) return;
 
             rt.log().info("[Player] Initializing {} already-online players.", online);
-            Bukkit.getServer().getGlobalRegionScheduler().run(rt.plugin(), task ->
-                    Bukkit.getOnlinePlayers().forEach(p -> {
+            Bukkit.getOnlinePlayers().forEach(player ->
+                    PaperTasks.of(rt.plugin()).later(player, (p, _) -> {
                         try {
                             flow.onPlayerJoinServer(p);
                         } catch (Throwable t) {
                             rt.log().warn("[Player] Failed to initialize online player: {}", p.getName(), t);
                         }
-                    }));
+                    }, null, 1L));
         }, null, null);
     }
 

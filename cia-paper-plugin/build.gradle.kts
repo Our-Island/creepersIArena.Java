@@ -12,6 +12,8 @@ base {
 
 dependencies {
     implementation(project(":cia-core"))
+    implementation(project(":cia-paper-adapter"))
+    implementation(project(":cia-game-runtime"))
 
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)

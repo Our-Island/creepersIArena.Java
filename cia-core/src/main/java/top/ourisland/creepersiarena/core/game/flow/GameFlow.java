@@ -25,6 +25,7 @@ import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyAction;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 import top.ourisland.creepersiarena.paper.api.Msg;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -463,9 +464,9 @@ public final class GameFlow {
                         respawns.cancel(p);
                         var loc = g.arena().anchor().clone().add(0, 8, 0);
                         handle.setRespawnLocation(loc);
-                        p.getScheduler().run(plugin, _ -> {
-                            if (p.isOnline()) transitions.toSpectate(p, loc);
-                        }, null);
+                        PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
+                            if (onlinePlayer.isOnline()) transitions.toSpectate(onlinePlayer, loc);
+                        }, null, 1L);
                         return;
                     }
                     wait = 0;
@@ -477,17 +478,17 @@ public final class GameFlow {
                     var spawn = transitions.gameSpawn(g, gameManager.runtime(), gameManager.playerFlow(), p);
                     handle.setRespawnLocation(spawn);
 
-                    p.getScheduler().run(plugin, _ -> {
-                        if (!p.isOnline()) return;
+                    PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
+                        if (!onlinePlayer.isOnline()) return;
 
                         var active = gameManager.active();
                         if (active == null) {
-                            transitions.toHub(p);
+                            transitions.toHub(onlinePlayer);
                             return;
                         }
 
-                        transitions.enterGame(p, active, gameManager.runtime(), gameManager.playerFlow());
-                    }, null);
+                        transitions.enterGame(onlinePlayer, active, gameManager.runtime(), gameManager.playerFlow());
+                    }, null, 1L);
 
                     return;
                 }

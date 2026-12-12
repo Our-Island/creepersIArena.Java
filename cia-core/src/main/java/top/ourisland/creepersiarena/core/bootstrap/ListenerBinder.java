@@ -1,9 +1,8 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
 import lombok.Getter;
-import org.bukkit.Bukkit;
 import org.bukkit.event.Listener;
-import org.bukkit.plugin.PluginManager;
+import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -22,7 +21,6 @@ public final class ListenerBinder {
 
     @Getter
     private final BootstrapRuntime rt;
-    private final PluginManager pm;
 
     private boolean verbose = false;
     private int registered = 0;
@@ -36,7 +34,6 @@ public final class ListenerBinder {
      */
     public ListenerBinder(@lombok.NonNull BootstrapRuntime rt) {
         this.rt = rt;
-        this.pm = Bukkit.getPluginManager();
     }
 
     /**
@@ -88,7 +85,7 @@ public final class ListenerBinder {
 
         try {
             Listener listener = Objects.requireNonNull(factory.get(), "listener factory returned null");
-            pm.registerEvents(listener, rt.plugin());
+            PaperEventBridge.register(rt.plugin(), listener);
             registered++;
             if (verbose) rt.log().info("[Listener] registered: {}", safeName);
             return true;

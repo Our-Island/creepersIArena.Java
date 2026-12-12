@@ -13,6 +13,7 @@ import top.ourisland.creepersiarena.api.skill.SkillType;
 import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -52,17 +53,17 @@ public class Skill2 implements ISkillDefinition {
             var plugin = ctx.plugin();
             final int[] wave = {0};
 
-            p.getScheduler().runAtFixedRate(
-                    plugin,
-                    task -> {
-                        if (!p.isOnline() || wave[0] >= 5) {
-                            task.cancel();
+            PaperTasks.of(plugin).repeating(
+                    p,
+                    (onlinePlayer, task) -> {
+                        if (!onlinePlayer.isOnline() || wave[0] >= 5) {
+                            task.close();
                             return;
                         }
-                        shootSpread(p, spectral, 0.0);
-                        shootSpread(p, spectral, -0.12);
-                        shootSpread(p, spectral, 0.12);
-                        p.playSound(p, Sound.BLOCK_DISPENSER_DISPENSE, SoundCategory.PLAYERS, 0.9f, 1.15f);
+                        shootSpread(onlinePlayer, spectral, 0.0);
+                        shootSpread(onlinePlayer, spectral, -0.12);
+                        shootSpread(onlinePlayer, spectral, 0.12);
+                        onlinePlayer.playSound(onlinePlayer, Sound.BLOCK_DISPENSER_DISPENSE, SoundCategory.PLAYERS, 0.9f, 1.15f);
                         wave[0]++;
                     },
                     null,

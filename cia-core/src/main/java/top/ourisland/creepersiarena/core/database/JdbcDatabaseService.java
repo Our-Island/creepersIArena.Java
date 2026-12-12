@@ -8,8 +8,8 @@ import top.ourisland.creepersiarena.api.database.DatabaseType;
 import top.ourisland.creepersiarena.api.database.IDatabaseService;
 import top.ourisland.creepersiarena.api.database.IDatabaseWork;
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
+import top.ourisland.creepersiarena.paper.adapter.DatabaseWorkers;
 
-import javax.sql.DataSource;
 import java.io.PrintWriter;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -25,6 +25,7 @@ import java.util.Properties;
 import java.util.StringJoiner;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.sql.DataSource;
 
 public final class JdbcDatabaseService implements IDatabaseService {
 
@@ -47,40 +48,11 @@ public final class JdbcDatabaseService implements IDatabaseService {
         this.logger = logger;
         this.config = config == null ? GlobalConfig.Database.Companion.defaults() : config;
         this.names = new DatabaseNames(this.config.tablePrefix());
-        this.executor = createExecutor(this.config.executorThreads(), this.config.executorQueueSize());
+        this.executor = DatabaseWorkers.create(this.config.executorThreads(), this.config.executorQueueSize());
         this.jdbcUrl = buildJdbcUrl();
         this.properties = buildProperties();
         loadDriver();
         this.dataSource = createHikariDataSource();
-    }
-
-    private ThreadPoolExecutor createExecutor(int threads, int queueSize) {
-        int actualThreads = Math.max(1, threads);
-        int actualQueueSize = Math.max(1, queueSize);
-
-        var queue = new ArrayBlockingQueue<Runnable>(actualQueueSize);
-        var factory = new ThreadFactory() {
-            private final ThreadFactory delegate = Executors.defaultThreadFactory();
-            private int index;
-
-            @Override
-            public Thread newThread(@NonNull Runnable runnable) {
-                var thread = delegate.newThread(runnable);
-                thread.setName("CIA-Database-" + (++index));
-                thread.setDaemon(true);
-                return thread;
-            }
-        };
-
-        return new ThreadPoolExecutor(
-                actualThreads,
-                actualThreads,
-                30L,
-                TimeUnit.SECONDS,
-                queue,
-                factory,
-                new ThreadPoolExecutor.AbortPolicy()
-        );
     }
 
     private String buildJdbcUrl() {

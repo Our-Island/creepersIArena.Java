@@ -36,3 +36,34 @@ operations and score exactly once. Unauthorized commands cannot generate writes.
 Later rejection cannot undo damage or changes already observed by other plugins. Differences in
 blocks, feedback, scores or cancellation block listener migration. Phase 5 must exercise real
 players, competing claims, phase changes, disconnects, projectiles and downstream listeners.
+
+## Running the isolated adapter probe
+
+Build with `./gradlew :cia-paper-adapter:probeJar`. Install only the classifier JAR ending in
+`-probe.jar` in a new disposable server. Use `-Dcia.disposableWorld=true` before `-jar`. The probe
+changes blocks, spawns entities and may replace inventory contents. Never run it in a persistent
+server. The production plugin does not include this source set or its descriptor.
+
+The [probe](../../cia-paper-adapter/src/probe/kotlin/OwnershipProbe.kt) uses the session actor and
+PaperEventBridge. It dispatches synthetic PvP and break events on two owning regions. A MONITOR
+listener checks that the block is already AIR. The probe checks projectile attribution, two
+competing commands for one coordinate, rejection after replacement and entity retirement.
+
+With `-Dcia.probePlayers=true`, connect two test clients on startup. Wait for `PLAYERS READY`
+after both clients have teleported, received messages and passed inventory and position checks.
+Disconnect both and require `OWNERSHIP PASS` after retirement of their pending tasks. Check both
+ownership log lines and inspect the server log for errors. The isolated test does not run the
+production Battle or Steal listeners.
+
+### Verification on 26.3
+
+| Server          | Other location owned at x=0 and x=8192 | Probe with two protocol clients |
+|-----------------|----------------------------------------|---------------------------------|
+| Paper build 273 | true, true                             | Passed                          |
+| Folia build 30  | false, false                           | Passed                          |
+
+Both clients joined through the server protocol. The probe sent each to a separate destination,
+checked three apples in slot zero, sent a message and waited for disconnect. Both outstanding entity
+tasks retired. PvP and break events were synthetic. The host registered ordinary listeners with
+their original priorities and cancellation flags. The check for concurrent claims covers the session
+reducer, not the production Steal scoring path.

@@ -14,6 +14,7 @@ import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -62,18 +63,18 @@ public class Skill2 implements ISkillDefinition {
 
             var plugin = ctx.plugin();
             final int[] life = {0};
-            stand.getScheduler().runAtFixedRate(
-                    plugin,
-                    task -> {
-                        if (!stand.isValid() || life[0] >= 100) {
-                            task.cancel();
-                            if (stand.isValid()) stand.remove();
+            PaperTasks.of(plugin).repeating(
+                    stand,
+                    (ownedStand, task) -> {
+                        if (!ownedStand.isValid() || life[0] >= 100) {
+                            task.close();
+                            if (ownedStand.isValid()) ownedStand.remove();
                             return;
                         }
-                        stand.teleport(stand.getLocation().add(0, 0.04, 0));
-                        stand.getWorld().spawnParticle(
+                        ownedStand.teleport(ownedStand.getLocation().add(0, 0.04, 0));
+                        ownedStand.getWorld().spawnParticle(
                                 Particle.END_ROD,
-                                stand.getLocation().add(0, 0.4, 0),
+                                ownedStand.getLocation().add(0, 0.4, 0),
                                 3,
                                 0.08,
                                 0.08,

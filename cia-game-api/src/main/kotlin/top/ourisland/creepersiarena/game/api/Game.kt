@@ -235,6 +235,12 @@ interface GameSession {
 
 }
 
+fun interface ServerTickSource {
+
+    fun repeatTicks(initial: Long, period: Long, action: Runnable): AutoCloseable
+
+}
+
 interface GameClock {
 
     fun now(): GameTicks

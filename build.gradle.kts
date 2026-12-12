@@ -94,6 +94,10 @@ subprojects {
             doLast {
                 val forbidden = projectPaths.get().toSet() - allowed
                 check(forbidden.isEmpty()) { "$module cannot depend on $forbidden" }
+                val schedulers = listOf(
+                    "io/papermc/paper/threadedregions/scheduler/",
+                    "org/bukkit/scheduler/"
+                )
                 val denied = when (module) {
                     "game-api", "game-runtime" -> listOf(
                         "org/bukkit/",
@@ -101,8 +105,10 @@ subprojects {
                         "com/destroystokyo/paper/"
                     )
 
+                    "core", "paper-plugin" -> schedulers
                     "default-content", "extension-api" ->
-                        listOf("top/ourisland/creepersiarena/core/")
+                        schedulers + "top/ourisland/creepersiarena/core/"
+
                     else -> emptyList()
                 }
                 if (denied.isNotEmpty()) {

@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.battle;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.ConfigurationSection;
@@ -23,10 +22,12 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks;
 import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 import top.ourisland.creepersiarena.paper.api.AttributeUtils;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Battle-owned respawn effects during the generic RESPAWN stage.
@@ -43,9 +44,9 @@ public final class BattleRespawnEffectsListener implements Listener {
     private final ActiveGameView gameManager;
     private final PlayerSessionStore sessions;
     private final IAbilityGate abilities;
-    private final Map<UUID, ScheduledTask> tasks = new HashMap<>();
-    private final Map<UUID, Integer> pendingRespawns = new HashMap<>();
-    private final Map<UUID, Integer> presentationTicks = new HashMap<>();
+    private final Map<UUID, Task> tasks = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> pendingRespawns = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> presentationTicks = new ConcurrentHashMap<>();
 
     public BattleRespawnEffectsListener(
             Plugin plugin,
@@ -144,8 +145,8 @@ public final class BattleRespawnEffectsListener implements Listener {
 
     private void cancelTask(UUID playerId, boolean restore) {
         if (playerId == null) return;
-        ScheduledTask old = tasks.remove(playerId);
-        if (old != null) old.cancel();
+        Task old = tasks.remove(playerId);
+        if (old != null) old.close();
         presentationTicks.remove(playerId);
         if (restore) {
             var player = org.bukkit.Bukkit.getPlayer(playerId);
@@ -183,9 +184,9 @@ public final class BattleRespawnEffectsListener implements Listener {
         var configuredSeconds = pendingRespawns.remove(player.getUniqueId());
         if (configuredSeconds == null) return;
 
-        player.getScheduler().runDelayed(
-                plugin,
-                _ -> startEffects(player, configuredSeconds),
+        PaperTasks.of(plugin).later(
+                player,
+                (ownedPlayer, _) -> startEffects(ownedPlayer, configuredSeconds),
                 null,
                 1L
         );
@@ -209,35 +210,35 @@ public final class BattleRespawnEffectsListener implements Listener {
         if (visuals) play(player, visualConfig.startSound());
         if (recovery) applyInitialHealth(player, recoveryConfig);
 
-        var task = player.getScheduler().runAtFixedRate(
-                plugin,
-                scheduled -> {
+        var task = PaperTasks.of(plugin).repeating(
+                player,
+                (ownedPlayer, scheduled) -> {
                     var currentState = activeBattle();
-                    var stillRecovery = recoveryEnabled(currentState, player, "battle_respawn_recovery");
-                    var stillVisuals = visualsEnabled(currentState, player, "battle_respawn_visuals");
-                    if (!player.isOnline() || !isBattleRespawn(player) || (!stillRecovery && !stillVisuals)) {
-                        scheduled.cancel();
+                    var stillRecovery = recoveryEnabled(currentState, ownedPlayer, "battle_respawn_recovery");
+                    var stillVisuals = visualsEnabled(currentState, ownedPlayer, "battle_respawn_visuals");
+                    if (!ownedPlayer.isOnline() || !isBattleRespawn(ownedPlayer) || (!stillRecovery && !stillVisuals)) {
+                        scheduled.close();
                         tasks.remove(playerId);
                         presentationTicks.remove(playerId);
-                        if (recovery) restore(player, !isInGame(player), recoveryConfig);
+                        if (recovery) restore(ownedPlayer, !isInGame(ownedPlayer), recoveryConfig);
                         return;
                     }
 
-                    var session = sessions.get(player);
+                    var session = sessions.get(ownedPlayer);
                     int remaining = session == null ? 0 : session.respawnSecondsRemaining();
                     int elapsedTicks = presentationTicks.merge(playerId, 1, Integer::sum);
 
-                    if (stillVisuals) play(player, visualConfig.ambientSound());
+                    if (stillVisuals) play(ownedPlayer, visualConfig.ambientSound());
                     if (elapsedTicks % 20 == 0) {
-                        if (stillRecovery) applyStep(player, elapsedTicks / 20, recoveryConfig);
-                        if (stillVisuals) play(player, visualConfig.stepSound());
+                        if (stillRecovery) applyStep(ownedPlayer, elapsedTicks / 20, recoveryConfig);
+                        if (stillVisuals) play(ownedPlayer, visualConfig.stepSound());
                     }
 
                     if (remaining <= 0 || elapsedTicks >= totalTicks) {
-                        scheduled.cancel();
+                        scheduled.close();
                         tasks.remove(playerId);
                         presentationTicks.remove(playerId);
-                        if (recovery) restore(player, false, recoveryConfig);
+                        if (recovery) restore(ownedPlayer, false, recoveryConfig);
                     }
                 },
                 null,
@@ -245,6 +246,9 @@ public final class BattleRespawnEffectsListener implements Listener {
                 1L
         );
         tasks.put(playerId, task);
+        task.completion().whenComplete((_, _) -> {
+            if (tasks.remove(playerId, task)) presentationTicks.remove(playerId);
+        });
     }
 
     private boolean isBattleRespawn(Player player) {

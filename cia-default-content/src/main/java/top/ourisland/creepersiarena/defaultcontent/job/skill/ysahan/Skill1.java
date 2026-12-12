@@ -12,6 +12,7 @@ import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -80,14 +81,14 @@ public class Skill1 implements ISkillDefinition {
             ));
             p.getInventory().setHelmet(null);
             p.getInventory().setChestplate(null);
-            p.getScheduler().runDelayed(
-                    ctx.plugin(),
-                    _ -> {
-                        if (!p.isOnline()) return;
-                        var armor = p.getInventory().getArmorContents();
+            PaperTasks.of(ctx.plugin()).later(
+                    p,
+                    (onlinePlayer, _) -> {
+                        if (!onlinePlayer.isOnline()) return;
+                        var armor = onlinePlayer.getInventory().getArmorContents();
                         armor[2] = saved[2];
                         armor[3] = saved[3];
-                        p.getInventory().setArmorContents(armor);
+                        onlinePlayer.getInventory().setArmorContents(armor);
                     },
                     null,
                     50L

@@ -9,6 +9,7 @@ import top.ourisland.creepersiarena.api.ability.*;
 import top.ourisland.creepersiarena.api.game.GameSession;
 import top.ourisland.creepersiarena.api.game.mutation.*;
 import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.game.runtime.ScaledTickAccumulator;
 
 import java.util.ArrayList;
 import java.util.Collection;

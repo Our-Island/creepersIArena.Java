@@ -1,10 +1,8 @@
 package top.ourisland.creepersiarena.core.extension.loading;
 
 import lombok.Getter;
-import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +30,7 @@ import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.job.JobManager;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
 import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
+import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -225,7 +224,7 @@ public final class CiaExtensionRuntimeContext implements ICiaExtensionContext {
 
     @Override
     public void registerListener(@lombok.NonNull Listener listener) {
-        Bukkit.getPluginManager().registerEvents(listener, rt.plugin());
+        PaperEventBridge.register(rt.plugin(), listener);
         listenerInstances.add(listener);
         registeredListeners.add(listener.getClass().getName());
         logInfo("[Extension] {} registered listener {}", descriptor.id(), listener.getClass().getName());
@@ -328,7 +327,7 @@ public final class CiaExtensionRuntimeContext implements ICiaExtensionContext {
     }
 
     void unregisterOwnedComponents() {
-        List.copyOf(listenerInstances).forEach(HandlerList::unregisterAll);
+        List.copyOf(listenerInstances).forEach(PaperEventBridge::unregister);
         listenerInstances.clear();
 
         catalog.clearOwner(owner());

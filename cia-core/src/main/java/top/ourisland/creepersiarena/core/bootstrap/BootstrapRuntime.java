@@ -1,10 +1,9 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import lombok.Getter;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 import org.slf4j.Logger;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +16,7 @@ import java.util.Map;
  * <ul>
  *   <li>Access to the owning {@link JavaPlugin} and its {@link Logger}.</li>
  *   <li>A lightweight {@link ServiceRegistry} for cross-module dependency sharing.</li>
- *   <li>Tracking and bulk cancellation of scheduled {@link BukkitTask}s created during bootstrap.</li>
+ *   <li>Tracking and bulk cancellation of scheduled {@link Task}s created during bootstrap.</li>
  * </ul>
  *
  * <h2>Thread-safety</h2>
@@ -32,13 +31,7 @@ public final class BootstrapRuntime {
     private final Runnable reloadAction;
     private final ServiceRegistry services = new ServiceRegistry();
 
-    /**
-     * Cancellation handles for tasks created during bootstrap.
-     *
-     * <p>We intentionally store cancellation lambdas instead of concrete task types so we can track
-     * both BukkitScheduler tasks and Paper/Folia {@link ScheduledTask}s.
-     */
-    private final List<Runnable> tasks = new ArrayList<>();
+    private final List<Task> tasks = new ArrayList<>();
 
     /**
      * Creates a runtime bound to the given plugin.
@@ -119,21 +112,12 @@ public final class BootstrapRuntime {
     }
 
     /**
-     * Tracks a Bukkit task so it can be cancelled later (typically on disable).
+     * Tracks a Paper Task so it can be cancelled later (typically on disable).
      *
      * @param task task to track; null is ignored
      */
-    public void trackTask(BukkitTask task) {
-        if (task != null) tasks.add(task::cancel);
-    }
-
-    /**
-     * Tracks a Paper ScheduledTask so it can be cancelled later (typically on disable).
-     *
-     * @param task task to track; null is ignored
-     */
-    public void trackTask(ScheduledTask task) {
-        if (task != null) tasks.add(task::cancel);
+    public void trackTask(Task task) {
+        if (task != null) tasks.add(task);
     }
 
     /**
@@ -142,9 +126,9 @@ public final class BootstrapRuntime {
      * <p>This method suppresses and ignores cancellation errors to avoid breaking shutdown flows.</p>
      */
     public void cancelTrackedTasks() {
-        for (Runnable cancel : tasks) {
+        for (Task task : tasks) {
             try {
-                cancel.run();
+                task.close();
             } catch (Throwable _) {
             }
         }

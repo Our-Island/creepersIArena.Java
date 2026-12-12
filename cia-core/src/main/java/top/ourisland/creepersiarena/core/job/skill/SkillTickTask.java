@@ -14,10 +14,10 @@ import top.ourisland.creepersiarena.api.skill.event.SkillContext;
 import top.ourisland.creepersiarena.api.skill.event.impl.TickEvent;
 import top.ourisland.creepersiarena.core.bootstrap.module.SkillModule;
 import top.ourisland.creepersiarena.core.game.GameManager;
-import top.ourisland.creepersiarena.core.game.mutation.ScaledTickAccumulator;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
 import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
+import top.ourisland.creepersiarena.game.runtime.ScaledTickAccumulator;
 
 import java.util.ArrayList;
 import java.util.List;

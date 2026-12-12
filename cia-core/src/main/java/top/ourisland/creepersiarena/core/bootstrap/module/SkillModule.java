@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import org.bukkit.Bukkit;
 import top.ourisland.creepersiarena.api.ability.CoreAbilities;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
@@ -25,9 +23,11 @@ import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry;
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime;
 import top.ourisland.creepersiarena.core.job.skill.ui.SkillHotbarRenderer;
 import top.ourisland.creepersiarena.core.job.skill.ui.SkillItemCodec;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 import top.ourisland.creepersiarena.paper.api.PlayerSkills;
 import top.ourisland.creepersiarena.paper.api.SkillHotbar;
 import top.ourisland.creepersiarena.paper.api.SkillTicks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 import java.util.Map;
 
@@ -114,12 +114,7 @@ public final class SkillModule implements IBootstrapModule {
         return StageTask.of(() -> {
             var tickTask = rt.requireService(SkillTickTask.class);
 
-            var skillTick = Bukkit.getServer().getGlobalRegionScheduler().runAtFixedRate(
-                    rt.plugin(),
-                    _ -> tickTask.tick(),
-                    1L,
-                    1L
-            );
+            var skillTick = PaperTasks.of(rt.plugin()).repeatTicks(1L, 1L, tickTask::tick);
             rt.trackTask(skillTick);
 
             rt.putService(SkillTickHandle.class, new SkillTickHandle(skillTick));
@@ -131,7 +126,7 @@ public final class SkillModule implements IBootstrapModule {
         return StageTask.of(() -> {
             var h = rt.getService(SkillTickHandle.class);
             try {
-                h.task().cancel();
+                h.task().close();
             } catch (Throwable _) {
             }
         }, "Stopping skill tick task...", "Skill tick task stopped.");
@@ -164,7 +159,7 @@ public final class SkillModule implements IBootstrapModule {
         return true;
     }
 
-    public record SkillTickHandle(ScheduledTask task) {
+    public record SkillTickHandle(Task task) {
 
     }
 

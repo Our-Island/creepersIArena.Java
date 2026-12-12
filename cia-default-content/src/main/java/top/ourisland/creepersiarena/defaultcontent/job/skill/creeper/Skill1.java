@@ -15,6 +15,7 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 import top.ourisland.creepersiarena.defaultcontent.game.death.BuiltinDamageAttributionMarker;
 import top.ourisland.creepersiarena.defaultcontent.game.death.DefaultContentDeathCauses;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -79,18 +80,18 @@ public class Skill1 implements ISkillDefinition {
             creeper.setVelocity(dir.multiply(speed));
 
             var plugin = ctx.plugin();
-            creeper.getScheduler().runDelayed(
-                    plugin,
-                    _ -> {
-                        if (!creeper.isValid() || creeper.isDead()) return;
+            PaperTasks.of(plugin).later(
+                    creeper,
+                    (ownedCreeper, _) -> {
+                        if (!ownedCreeper.isValid() || ownedCreeper.isDead()) return;
                         world.createExplosion(
-                                creeper.getLocation(),
+                                ownedCreeper.getLocation(),
                                 explosionPower,
                                 false,
                                 false,
-                                creeper
+                                ownedCreeper
                         );
-                        creeper.remove();
+                        ownedCreeper.remove();
                     },
                     null,
                     fuseTicks

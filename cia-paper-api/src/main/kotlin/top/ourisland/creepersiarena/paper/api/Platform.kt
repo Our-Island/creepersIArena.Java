@@ -23,6 +23,8 @@ enum class TaskResult {
 
 interface Task : AutoCloseable {
 
+    override fun close()
+
     fun completion(): CompletionStage<TaskResult>
 
 }

@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
@@ -10,6 +9,8 @@ import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule
 import top.ourisland.creepersiarena.core.database.JdbcDatabaseService;
 import top.ourisland.creepersiarena.core.player.PlayerDataListener;
 import top.ourisland.creepersiarena.core.player.PlayerDataService;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
+import top.ourisland.creepersiarena.paper.api.Task;
 
 @CiaBootstrapModule(name = "player-data", order = 625)
 public final class PlayerDataModule implements IBootstrapModule {
@@ -35,12 +36,7 @@ public final class PlayerDataModule implements IBootstrapModule {
         return StageTask.of(() -> {
             var service = rt.requireService(PlayerDataService.class);
             Bukkit.getOnlinePlayers().forEach(player -> service.loadAsync(player.getUniqueId(), player.getName()));
-            ScheduledTask task = Bukkit.getServer().getGlobalRegionScheduler().runAtFixedRate(
-                    rt.plugin(),
-                    _ -> service.flushDirtyAsync(),
-                    20L * 60L,
-                    20L * 60L
-            );
+            Task task = PaperTasks.of(rt.plugin()).repeatTicks(20L * 60L, 20L * 60L, service::flushDirtyAsync);
             rt.trackTask(task);
         }, "Starting player data flush task...", "Player data flush task started.");
     }

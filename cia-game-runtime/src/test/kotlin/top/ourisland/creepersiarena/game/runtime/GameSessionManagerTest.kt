@@ -29,6 +29,7 @@ class GameSessionManagerTest {
     )
     private val log = mutableListOf<String>()
     private val registry = GameDefinitionRegistry()
+    private val clock = LogicalClock()
     private val started = CompletableDeferred<Unit>()
     private val cancelled = CompletableDeferred<Unit>()
 
@@ -138,7 +139,8 @@ class GameSessionManagerTest {
                 Effect.FIRST -> Input.INCREMENT
                 Effect.WAIT -> try {
                     started.complete(Unit)
-                    awaitCancellation()
+                    clock.await(GameSeconds(1)).await()
+                    Input.INCREMENT
                 } finally {
                     cancelled.complete(Unit)
                 }
@@ -272,6 +274,7 @@ class GameSessionManagerTest {
         session.submit(session.input(Input.NEXT)).await()
 
         assertTrue(cancelled.isCompleted)
+        assertEquals(0, clock.metrics().subscriptions)
 
         val cmd = session.input(Input.INCREMENT)
 
@@ -335,6 +338,7 @@ class GameSessionManagerTest {
         manager.unregister(mode)
 
         assertTrue(cancelled.isCompleted)
+        assertEquals(0, clock.metrics().subscriptions)
         assertNull(manager.active())
         assertThrows<IllegalArgumentException> { manager.start(mode) }
     }
@@ -349,6 +353,7 @@ class GameSessionManagerTest {
         session.submit(session.input(Input.LEAVE)).await()
 
         assertTrue(cancelled.isCompleted)
+        assertEquals(0, clock.metrics().subscriptions)
         assertEquals(phase, session.snapshot().phase())
         assertEquals(
             Outcome.ACCEPTED,

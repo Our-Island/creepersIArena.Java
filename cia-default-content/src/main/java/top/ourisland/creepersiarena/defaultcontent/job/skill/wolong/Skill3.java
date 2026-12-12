@@ -17,6 +17,7 @@ import top.ourisland.creepersiarena.api.skill.event.Triggers;
 import top.ourisland.creepersiarena.defaultcontent.game.death.BuiltinDamageAttributionMarker;
 import top.ourisland.creepersiarena.defaultcontent.game.death.DefaultContentDeathCauses;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 
@@ -64,39 +65,39 @@ public class Skill3 implements ISkillDefinition {
             var p = ctx.player();
             var plugin = ctx.plugin();
             final int[] shot = {0};
-            p.getScheduler().runAtFixedRate(
-                    plugin,
-                    task -> {
-                        if (!p.isOnline() || shot[0] >= 3) {
-                            task.cancel();
+            PaperTasks.of(plugin).repeating(
+                    p,
+                    (onlinePlayer, task) -> {
+                        if (!onlinePlayer.isOnline() || shot[0] >= 3) {
+                            task.close();
                             return;
                         }
-                        var dir = p.getEyeLocation().getDirection().normalize();
-                        var loc = p.getEyeLocation().add(dir.clone().multiply(0.5));
+                        var dir = onlinePlayer.getEyeLocation().getDirection().normalize();
+                        var loc = onlinePlayer.getEyeLocation().add(dir.clone().multiply(0.5));
 
                         AbstractArrow arrow;
                         if (shot[0] == 2) {
-                            arrow = p.getWorld().spawn(loc, SpectralArrow.class, a -> {
-                                a.setShooter(p);
+                            arrow = onlinePlayer.getWorld().spawn(loc, SpectralArrow.class, a -> {
+                                a.setShooter(onlinePlayer);
                                 a.setCritical(false);
                                 a.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
                                 a.setVelocity(dir.multiply(2.8));
                                 BuiltinDamageAttributionMarker.markEntitySource(
                                         a,
-                                        p,
+                                        onlinePlayer,
                                         DefaultContentDeathCauses.wolongArrow(),
                                         id()
                                 );
                             });
                         } else {
-                            arrow = p.getWorld().spawn(loc, Arrow.class, a -> {
-                                a.setShooter(p);
+                            arrow = onlinePlayer.getWorld().spawn(loc, Arrow.class, a -> {
+                                a.setShooter(onlinePlayer);
                                 a.setCritical(false);
                                 a.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
                                 a.setVelocity(dir.multiply(2.8));
                                 BuiltinDamageAttributionMarker.markEntitySource(
                                         a,
-                                        p,
+                                        onlinePlayer,
                                         DefaultContentDeathCauses.wolongArrow(),
                                         id()
                                 );
