@@ -3,7 +3,7 @@ package top.ourisland.creepersiarena.core.game.death;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.game.death.StandardDeathCauses;
-import top.ourisland.creepersiarena.core.game.death.CoreDeathCauseMapper;
+import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,11 +11,26 @@ class CoreDeathCauseMapperTest {
 
     @Test
     void mapsEnvironmentalDamageToStandardCauses() {
-        assertEquals(StandardDeathCauses.CONTACT, CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.CONTACT));
-        assertEquals(StandardDeathCauses.VOID, CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.VOID));
-        assertEquals(StandardDeathCauses.FIRE, CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.LAVA));
-        assertEquals(StandardDeathCauses.FALL, CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.FALL));
-        assertEquals(StandardDeathCauses.DROWNING, CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.DROWNING));
+        assertEquals(
+                StandardDeathCauses.CONTACT,
+                CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.CONTACT)
+        );
+        assertEquals(
+                StandardDeathCauses.VOID,
+                CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.VOID)
+        );
+        assertEquals(
+                StandardDeathCauses.FIRE,
+                CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.LAVA)
+        );
+        assertEquals(
+                StandardDeathCauses.FALL,
+                CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.FALL)
+        );
+        assertEquals(
+                StandardDeathCauses.DROWNING,
+                CoreDeathCauseMapper.fromDamageCause(EntityDamageEvent.DamageCause.DROWNING)
+        );
     }
 
     @Test

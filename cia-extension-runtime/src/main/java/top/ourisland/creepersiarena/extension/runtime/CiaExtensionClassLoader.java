@@ -4,16 +4,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import lombok.NonNull;
 
 public final class CiaExtensionClassLoader extends URLClassLoader {
 
     static {
-        ClassLoader.registerAsParallelCapable();
+        registerAsParallelCapable();
     }
 
     public CiaExtensionClassLoader(
-            @lombok.NonNull URL[] urls,
-            @lombok.NonNull ClassLoader parent
+            @NonNull URL[] urls,
+            @NonNull ClassLoader parent
     ) {
         super(urls, parent);
     }
@@ -27,10 +28,13 @@ public final class CiaExtensionClassLoader extends URLClassLoader {
      * installation and merge operations must therefore read the extension copy first.
      */
     public InputStream openLocalResource(String name) throws IOException {
-        URL resource = findResource(name);
-        return resource == null
-                ? null
-                : resource.openStream();
+        var resource = findResource(name);
+        if (resource == null) {
+            return null;
+        }
+        var connection = resource.openConnection();
+        connection.setUseCaches(false);
+        return connection.getInputStream();
     }
 
 }

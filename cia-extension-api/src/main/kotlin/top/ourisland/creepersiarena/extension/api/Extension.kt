@@ -1,7 +1,10 @@
 package top.ourisland.creepersiarena.extension.api
 
 import top.ourisland.creepersiarena.game.api.*
+import java.io.InputStream
+import java.nio.file.Path
 import java.util.concurrent.CompletionStage
+import java.util.function.Consumer
 
 @JvmRecord
 data class ExtensionId(val value: String)
@@ -46,6 +49,7 @@ data class SkillDefinition(
     val trigger: ContentId,
     val cooldown: GameTicks,
     val executor: SkillExecutor,
+    val job: ContentId?
 )
 
 fun interface EffectHandler<E : GameEffect> {
@@ -69,11 +73,28 @@ class ExtensionDefinition @JvmOverloads constructor(
     modes: List<GameModeDefinition<*>>,
     skills: List<SkillDefinition>,
     effects: List<EffectBinding<*>> = emptyList(),
+    requiredEffects: List<Class<out GameEffect>> = emptyList(),
+    jobs: List<JobDefinition> = emptyList(),
+    resources: List<String> = emptyList(),
+    settings: List<IntegerSetting> = emptyList(),
 ) {
 
     val modes: List<GameModeDefinition<*>> = java.util.List.copyOf(modes)
     val skills: List<SkillDefinition> = java.util.List.copyOf(skills)
     val effects: List<EffectBinding<*>> = java.util.List.copyOf(effects)
+    val requiredEffects: List<Class<out GameEffect>> = java.util.List.copyOf(requiredEffects)
+    val jobs: List<JobDefinition> = java.util.List.copyOf(jobs)
+    val resources: List<String> = java.util.List.copyOf(resources)
+    val settings: List<IntegerSetting> = java.util.List.copyOf(settings)
+
+}
+
+interface ExtensionTask {
+
+    /** Complete only after all work has stopped, including cancellation cleanup. */
+    fun start(): CompletionStage<Void>
+
+    fun cancel()
 
 }
 
@@ -85,7 +106,18 @@ interface ExtensionContext {
 
     fun descriptor(): Descriptor
 
+    fun dataFolder(): Path
+
+    /** The caller closes the returned stream before unloading the extension. */
+    fun openResource(path: String): InputStream?
+
     fun <T : Any> service(type: Class<T>): T?
+
+    fun <T : Any> provide(type: Class<T>, service: T)
+
+    fun <T : Any> listen(type: Class<T>, listener: Consumer<T>)
+
+    fun task(task: ExtensionTask)
 
     fun own(resource: AutoCloseable)
 

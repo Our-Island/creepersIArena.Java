@@ -3,82 +3,152 @@ package top.ourisland.creepersiarena.extension.runtime
 import top.ourisland.creepersiarena.extension.api.*
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.runtime.GameEffectDispatcher
-import kotlinx.coroutines.CompletableDeferred
+import java.io.InputStream
+import java.nio.file.Path
+import java.util.function.Consumer
+import kotlin.io.path.createDirectories
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
 
 internal class ExtensionRegistry(
+    private val dataDirectory: Path,
     services: Map<Class<*>, Any> = emptyMap(),
 ) : GameEffectDispatcher {
 
     private val services = services.toMap()
     private val retiring = mutableMapOf<ExtensionId, Registration>()
-
     private val lifecycle = Mutex()
     private val lock = Any()
 
+    private data class Publication(
+        val revision: Long = 0,
+        val entries: Map<ExtensionId, Registration> = emptyMap()
+    )
+
     @Volatile
-    private var active = emptyMap<ExtensionId, Registration>()
+    private var publication = Publication()
+
+    val revision: Long get() = publication.revision
 
     fun definition(owner: ExtensionId): ExtensionDefinition? =
-        active[owner]?.definition
+        publication.entries[owner]?.definition
+
+    fun mode(id: GameModeId): GameModeDefinition<*>? =
+        publication.entries.values.firstNotNullOfOrNull { it.modes[id] }
+
+    fun service(type: Class<*>): Any? =
+        services[type] ?: publication.entries.values.firstNotNullOfOrNull { it.services[type] }
+
+    fun reserved(owner: ExtensionId) =
+        owner in publication.entries || owner in retiring
 
     suspend fun activate(descriptor: Descriptor, extension: ICiaExtension) = lifecycle.withLock {
         require(descriptor.apiVersion == 2 && descriptor.mainClass == extension.javaClass.name)
-        require(descriptor.id !in active && descriptor.id !in retiring)
+        require(!reserved(descriptor.id))
+        val active = publication.entries
         val owners = active.values + retiring.values
         require(owners.none { it.namespace() == descriptor.namespace })
+        require(descriptor.required.all { it in active }) { "Missing required dependencies" }
 
-        val entry = Registration(descriptor, extension, services)
+        val folder = withContext(Dispatchers.IO) {
+            dataDirectory.resolve(descriptor.id.value).createDirectories()
+        }
+        val entry = Registration(descriptor, extension, folder, ::service)
         try {
             entry.enable(owners.flatMapTo(mutableSetOf()) { it.handlers.keys })
-            synchronized(lock) { active = active + (descriptor.id to entry) }
+            currentCoroutineContext().ensureActive()
+            entry.startTasks()
+            currentCoroutineContext().ensureActive()
+            synchronized(lock) {
+                val entries = active + (descriptor.id to entry)
+                publication = Publication(publication.revision + 1, entries)
+            }
         } catch (failure: Throwable) {
-            entry.close(failure)
+            retiring[descriptor.id] = entry
+            entry.retire()
+            try {
+                withContext(NonCancellable) { finish(entry) }
+            } catch (cleanup: Throwable) {
+                if (failure !== cleanup) failure.addSuppressed(cleanup)
+            }
             throw failure
+        }
+    }
+
+    private fun release(entry: Registration) {
+        synchronized(lock) {
+            if (--entry.pending == 0 && entry.retired) entry.drained.complete(Unit)
+        }
+    }
+
+    fun publish(event: Any) {
+        val entries = synchronized(lock) {
+            publication.entries.values.filter { event.javaClass in it.listeners }
+                    .onEach { it.pending++ }
+        }
+        try {
+            for (entry in entries) {
+                entry.owned { entry.listeners.getValue(event.javaClass).forEach { it(event) } }
+            }
+        } finally {
+            entries.forEach(::release)
         }
     }
 
     override suspend fun dispatch(id: EffectId, effect: GameEffect): GameCommand? {
         val type = effect.javaClass
-        val (entry, binding) = synchronized(lock) {
-            val entry = active.values.singleOrNull { type in it.handlers }
+        val entry = synchronized(lock) {
+            val owner = publication.entries.values.singleOrNull { type in it.handlers }
                 ?: error("No active handler for ${type.name}")
-            entry.pending++
-            entry to entry.handlers.getValue(type)
+            owner.pending++
+            owner
         }
 
         val result = CompletableDeferred<GameCommand?>()
-        result.invokeOnCompletion {
-            val drained = synchronized(lock) { --entry.pending == 0 && entry.retired }
-            if (drained) entry.drained.complete(Unit)
-        }
+        result.invokeOnCompletion { release(entry) }
         try {
-            entry.owned { binding.execute(id, effect) }.whenComplete { command, error ->
-                if (error == null) result.complete(command) else result.completeExceptionally(error)
-            }
+            entry.owned { entry.handlers.getValue(type).execute(id, effect) }
+                    .whenComplete { command, error ->
+                        if (error == null) result.complete(command)
+                        else result.completeExceptionally(error)
+                    }
         } catch (error: Throwable) {
             result.completeExceptionally(error)
         }
-
         return result.await()
     }
 
-    suspend fun unload(owner: ExtensionId) = lifecycle.withLock {
+    suspend fun unload(
+        owner: ExtensionId,
+        stopMode: suspend (GameModeId) -> Unit = {}
+    ) = lifecycle.withLock {
         val entry = retiring[owner] ?: synchronized(lock) {
+            val active = publication.entries
             val current = active[owner] ?: return@withLock
             retiring[owner] = current
-            active = active - owner
-            current.retired = true
-            if (current.pending == 0) current.drained.complete(Unit)
+            publication = Publication(publication.revision + 1, active - owner)
+            current.retire()
             current
         }
+        finish(entry, stopMode)
+    }
 
-        withTimeout(10_000) { entry.drained.await() }
-        entry.close()
-        retiring.remove(owner)
-        Unit
+    private suspend fun finish(
+        entry: Registration,
+        stopMode: suspend (GameModeId) -> Unit = {}
+    ) {
+        withTimeout(10_000.milliseconds) {
+            entry.modes.keys.forEach { stopMode(it) }
+            entry.cancelTasks()
+            entry.drained.await()
+        }
+        try {
+            entry.close()
+        } finally {
+            retiring.remove(entry.owner())
+        }
     }
 
 }
@@ -86,36 +156,71 @@ internal class ExtensionRegistry(
 private class Registration(
     private val descriptor: Descriptor,
     private val extension: ICiaExtension,
-    private val services: Map<Class<*>, Any>,
+    private val folder: Path,
+    private val lookup: (Class<*>) -> Any?,
 ) : ExtensionContext {
 
     private val resources = ArrayDeque<AutoCloseable>()
     private val loader = extension.javaClass.classLoader
+    private val errors = mutableListOf<String>()
+    private val tasks = mutableListOf<ExtensionTask>()
+    private val started = ArrayDeque<ExtensionTask>()
+    private val stopped = mutableListOf<CompletableDeferred<Throwable?>>()
     private var enabling = false
-    private var acceptingResources = true
+    private var accepting = true
+    private var failure: Throwable? = null
+
+    val services = mutableMapOf<Class<*>, Any>()
+    val listeners = mutableMapOf<Class<*>, MutableList<(Any) -> Unit>>()
     val drained = CompletableDeferred<Unit>()
     var pending = 0
     var retired = false
     lateinit var definition: ExtensionDefinition
         private set
-    lateinit var handlers: Map<Class<out GameEffect>, EffectBinding<*>>
+    var modes = emptyMap<GameModeId, GameModeDefinition<*>>()
+        private set
+    var handlers = emptyMap<Class<out GameEffect>, EffectBinding<*>>()
         private set
 
-    override fun owner() =
-        descriptor.id
+    override fun owner() = descriptor.id
 
-    override fun namespace() =
-        descriptor.namespace
+    override fun namespace() = descriptor.namespace
 
-    override fun descriptor() =
-        descriptor
+    override fun descriptor() = descriptor
+
+    override fun dataFolder() = folder
+
+    override fun openResource(path: String): InputStream? = when (loader) {
+        is CiaExtensionClassLoader -> loader.openLocalResource(path)
+        else -> loader.getResourceAsStream(path)
+    }
 
     override fun <T : Any> service(type: Class<T>): T? =
-        services[type]?.let(type::cast)
+        lookup(type)?.let(type::cast)
+
+    @Synchronized
+    override fun <T : Any> provide(type: Class<T>, service: T) {
+        check(accepting)
+        if (!type.isInstance(service) || lookup(type) != null ||
+            services.putIfAbsent(type, service) != null
+        ) errors += "services/${type.name}: duplicate or invalid registration"
+    }
+
+    @Synchronized
+    override fun <T : Any> listen(type: Class<T>, listener: Consumer<T>) {
+        check(accepting)
+        listeners.getOrPut(type) { mutableListOf() } += { listener.accept(type.cast(it)) }
+    }
+
+    @Synchronized
+    override fun task(task: ExtensionTask) {
+        check(accepting)
+        tasks += task
+    }
 
     @Synchronized
     override fun own(resource: AutoCloseable) {
-        check(acceptingResources)
+        check(accepting)
         resources.addFirst(resource)
     }
 
@@ -123,7 +228,6 @@ private class Registration(
         val thread = Thread.currentThread()
         val previous = thread.contextClassLoader
         thread.contextClassLoader = loader
-
         return try {
             action()
         } finally {
@@ -131,43 +235,68 @@ private class Registration(
         }
     }
 
-    fun enable(occupied: Set<Class<out GameEffect>>) {
-        definition = owned { extension.onLoad(this) }
-        val modes = definition.modes.map { it.id().key }
-        val skills = definition.skills.map { it.id }
-        for (ids in listOf(modes, skills)) {
-            require(ids.all { it.namespace == namespace() })
-            require(ids.distinct().size == ids.size)
-        }
-
+    fun enable(occupied: Set<Class<out GameEffect>>) = owned {
+        definition = extension.onLoad(this)
+        definition.validate(descriptor, loader, occupied, { path ->
+            if (loader is CiaExtensionClassLoader) loader.findResource(path) != null
+            else loader.getResource(path) != null
+        }, errors)
+        modes = definition.modes.associateBy { it.id() }
         handlers = definition.effects.associateBy { it.type }
-        require(handlers.size == definition.effects.size)
-        require(handlers.keys.all { it.classLoader === loader && it !in occupied })
         enabling = true
-        owned { extension.onEnable(this) }
-        synchronized(this) { acceptingResources = false }
+        extension.onEnable(this)
+        synchronized(this) {
+            accepting = false
+            require(errors.isEmpty()) { errors.sorted().joinToString("\n") }
+        }
     }
 
-    fun close(cause: Throwable? = null) {
-        synchronized(this) { acceptingResources = false }
-        var failure = cause
+    suspend fun startTasks() {
+        for (task in tasks) {
+            started.addFirst(task)
+            val completion = owned { task.start() }
+            val done = CompletableDeferred<Throwable?>()
+            completion.whenComplete { _, error -> done.complete(error) }
+            if (done.isCompleted) done.await()?.let { throw it }
+            stopped += done
+        }
+    }
 
-        fun release(action: () -> Unit) {
-            try {
-                owned(action)
-            } catch (error: Throwable) {
-                val first = failure
-                if (first == null) {
-                    failure = error
-                } else if (first !== error) {
-                    first.addSuppressed(error)
-                }
+    fun retire() {
+        retired = true
+        if (pending == 0) drained.complete(Unit)
+    }
+
+    private fun release(action: () -> Unit) {
+        try {
+            owned(action)
+        } catch (error: Throwable) {
+            val first = failure
+            if (first == null) failure = error
+            else if (first !== error) first.addSuppressed(error)
+        }
+    }
+
+    suspend fun cancelTasks() {
+        while (started.isNotEmpty()) release(started.removeFirst()::cancel)
+        val failures = stopped.awaitAll().filterNotNull()
+        stopped.clear()
+        failures.forEach { error ->
+            if (error !is CancellationException) {
+                release { throw error }
             }
         }
+    }
 
-        if (enabling) release { extension.onDisable(this) }
-        while (resources.isNotEmpty()) release(resources.removeFirst()::close)
-        if (cause == null) failure?.let { throw it }
+    fun close() {
+        synchronized(this) { accepting = false }
+        if (enabling) {
+            release { extension.onDisable(this) }
+        }
+        while (resources.isNotEmpty()) {
+            release(resources.removeFirst()::close)
+        }
+        failure?.let { throw it }
     }
 
 }

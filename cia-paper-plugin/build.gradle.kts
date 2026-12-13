@@ -100,26 +100,28 @@ val verifyPluginJar = tasks.register("verifyPluginJar") {
     val content = defaultContentExtensionJar.flatMap { it.archiveFile }
     inputs.files(plugin, content)
     doLast {
-        ZipFile(plugin.get().asFile).use { jar ->
-            val path = "META-INF/cia/bundled-extensions/cia-default-content.cia.jar"
-            val embedded = requireNotNull(jar.getEntry(path))
-            jar.getInputStream(embedded).use { stream ->
-                check(stream.readBytes().contentEquals(content.get().asFile.readBytes()))
-            }
-            check(
-                jar.entries()
-                        .asSequence()
-                        .none {
-                            it.name.startsWith("top/ourisland/creepersiarena/defaultcontent/") ||
-                                    it.name.startsWith("top/ourisland/creepersiarena/api/extension/processor/") ||
-                                    it.name == "META-INF/services/javax.annotation.processing.Processor"
-                        }
-            )
-            val metadata = requireNotNull(jar.getEntry("META-INF/cia/libraries.txt"))
-            jar.getInputStream(metadata)
-                    .bufferedReader()
-                    .use { check(it.readText().trim() == runtimeLibraries) }
-        }
+        ZipFile(plugin.get().asFile)
+                .use { jar ->
+                    val path = "META-INF/cia/bundled-extensions/cia-default-content.cia.jar"
+                    val embedded = requireNotNull(jar.getEntry(path))
+                    jar.getInputStream(embedded).use {
+                        check(it.readBytes().contentEquals(content.get().asFile.readBytes()))
+                    }
+                    check(
+                        jar.entries()
+                                .asSequence()
+                                .none {
+                                    it.name.startsWith("top/ourisland/creepersiarena/defaultcontent/")
+                                            || it.name.startsWith("top/ourisland/creepersiarena/api/extension/processor/")
+                                            || it.name == "META-INF/services/javax.annotation.processing.Processor"
+                                            || it.name == "META-INF/services/com.google.devtools.ksp.processing.SymbolProcessorProvider"
+                                }
+                    )
+                    val metadata = requireNotNull(jar.getEntry("META-INF/cia/libraries.txt"))
+                    jar.getInputStream(metadata)
+                            .bufferedReader()
+                            .use { check(it.readText().trim() == runtimeLibraries) }
+                }
     }
 }
 

@@ -22,3 +22,15 @@ defaults. Sort errors by definition path and reason. Block publication on any er
 
 Skill triggers belong to definitions. Remaining cooldown belongs to player participation. The active
 instance owns timers and display entities.
+
+## Current builders
+
+Use job with SkillSlot and ItemTemplate values, mode with a session factory, and skill with an
+optional owning job. Declare required effects separately from their typed handlers. Declare a local
+resource by its relative JAR path. An integer setting has an inclusive range and a default. The host
+checks references, hotbar and equipment slots, item key syntax and amounts, resource existence,
+setting bounds and handler ownership together before enable.
+
+Use ExtensionContext.launchOnEnable for cancellable Kotlin work. Register resources with own and
+return a completion stage from Java tasks that completes after cleanup. Keep world operations on the
+appropriate Paper owner.

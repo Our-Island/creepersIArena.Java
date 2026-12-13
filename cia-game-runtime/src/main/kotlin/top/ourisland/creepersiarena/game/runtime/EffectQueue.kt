@@ -1,13 +1,16 @@
 package top.ourisland.creepersiarena.game.runtime
 
-import top.ourisland.creepersiarena.game.api.Participation
+import top.ourisland.creepersiarena.game.api.player.Connection
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 
 internal class EffectQueue {
 
     private val outstanding = AtomicInteger()
-    private val tails = mutableMapOf<Participation, Job>()
+    private val tails = mutableMapOf<Connection, Job>()
     private var barrier: Job? = null
 
     fun hasRoom(count: Int) =
@@ -15,7 +18,7 @@ internal class EffectQueue {
 
     fun schedule(
         scope: CoroutineScope,
-        target: Participation?,
+        target: Connection?,
         action: suspend () -> Unit,
     ) {
         tails.values.removeIf { it.isCompleted }

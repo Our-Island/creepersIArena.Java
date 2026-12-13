@@ -7,6 +7,14 @@ public enum AbilityDecision {
 
     PASS,
     ALLOW,
-    DENY
+    DENY;
+
+    public AbilityDecision combine(AbilityDecision other) {
+        return switch (new Object()) {
+            case Object _ when this == DENY || other == DENY -> DENY;
+            case Object _ when this == ALLOW || other == ALLOW -> ALLOW;
+            default -> PASS;
+        };
+    }
 
 }

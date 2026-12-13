@@ -29,6 +29,7 @@ dependencies {
     annotationProcessor(libs.lombok)
 
     add(processor.implementationConfigurationName, project(":cia-extension-api"))
+    add(processor.compileOnlyConfigurationName, libs.ksp.api)
     testFixturesImplementation(libs.paper.api)
     testImplementation(processor.output)
 

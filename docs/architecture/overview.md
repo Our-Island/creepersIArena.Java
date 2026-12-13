@@ -26,5 +26,6 @@ Check initial state, accepted and unknown commands and previously published snap
 need only public JVM contracts.
 
 Before cutover, verify real event ordering, thread ownership throughout the plugin on Folia and
-migrations on all four database engines. The isolated probe exercised scheduling and Steal mining. Production
-Folia support still requires integration testing.
+migrations on all four database engines. The isolated probe exercises scheduling, Steal mining and
+the [player lifecycle](player-lifecycle.md). The Folia respawn path still needs a first-location
+parity check before production support.

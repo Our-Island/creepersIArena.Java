@@ -9,7 +9,9 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class GameDefinitionRegistry {
+class GameDefinitionRegistry(
+    private val published: (GameModeId) -> GameModeDefinition<*>? = { null }
+) {
 
     private val definitions = ConcurrentHashMap<GameModeId, GameModeDefinition<*>>()
 
@@ -21,7 +23,7 @@ class GameDefinitionRegistry {
     }
 
     fun resolve(mode: GameModeId): GameModeDefinition<*>? =
-        definitions[mode]
+        definitions[mode] ?: published(mode)
 
     internal fun remove(mode: GameModeId) =
         definitions.remove(mode)
@@ -97,6 +99,14 @@ class GameSessionManager(
 
     fun active(): RunningSession? =
         current.get()?.takeIf { it.lifecycle == Lifecycle.ACTIVE }
+
+    internal suspend fun deliverLifecycle(
+        session: RunningSession,
+        command: GameCommand
+    ): Receipt {
+        val runtime = checkNotNull(current.get()?.takeIf { it === session })
+        return runtime.deliverLifecycle(command)
+    }
 
     suspend fun start(mode: GameModeId, arena: ArenaId? = null): RunningSession =
         lock.withLock {

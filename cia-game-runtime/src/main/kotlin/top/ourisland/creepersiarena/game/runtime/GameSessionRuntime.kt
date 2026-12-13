@@ -2,6 +2,8 @@ package top.ourisland.creepersiarena.game.runtime
 
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.game.api.*
+import top.ourisland.creepersiarena.game.api.player.Connection
+import top.ourisland.creepersiarena.game.runtime.player.PlayerEffect
 import java.util.*
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.atomic.AtomicReference
@@ -13,7 +15,7 @@ import kotlinx.coroutines.future.asCompletableFuture
 
 internal class GameSessionRuntime<S : GameState>(
     private val parent: CoroutineScope,
-    val context: Creation,
+    override val context: Creation,
     private val logic: GameSessionLogic<S>,
     private val dispatcher: GameEffectDispatcher,
     private val logger: Logger,
@@ -30,6 +32,7 @@ internal class GameSessionRuntime<S : GameState>(
     private val ready = CompletableDeferred<Unit>()
     private val stopReason = AtomicReference<String?>()
     private val effects = EffectQueue()
+    private val timers = mutableMapOf<Connection, Pair<PlayerEffect, Job>>()
     private lateinit var actor: Job
     private lateinit var sessionScope: CoroutineScope
     private lateinit var phaseScope: CoroutineScope
@@ -109,6 +112,11 @@ internal class GameSessionRuntime<S : GameState>(
 
     override suspend fun send(input: Envelope): Receipt =
         enqueue(input).await()
+
+    suspend fun deliverLifecycle(command: GameCommand): Receipt {
+        val input = prepare(command).copy(phase = null)
+        return mailbox.deliver(input).await()
+    }
 
     private fun enqueue(input: Envelope): Deferred<Receipt> {
         if (lifecycle == Lifecycle.ACTIVE)
@@ -217,6 +225,12 @@ internal class GameSessionRuntime<S : GameState>(
             }
             currentCoroutineContext().ensureActive()
 
+            timers.entries.removeIf { (_, scheduled) ->
+                val (effect, job) = scheduled
+                if (before.phase() != next.phase() || !effect.appliesTo(next))
+                    job.cancel()
+                !job.isActive
+            }
             state = transition.state
             synchronized(observers) {
                 published.set(next)
@@ -229,7 +243,11 @@ internal class GameSessionRuntime<S : GameState>(
         val view = snapshot()
         transition.effects.forEachIndexed { index, effect ->
             val id = EffectId(context.session, order, index)
-            schedule(id, effect, view, input.participation)
+            val participant = when (effect) {
+                is PlayerEffect -> null
+                else -> input.participation
+            }
+            schedule(id, effect, view, participant)
         }
 
         return if (transition.accepted) Outcome.ACCEPTED else Outcome.REJECTED
@@ -241,7 +259,24 @@ internal class GameSessionRuntime<S : GameState>(
         view: GameSnapshot,
         token: Participation?,
     ) {
-        if (!validParticipant(view, token)) return
+        if (effect is PlayerEffect && effect.scheduled) {
+            timers.remove(effect.connection)?.second?.cancel()
+            val job = sessionScope.launch {
+                val command = dispatcher.dispatch(id, effect)
+                    ?: return@launch
+                ensureActive()
+                mailbox.deliver(
+                    Envelope(
+                        CommandId(UUID.randomUUID()), context.session, view.revision(),
+                        view.phase(), null, command
+                    )
+                )
+            }
+            timers[effect.connection] = effect to job
+            return
+        }
+        if (!validParticipant(view, token))
+            return
 
         val owner = if (token == null) {
             phaseScope
@@ -251,10 +286,18 @@ internal class GameSessionRuntime<S : GameState>(
                 CoroutineScope(parent + SupervisorJob(parent.job))
             }
         }
-        val target = if (effect is IndependentPlayerEffect) token else null
+        val target = when (effect) {
+            is IndependentPlayerEffect -> token?.let { Connection(it.player, it.connection) }
+            is PlayerEffect -> effect.connection
+            else -> null
+        }
 
         effects.schedule(sessionScope, target) dispatch@{
-            if (!owner.isActive) return@dispatch
+            if (!owner.isActive)
+                return@dispatch
+
+            if (effect is PlayerEffect && !effect.appliesTo(snapshot()))
+                return@dispatch
 
             val completion = try {
                 owner.async { dispatcher.dispatch(id, effect) }.await()

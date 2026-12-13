@@ -52,6 +52,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
     private val live = MiningRound(3)
     private val quits = Channel<UUID>(2)
     private val submitted = ConcurrentLinkedQueue<Deferred<Receipt>>()
+    private lateinit var lifecycle: LifecycleProbe
     private lateinit var scheduler: PaperScheduler
     private lateinit var session: RunningSession
     private val mode = GameModeId(ContentId(Namespace("probe"), "mine"))
@@ -95,6 +96,8 @@ class OwnershipProbe : JavaPlugin(), Listener {
         check(System.getProperty("cia.disposableWorld") == "true")
         scheduler = PaperScheduler(this)
         PaperEventBridge.register(this, scheduler)
+        lifecycle = LifecycleProbe(scope, scheduler, this)
+        PaperEventBridge.register(this, lifecycle.listener)
         PaperEventBridge.register(this, this)
         PaperEventBridge.register(this, MiningEvents())
         val world = server.worlds.first()
@@ -178,12 +181,17 @@ class OwnershipProbe : JavaPlugin(), Listener {
 
         check(results.all { it == TaskResult.COMPLETED })
         check(live.score == 1)
+        lifecycle.exercise(players.values, targets)
         val pending = players.values.map { id ->
             scheduler.entity(id, 400) { error("Disconnected player task ran") }
         }
         slF4JLogger.info("PLAYERS READY")
         for (task in pending) check(task.completion().await() == TaskResult.RETIRED)
-        repeat(tokens.size) { check(live.miner(quits.receive()) == null) }
+        repeat(tokens.size) {
+            val id = quits.receive()
+            check(live.miner(id) == null)
+        }
+        lifecycle.verifyDepartures(players.values)
         check(live.finish() && live.score == 1)
     }
 

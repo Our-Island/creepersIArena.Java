@@ -5,13 +5,14 @@ import java.util.*
 
 interface RunningSession : GameSession {
 
+    val context: Creation
+
     /** Capture the current phase once. Keep this envelope when delaying or retrying a request. */
     fun prepare(
         command: GameCommand,
         participant: Participation? = null
     ): Envelope {
         val view = snapshot()
-
         return Envelope(
             CommandId(UUID.randomUUID()),
             view.session(),

@@ -1,11 +1,13 @@
 package top.ourisland.creepersiarena.core.game.death;
 
 import top.ourisland.creepersiarena.api.game.death.DeathAttribution;
+import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.NonNull;
 
 public final class DamageAttributionStore {
 
@@ -28,19 +30,19 @@ public final class DamageAttributionStore {
     }
 
     public void record(
-            @lombok.NonNull UUID victimId,
-            @lombok.NonNull DeathAttribution attribution
+            @NonNull UUID victimId,
+            @NonNull DeathAttribution attribution
     ) {
         attributions.put(victimId, attribution);
     }
 
     public DeathAttribution recordDamage(
-            @lombok.NonNull UUID victimId,
-            @lombok.NonNull DeathAttribution attribution
+            @NonNull UUID victimId,
+            @NonNull DeathAttribution attribution
     ) {
-        DeathAttribution effective = attribution;
+        var effective = attribution;
         if (shouldCarryRecentAttacker(victimId, attribution)) {
-            DeathAttribution recent = findRecent(victimId, attribution.tick()).orElse(null);
+            var recent = findRecent(victimId, attribution.tick()).orElse(null);
             if (recent != null) {
                 effective = withRecentAttacker(attribution, recent);
             }
@@ -51,10 +53,9 @@ public final class DamageAttributionStore {
     }
 
     private boolean shouldCarryRecentAttacker(UUID victimId, DeathAttribution attribution) {
-        if (attribution.attackerId() != null) return false;
-        if (!CoreDeathCauseMapper.isExplicitEnvironmentalDamage(attribution.bukkitCause())) return false;
-
-        return findRecent(victimId, attribution.tick())
+        return attribution.attackerId() == null
+                && CoreDeathCauseMapper.isExplicitEnvironmentalDamage(attribution.bukkitCause())
+                && findRecent(victimId, attribution.tick())
                 .filter(recent -> recent.attackerId() != null)
                 .filter(recent -> !recent.selfInflicted())
                 .filter(recent -> !recent.attackerId().equals(victimId))
@@ -78,10 +79,14 @@ public final class DamageAttributionStore {
     }
 
     public Optional<DeathAttribution> findRecent(UUID victimId, long currentTick) {
-        if (victimId == null) return Optional.empty();
+        if (victimId == null) {
+            return Optional.empty();
+        }
 
-        DeathAttribution attribution = attributions.get(victimId);
-        if (attribution == null) return Optional.empty();
+        var attribution = attributions.get(victimId);
+        if (attribution == null) {
+            return Optional.empty();
+        }
 
         if (isExpired(attribution, currentTick)) {
             attributions.remove(victimId);
@@ -92,7 +97,9 @@ public final class DamageAttributionStore {
     }
 
     public void clear(UUID victimId) {
-        if (victimId == null) return;
+        if (victimId == null) {
+            return;
+        }
         attributions.remove(victimId);
     }
 

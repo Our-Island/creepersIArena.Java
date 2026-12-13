@@ -15,8 +15,10 @@ import top.ourisland.creepersiarena.api.game.death.StandardDeathCauses;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
 import java.util.Optional;
+import lombok.NonNull;
 
 public final class ArenaDamageAttributionListener implements Listener {
 
@@ -28,12 +30,12 @@ public final class ArenaDamageAttributionListener implements Listener {
     private final NamespaceRegistry namespaces;
 
     public ArenaDamageAttributionListener(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull DeathResolutionRegistry registry,
-            @lombok.NonNull DamageAttributionStore attributionStore,
-            @lombok.NonNull DeathStreakService streakService,
-            @lombok.NonNull NamespaceRegistry namespaces
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store,
+            @NonNull DeathResolutionRegistry registry,
+            @NonNull DamageAttributionStore attributionStore,
+            @NonNull DeathStreakService streakService,
+            @NonNull NamespaceRegistry namespaces
     ) {
         this.log = log;
         this.store = store;
@@ -45,8 +47,12 @@ public final class ArenaDamageAttributionListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player victim)) return;
-        if (!isInGame(victim)) return;
+        if (!(event.getEntity() instanceof Player victim)) {
+            return;
+        }
+        if (!isInGame(victim)) {
+            return;
+        }
 
         var attribution = resolveAttribution(event, victim)
                 .orElseGet(() -> fallbackAttribution(event, victim));
@@ -61,7 +67,7 @@ public final class ArenaDamageAttributionListener implements Listener {
     private Optional<DeathAttribution> resolveAttribution(EntityDamageEvent event, Player victim) {
         for (var registered : registry.resolvers()) {
             try {
-                Optional<DeathAttribution> attribution = registered.value().resolveDamage(event, victim);
+                var attribution = registered.value().resolveDamage(event, victim);
                 if (attribution.isPresent()) {
                     namespaces.requireOwnership(
                             registered.owner(),
@@ -88,8 +94,10 @@ public final class ArenaDamageAttributionListener implements Listener {
         if (attacker != null && StandardDeathCauses.GENERIC.equals(causeId)) {
             causeId = StandardDeathCauses.DIRECT_HIT;
         }
-        var attackerId = attacker == null ? null : attacker.getUniqueId();
-        boolean selfInflicted = attackerId != null && attackerId.equals(victim.getUniqueId());
+        var attackerId = attacker == null
+                ? null
+                : attacker.getUniqueId();
+        var selfInflicted = attackerId != null && attackerId.equals(victim.getUniqueId());
 
         return new DeathAttribution(
                 causeId,
@@ -104,17 +112,25 @@ public final class ArenaDamageAttributionListener implements Listener {
     }
 
     private Player attackerFrom(EntityDamageEvent event) {
-        if (!(event instanceof EntityDamageByEntityEvent byEntityEvent)) return null;
-
-        var damager = byEntityEvent.getDamager();
-        if (damager instanceof Player player) return player;
-
-        if (damager instanceof Projectile projectile) {
-            ProjectileSource source = projectile.getShooter();
-            if (source instanceof Player player) return player;
+        if (!(event instanceof EntityDamageByEntityEvent byEntityEvent)) {
+            return null;
         }
 
-        if (damager instanceof EvokerFangs fangs && fangs.getOwner() instanceof Player player) return player;
+        var damager = byEntityEvent.getDamager();
+        if (damager instanceof Player player) {
+            return player;
+        }
+
+        if (damager instanceof Projectile projectile) {
+            var source = projectile.getShooter();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof EvokerFangs fangs && fangs.getOwner() instanceof Player player) {
+            return player;
+        }
 
         return null;
     }

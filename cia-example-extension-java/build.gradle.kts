@@ -10,9 +10,26 @@ val legacy = sourceSets.create("legacy")
 
 dependencies {
     compileOnly(project(":cia-extension-api"))
-    add(legacy.compileOnlyConfigurationName, project(":cia-paper-api"))
-    add(legacy.compileOnlyConfigurationName, libs.paper.api)
-    add(legacy.compileOnlyConfigurationName, libs.jspecify)
+    annotationProcessor(
+        project(
+            mapOf(
+                "path" to ":cia-paper-api",
+                "configuration" to "metadataProcessor"
+            )
+        )
+    )
+    add(
+        legacy.compileOnlyConfigurationName,
+        project(":cia-paper-api")
+    )
+    add(
+        legacy.compileOnlyConfigurationName,
+        libs.paper.api
+    )
+    add(
+        legacy.compileOnlyConfigurationName,
+        libs.jspecify
+    )
     add(
         legacy.annotationProcessorConfigurationName,
         project(mapOf("path" to ":cia-paper-api", "configuration" to "metadataProcessor"))
@@ -20,10 +37,17 @@ dependencies {
 }
 
 tasks.jar {
-    from(legacy.output)
     archiveExtension.set("cia.jar")
 }
 
-tasks.named<JavaCompile>(legacy.compileJavaTaskName) {
+val legacyJar = tasks.register<Jar>("legacyJar") {
+    from(legacy.output)
+    archiveClassifier.set("legacy")
+    archiveExtension.set("cia.jar")
+}
+
+tasks.assemble { dependsOn(legacyJar) }
+
+tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-Acia.extension.version=${project.version}")
 }

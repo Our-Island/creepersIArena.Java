@@ -1,16 +1,7 @@
 package top.ourisland.creepersiarena.content.dsl
 
-import top.ourisland.creepersiarena.extension.api.EffectBinding
-import top.ourisland.creepersiarena.extension.api.EffectHandler
-import top.ourisland.creepersiarena.extension.api.ExtensionContext
-import top.ourisland.creepersiarena.extension.api.ExtensionDefinition
-import top.ourisland.creepersiarena.extension.api.SkillDefinition
-import top.ourisland.creepersiarena.extension.api.SkillExecutor
-import top.ourisland.creepersiarena.game.api.ContentId
-import top.ourisland.creepersiarena.game.api.GameEffect
-import top.ourisland.creepersiarena.game.api.GameModeDefinition
-import top.ourisland.creepersiarena.game.api.GameTicks
-import top.ourisland.creepersiarena.game.api.Namespace
+import top.ourisland.creepersiarena.extension.api.*
+import top.ourisland.creepersiarena.game.api.*
 
 @DslMarker
 annotation class ContentDsl
@@ -24,6 +15,19 @@ class ContentBuilder internal constructor(
     private val skills = mutableListOf<SkillDefinition>()
     private val modes = mutableListOf<GameModeDefinition<*>>()
 
+    private val required = mutableListOf<Class<out GameEffect>>()
+    private val jobs = mutableListOf<JobDefinition>()
+    private val resources = mutableListOf<String>()
+    private val settings = mutableListOf<IntegerSetting>()
+
+    inline fun <reified E : GameEffect> requiresEffect() =
+        requiresEffect(E::class.java)
+
+    @PublishedApi
+    internal fun requiresEffect(type: Class<out GameEffect>) {
+        required += type
+    }
+
     inline fun <reified E : GameEffect> effect(handler: EffectHandler<E>) =
         effect(E::class.java, handler)
 
@@ -36,9 +40,43 @@ class ContentBuilder internal constructor(
         path: String,
         trigger: ContentId,
         cooldown: GameTicks,
+        job: ContentId? = null,
         executor: SkillExecutor
     ) {
-        skills += SkillDefinition(ContentId(namespace, path), trigger, cooldown, executor)
+        skills += SkillDefinition(
+            ContentId(namespace, path),
+            trigger,
+            cooldown,
+            executor,
+            job
+        )
+    }
+
+    fun job(
+        path: String,
+        skills: List<SkillSlot>,
+        equipment: List<ItemTemplate> = emptyList(),
+        modes: List<GameModeId> = emptyList()
+    ) {
+        jobs += JobDefinition(
+            ContentId(namespace, path),
+            skills,
+            equipment,
+            modes
+        )
+    }
+
+    fun resource(path: String) {
+        resources += path
+    }
+
+    fun setting(key: String, range: IntRange, defaultValue: Int) {
+        settings += IntegerSetting(
+            key,
+            range.first,
+            range.last,
+            defaultValue
+        )
     }
 
     fun mode(definition: GameModeDefinition<*>) {
@@ -46,7 +84,15 @@ class ContentBuilder internal constructor(
     }
 
     internal fun build() =
-        ExtensionDefinition(modes, skills, effects)
+        ExtensionDefinition(
+            modes,
+            skills,
+            effects,
+            required,
+            jobs,
+            resources,
+            settings
+        )
 
 }
 

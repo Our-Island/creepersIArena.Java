@@ -2,8 +2,6 @@ package top.ourisland.creepersiarena.core.ability;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.ability.*;
 import top.ourisland.creepersiarena.api.config.StrictConfig;
@@ -23,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
 
@@ -74,7 +74,11 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
             @lombok.NonNull IAbilityPolicy policy
     ) {
         policies.add(new RegisteredAbilityPolicy(owner, policy));
-        logger.info("[Ability] Registered policy {} by {}.", policy.getClass().getSimpleName(), owner.extensionId());
+        logger.info(
+                "[Ability] Registered policy {} by {}.",
+                policy.getClass().getSimpleName(),
+                owner.extensionId()
+        );
     }
 
     private void registerAbilities(
@@ -113,8 +117,11 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
             @lombok.NonNull AbilityId abilityId,
             boolean enabled
     ) {
-        if (enabled) adminOverrides.remove(abilityId);
-        else adminOverrides.put(abilityId, false);
+        if (enabled) {
+            adminOverrides.remove(abilityId);
+        } else {
+            adminOverrides.put(abilityId, false);
+        }
     }
 
     @Override
@@ -137,7 +144,8 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
                         "game.abilities." + namespaceValue
                 );
                 if (namespaceSection == null) {
-                    throw new IllegalArgumentException("Missing ability namespace section game.abilities." + namespaceValue);
+                    throw new IllegalArgumentException(
+                            "Missing ability namespace section game.abilities." + namespaceValue);
                 }
 
                 CiaNamespace namespace;
@@ -159,38 +167,103 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
 
     @Override
     public @NonNull IAbilityConfigView config(@lombok.NonNull AbilityId abilityId) {
-        String path = "game.abilities." + CiaConfigPaths.section(abilityId);
-        return new BukkitAbilityConfigView(abilityId, StrictConfig.section(configSnapshot, path, path));
+        var path = "game.abilities." + CiaConfigPaths.section(abilityId);
+        return new BukkitAbilityConfigView(
+                abilityId,
+                StrictConfig.section(configSnapshot, path, path)
+        );
     }
 
     @Override
     public boolean isEnabled(AbilityId id, AbilityContext context) {
-        if (id == null) return false;
-
-        var view = config(id);
-        var registered = abilities.get(id) != null;
-        if (!registered && !view.exists()) return false;
-
-        var section = view.section();
-        if (section == null || !view.enabled(false) || !adminEnabled(id)) return false;
-
-        var state = DecisionState.active(view.defaultActive(false));
-        state = applyConfigOverrides(state, section, context);
-        if (state.hardDenied()) return false;
+        var state = configured(id, context);
+        if (state == AbilityDecision.DENY) {
+            return false;
+        }
 
         state = applyModePolicies(id, context, state);
-        if (state.hardDenied()) return false;
+        return state != AbilityDecision.DENY
+                && applyRegisteredPolicies(id, context, state) == AbilityDecision.ALLOW;
 
-        state = applyRegisteredPolicies(id, context, state);
-        return !state.hardDenied() && state.active();
     }
 
-    private DecisionState applyConfigOverrides(
-            DecisionState state,
+    public AbilityDecision configured(AbilityId id, AbilityContext context) {
+        if (id == null) {
+            return AbilityDecision.DENY;
+        }
+
+        var view = config(id);
+        if (abilities.get(id) == null && !view.exists()) {
+            return AbilityDecision.DENY;
+        }
+
+        var section = view.section();
+        if (section == null || !view.enabled(false) || !adminEnabled(id)) {
+            return AbilityDecision.DENY;
+        }
+
+        var state = view.defaultActive(false)
+                ? AbilityDecision.ALLOW
+                : AbilityDecision.PASS;
+        return applyConfigOverrides(state, section, context);
+    }
+
+    private AbilityDecision applyModePolicies(
+            AbilityId id,
+            AbilityContext context,
+            AbilityDecision state
+    ) {
+        var manager = gameManager == null
+                ? null
+                : gameManager.get();
+        if (manager == null) {
+            return state;
+        }
+
+        var out = state;
+        Object[] candidates = {manager.rules(), manager.timeline(), manager.playerFlow()};
+        for (var candidate : candidates) {
+            if (!(candidate instanceof IModeAbilityPolicy policy)) {
+                continue;
+            }
+            out = out.combine(evaluatePolicy(policy, id, context, "mode"));
+            if (out == AbilityDecision.DENY) {
+                return out;
+            }
+        }
+        return out;
+    }
+
+    private AbilityDecision applyRegisteredPolicies(
+            AbilityId id,
+            AbilityContext context,
+            AbilityDecision state
+    ) {
+        var out = state;
+        for (var registered : policies) {
+            out = out.combine(
+                    evaluatePolicy(
+                            registered.value(),
+                            id,
+                            context,
+                            registered.owner().extensionId().value()
+                    )
+            );
+            if (out == AbilityDecision.DENY) {
+                return out;
+            }
+        }
+        return out;
+    }
+
+    private AbilityDecision applyConfigOverrides(
+            AbilityDecision state,
             ConfigurationSection section,
             @Nullable AbilityContext context
     ) {
-        if (context == null) return state;
+        if (context == null) {
+            return state;
+        }
 
         if (context.modeId() != null) {
             state = applyOverride(
@@ -198,12 +271,15 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
                     StrictConfig.section(
                             section,
                             "modes." + CiaConfigPaths.section(context.modeId()),
-                            section.getCurrentPath() + ".modes." + CiaConfigPaths.section(context.modeId())
+                            section.getCurrentPath() + ".modes."
+                                    + CiaConfigPaths.section(context.modeId())
                     ),
                     context.phase()
             );
         }
-        if (state.hardDenied()) return state;
+        if (state == AbilityDecision.DENY) {
+            return state;
+        }
 
         if (context.arenaId() != null) {
             state = applyOverride(
@@ -219,67 +295,6 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
         return state;
     }
 
-    private DecisionState applyModePolicies(
-            AbilityId id,
-            AbilityContext context,
-            DecisionState state
-    ) {
-        var manager = gameManager == null ? null : gameManager.get();
-        if (manager == null) return state;
-
-        var out = state;
-        Object[] candidates = {manager.rules(), manager.timeline(), manager.playerFlow()};
-        for (var candidate : candidates) {
-            if (!(candidate instanceof IModeAbilityPolicy policy)) continue;
-            out = applyPolicyDecision(out, evaluatePolicy(policy, id, context, "mode"));
-            if (out.hardDenied()) return out;
-        }
-        return out;
-    }
-
-    private DecisionState applyRegisteredPolicies(
-            AbilityId id,
-            AbilityContext context,
-            DecisionState state
-    ) {
-        var out = state;
-        for (var registered : policies) {
-            out = applyPolicyDecision(
-                    out,
-                    evaluatePolicy(registered.value(), id, context, registered.owner().extensionId().value())
-            );
-            if (out.hardDenied()) return out;
-        }
-        return out;
-    }
-
-    private DecisionState applyOverride(
-            DecisionState state,
-            @Nullable ConfigurationSection override,
-            @Nullable String phase
-    ) {
-        if (override == null) return state;
-        var enabled = override.contains("enabled")
-                ? StrictConfig.bool(override, "enabled", false, override.getCurrentPath() + ".enabled")
-                : null;
-        if (Boolean.FALSE.equals(enabled)) return DecisionState.denied();
-
-        var phases = StrictConfig.stringList(
-                override,
-                "phases",
-                List.of(),
-                override.getCurrentPath() + ".phases"
-        );
-        if (!phases.isEmpty() && (phase == null || !phases.contains(phase))) return DecisionState.denied();
-        return Boolean.TRUE.equals(enabled) ? state.withActive(true) : state;
-    }
-
-    private DecisionState applyPolicyDecision(DecisionState state, AbilityDecision decision) {
-        if (decision == AbilityDecision.DENY) return DecisionState.denied();
-        if (decision == AbilityDecision.ALLOW) return state.withActive(true);
-        return state;
-    }
-
     private AbilityDecision evaluatePolicy(
             IModeAbilityPolicy policy,
             AbilityId id,
@@ -288,9 +303,17 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     ) {
         try {
             var decision = policy.evaluateAbility(id, context);
-            return decision == null ? AbilityDecision.PASS : decision;
+            return decision == null
+                    ? AbilityDecision.PASS
+                    : decision;
         } catch (Throwable throwable) {
-            logger.warn("[Ability] mode policy failed owner={} ability={} err={}", owner, id, throwable.getMessage(), throwable);
+            logger.warn(
+                    "[Ability] mode policy failed owner={} ability={} err={}",
+                    owner,
+                    id,
+                    throwable.getMessage(),
+                    throwable
+            );
             return AbilityDecision.DENY;
         }
     }
@@ -303,18 +326,61 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     ) {
         try {
             var decision = policy.evaluate(id, context);
-            return decision == null ? AbilityDecision.PASS : decision;
+            return decision == null
+                    ? AbilityDecision.PASS
+                    : decision;
         } catch (Throwable throwable) {
-            logger.warn("[Ability] policy failed owner={} ability={} err={}", owner, id, throwable.getMessage(), throwable);
+            logger.warn(
+                    "[Ability] policy failed owner={} ability={} err={}",
+                    owner,
+                    id,
+                    throwable.getMessage(),
+                    throwable
+            );
             return AbilityDecision.DENY;
         }
     }
 
+    private AbilityDecision applyOverride(
+            AbilityDecision state,
+            @Nullable ConfigurationSection override,
+            @Nullable String phase
+    ) {
+        if (override == null) {
+            return state;
+        }
+        var enabled = override.contains("enabled")
+                ? StrictConfig.bool(
+                override,
+                "enabled",
+                false,
+                override.getCurrentPath() + ".enabled"
+        )
+                : null;
+        if (Boolean.FALSE.equals(enabled)) {
+            return AbilityDecision.DENY;
+        }
+
+        var phases = StrictConfig.stringList(
+                override,
+                "phases",
+                List.of(),
+                override.getCurrentPath() + ".phases"
+        );
+        if (!phases.isEmpty() && (phase == null || !phases.contains(phase))) {
+            return AbilityDecision.DENY;
+        }
+        return Boolean.TRUE.equals(enabled)
+                ? AbilityDecision.ALLOW
+                : state;
+    }
+
     public void reload() {
         reloadSnapshot();
-        for (var registered : abilities.entries()) {
-            registered.value().reload(config(registered.id()));
-        }
+        abilities.entries()
+                .forEach(registered ->
+                        registered.value().reload(config(registered.id()))
+                );
     }
 
     private void collectConfiguredIds(
@@ -335,27 +401,38 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
             }
             return;
         }
-        for (var key : section.getKeys(false)) {
+        section.getKeys(false).forEach(key -> {
             var child = StrictConfig.section(
                     section,
                     key,
                     section.getCurrentPath() + "." + key
             );
             if (child == null) {
-                throw new IllegalArgumentException("Missing ability section at " + section.getCurrentPath() + "." + key);
+                throw new IllegalArgumentException(
+                        "Missing ability section at " + section.getCurrentPath() + "." + key);
             }
-            var childPath = resourcePath.isEmpty() ? key : resourcePath + "/" + key;
+            var childPath = resourcePath.isEmpty()
+                    ? key
+                    : resourcePath + "/" + key;
             collectConfiguredIds(namespace, child, childPath, out);
-        }
+        });
     }
 
     private boolean isAbilitySection(ConfigurationSection section) {
-        return section.contains("enabled") || section.contains("default-active") || section.isConfigurationSection("settings");
+        return section.contains("enabled")
+                || section.contains("default-active")
+                || section.isConfigurationSection("settings");
     }
 
     public @NonNull List<RegisteredAbility> registeredAbilities() {
         return abilities.entries().stream()
-                .map(entry -> new RegisteredAbility(entry.owner(), entry.id(), entry.value()))
+                .map(entry ->
+                        new RegisteredAbility(
+                                entry.owner(),
+                                entry.id(),
+                                entry.value()
+                        )
+                )
                 .toList();
     }
 
@@ -364,29 +441,10 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     }
 
     public @Nullable RegisteredAbility registeredAbility(AbilityId id) {
-        RegisteredComponent<AbilityId, IAbility> registered = abilities.get(id);
+        var registered = abilities.get(id);
         return registered == null
                 ? null
                 : new RegisteredAbility(registered.owner(), registered.id(), registered.value());
-    }
-
-    private record DecisionState(
-            boolean hardDenied,
-            boolean active
-    ) {
-
-        static @NonNull DecisionState active(boolean active) {
-            return new DecisionState(false, active);
-        }
-
-        static @NonNull DecisionState denied() {
-            return new DecisionState(true, false);
-        }
-
-        DecisionState withActive(boolean nextActive) {
-            return hardDenied ? this : new DecisionState(false, nextActive);
-        }
-
     }
 
 }

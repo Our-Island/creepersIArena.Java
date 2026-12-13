@@ -1,6 +1,8 @@
 package top.ourisland.creepersiarena.game.runtime
 
-import top.ourisland.creepersiarena.game.api.*
+import top.ourisland.creepersiarena.game.api.Envelope
+import top.ourisland.creepersiarena.game.api.Outcome
+import top.ourisland.creepersiarena.game.api.Receipt
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -13,7 +15,10 @@ data class MailboxMetrics(
     val rejected: Long
 )
 
-internal class Pending(val input: Envelope, val completion: Boolean = false) {
+internal class Pending(
+    val input: Envelope,
+    val completion: Boolean = false
+) {
 
     val result = CompletableDeferred<Receipt>()
     val enqueued = System.nanoTime()
@@ -25,7 +30,7 @@ internal class SessionMailbox(private val revision: () -> Long) {
     private val queued = LinkedHashSet<Pending>()
     private val rejected = AtomicLong()
     private var peak = 0
-    private val channel = Channel<Pending>(1024, onUndeliveredElement = ::reject)
+    private val channel = Channel(1024, onUndeliveredElement = ::reject)
 
     fun offer(input: Envelope): Deferred<Receipt> {
         val item = Pending(input)
@@ -46,13 +51,14 @@ internal class SessionMailbox(private val revision: () -> Long) {
         return item.result
     }
 
-    suspend fun deliver(input: Envelope) {
+    suspend fun deliver(input: Envelope): Deferred<Receipt> {
         val item = Pending(input, completion = true)
         synchronized(queued) {
             queued.add(item)
             peak = maxOf(peak, queued.size)
         }
         channel.send(item)
+        return item.result
     }
 
     suspend fun receive(): Pending =

@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.paper.adapter
 import io.papermc.paper.threadedregions.scheduler.EntityScheduler
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import org.bukkit.entity.Entity
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -150,6 +151,25 @@ class PaperScheduler(private val plugin: Plugin) :
                     task.retire()
                 },
                 delayTicks.delay
+            )
+        }
+    }
+
+    internal fun observePlayer(id: UUID, action: (Player) -> Unit): Task {
+        val owner = owners[id] ?: return PaperTask().apply { retire() }
+        return schedule(1, repeating = true) { task ->
+            owner.scheduler.runAtFixedRate(
+                plugin,
+                {
+                    val player = owner.reference.get() as? Player
+                    when {
+                        player == null || owners[id] !== owner -> task.retire()
+                        else -> task.run { action(player) }
+                    }
+                },
+                task::retire,
+                1L,
+                1L
             )
         }
     }

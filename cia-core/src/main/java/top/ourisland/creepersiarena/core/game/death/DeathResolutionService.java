@@ -11,6 +11,9 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.core.game.flow.GameFlow;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
+
+import lombok.NonNull;
 
 public final class DeathResolutionService {
 
@@ -27,17 +30,17 @@ public final class DeathResolutionService {
     private final NamespaceRegistry namespaces;
 
     public DeathResolutionService(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull DeathResolutionRegistry registry,
-            @lombok.NonNull DamageAttributionStore attributionStore,
-            @lombok.NonNull DeathCleanupService cleanupService,
-            @lombok.NonNull DeathStatsService statsService,
-            @lombok.NonNull DeathStreakService streakService,
-            @lombok.NonNull DeathMessageService messageService,
-            @lombok.NonNull GameFlow flow,
-            @lombok.NonNull IAbilityGate abilities,
-            @lombok.NonNull NamespaceRegistry namespaces
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store,
+            @NonNull DeathResolutionRegistry registry,
+            @NonNull DamageAttributionStore attributionStore,
+            @NonNull DeathCleanupService cleanupService,
+            @NonNull DeathStatsService statsService,
+            @NonNull DeathStreakService streakService,
+            @NonNull DeathMessageService messageService,
+            @NonNull GameFlow flow,
+            @NonNull IAbilityGate abilities,
+            @NonNull NamespaceRegistry namespaces
     ) {
         this.log = log;
         this.store = store;
@@ -52,17 +55,20 @@ public final class DeathResolutionService {
         this.namespaces = namespaces;
     }
 
-    public void handleDeath(@lombok.NonNull PlayerDeathEvent event) {
+    public void handleDeath(@NonNull PlayerDeathEvent event) {
         var victim = event.getEntity();
         var session = store.get(victim);
-        if (session == null || session.state() != PlayerState.IN_GAME) return;
+        if (session == null || session.state() != PlayerState.IN_GAME) {
+            return;
+        }
 
         event.getDrops().clear();
         event.setDroppedExp(0);
         event.deathMessage(null);
 
         var currentTick = attributionStore.currentTick();
-        var lastAttribution = attributionStore.findRecent(victim.getUniqueId(), currentTick).orElse(null);
+        var lastAttribution = attributionStore.findRecent(victim.getUniqueId(), currentTick)
+                .orElse(null);
         var causeId = resolveCause(event, victim, lastAttribution);
         var killer = resolveKiller(victim, lastAttribution);
         var hasKiller = killer != null;
@@ -82,11 +88,13 @@ public final class DeathResolutionService {
                 streak.label()
         );
 
-        Bukkit.getPluginManager().callEvent(new ArenaPlayerDeathResolvingEvent(victim, killer, result));
+        Bukkit.getPluginManager()
+                .callEvent(new ArenaPlayerDeathResolvingEvent(victim, killer, result));
         cleanupService.cleanupAfterDeath(victim);
         statsService.record(result);
         messageService.broadcast(result);
-        Bukkit.getPluginManager().callEvent(new ArenaPlayerDeathResolvedEvent(victim, killer, result));
+        Bukkit.getPluginManager()
+                .callEvent(new ArenaPlayerDeathResolvedEvent(victim, killer, result));
         flow.onPlayerDeath(victim);
     }
 
@@ -114,31 +122,45 @@ public final class DeathResolutionService {
         }
 
         if (victim.getLastDamageCause() != null) {
-            var bukkitCauseId = CoreDeathCauseMapper.fromDamageCause(victim.getLastDamageCause().getCause());
-            if (lastAttribution != null && isDirectOrGeneric(bukkitCauseId)) return lastAttribution.causeId();
+            var bukkitCauseId = CoreDeathCauseMapper.fromDamageCause(victim.getLastDamageCause()
+                    .getCause());
+            if (lastAttribution != null && isDirectOrGeneric(bukkitCauseId)) {
+                return lastAttribution.causeId();
+            }
             return bukkitCauseId;
         }
-        if (lastAttribution != null) return lastAttribution.causeId();
+        if (lastAttribution != null) {
+            return lastAttribution.causeId();
+        }
         return StandardDeathCauses.GENERIC;
     }
 
     private Player resolveKiller(Player victim, DeathAttribution lastAttribution) {
-        if (lastAttribution != null && lastAttribution.selfInflicted()) return null;
+        if (lastAttribution != null && lastAttribution.selfInflicted()) {
+            return null;
+        }
 
         if (lastAttribution != null && lastAttribution.attackerId() != null) {
-            if (lastAttribution.attackerId().equals(victim.getUniqueId())) return null;
+            if (lastAttribution.attackerId().equals(victim.getUniqueId())) {
+                return null;
+            }
 
             var attacker = Bukkit.getPlayer(lastAttribution.attackerId());
-            if (attacker != null && attacker.isOnline()) return attacker;
+            if (attacker != null && attacker.isOnline()) {
+                return attacker;
+            }
         }
 
         var bukkitKiller = victim.getKiller();
-        if (bukkitKiller == null || bukkitKiller.getUniqueId().equals(victim.getUniqueId())) return null;
+        if (bukkitKiller == null || bukkitKiller.getUniqueId().equals(victim.getUniqueId())) {
+            return null;
+        }
         return bukkitKiller;
     }
 
     private boolean isDirectOrGeneric(DeathCauseId causeId) {
-        return StandardDeathCauses.DIRECT_HIT.equals(causeId) || StandardDeathCauses.GENERIC.equals(causeId);
+        return StandardDeathCauses.DIRECT_HIT.equals(causeId) || StandardDeathCauses.GENERIC.equals(
+                causeId);
     }
 
 }

@@ -6,8 +6,8 @@ plugins {
 dependencies {
     api(project(":cia-extension-api"))
     api(project(":cia-paper-api"))
-    implementation(project(":cia-game-runtime"))
-    implementation(libs.kotlinx.coroutines.core)
+    api(project(":cia-game-runtime"))
+    api(libs.kotlinx.coroutines.core)
     compileOnlyApi(libs.slf4j.api)
     compileOnly(libs.jspecify)
     compileOnly(libs.lombok)
@@ -34,4 +34,5 @@ dependencies {
 tasks.test {
     inputs.files(samples)
     systemProperty("cia.samples", samples.asPath)
+    systemProperty("cia.version", project.version.toString())
 }

@@ -5,8 +5,8 @@ plugins {
 
 dependencies {
     api(project(":cia-paper-api"))
-    implementation(project(":cia-game-runtime"))
-    implementation(libs.kotlinx.coroutines.core)
+    api(project(":cia-game-runtime"))
+    api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     compileOnly(libs.paper.api)
@@ -23,7 +23,7 @@ configurations[probe.implementationConfigurationName].extendsFrom(configurations
 configurations[probe.compileOnlyConfigurationName].extendsFrom(configurations.compileOnly.get())
 
 val defaultContent = project(":cia-default-content")
-    .extensions.getByType<SourceSetContainer>().named("main").map { it.output.classesDirs }
+        .extensions.getByType<SourceSetContainer>().named("main").map { it.output.classesDirs }
 
 dependencies {
     add(probe.compileOnlyConfigurationName, files(defaultContent))

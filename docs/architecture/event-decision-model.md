@@ -3,32 +3,32 @@
 ## Event decisions
 
 PaperEventBridge evaluates read-only decisions from one immutable snapshot. HIGH skips cancelled
-damage and preserves friendly-fire cancellation. Resolve projectile ownership from captured IDs.
-A deferred command cannot authorize a world write that already happened.
+damage and preserves friendly-fire cancellation. Resolve projectile ownership from captured IDs. A
+deferred command cannot authorize a world write that already happened.
 
 ## Steal mining
 
 The production StealGameplayListener and the isolated probe inherit the same
 [break handler](../../cia-default-content/src/main/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/mining/StealMiningListener.kt).
-HIGHEST skips cancelled events. Production ignores players outside the active game. An in-game
-break is cancelled even outside the playing phase. Only a configured redstone target suppresses
-drops and experience. The LOWEST main-hand interaction continues to check the ready button
-first and uses the same mining operation for a left click. It still receives cancelled events.
+HIGHEST skips cancelled events. Production ignores players outside the active game. An in-game break
+is cancelled even outside the playing phase. Only a configured redstone target suppresses drops and
+experience. The LOWEST main-hand interaction continues to check the ready button first and uses the
+same mining operation for a left click. It still receives cancelled events.
 
-Each playing phase has a separate MiningRound. A short synchronized operation verifies the
-round is open, checks the exact miner instance, team, cooldown and pending coordinate, then
-credits one point and starts the cooldown. No world access, feedback or actor wait occurs
-inside that operation. Death and departure revoke the miner. The block owner checks the
-material and performs feedback, rest interruption, AIR replacement and sound in that order.
-The claim stays pending until the handler exits, including during reentrant events. A fresh ore
-at the same location may be mined later. If feedback or removal throws, keep the earlier score,
-report the failure and exclude the coordinate until the next round.
+Each playing phase has a separate MiningRound. A short synchronized operation verifies the round is
+open, checks the exact miner instance, team, cooldown and pending coordinate, then credits one point
+and starts the cooldown. No world access, feedback or actor wait occurs inside that operation. Death
+and departure revoke the miner. The block owner checks the material and performs feedback, rest
+interruption, AIR replacement and sound in that order. The claim stays pending until the handler
+exits, including during reentrant events. A fresh ore at the same location may be mined later. If
+feedback or removal throws, keep the earlier score, report the failure and exclude the coordinate
+until the next round.
 
-Finish closes admission and defers the winner decision until pending claims have completed.
-The timeline reads the committed count directly. The probe submits observations to the actor
-to check mailbox ordering. A receipt cannot veto or duplicate an already committed score.
-MiningRoundTest races two claimants and separately races a claim with retirement and phase end.
-It covers replaced miners and failure after commitment.
+Finish closes admission and defers the winner decision until pending claims have completed. The
+timeline reads the committed count directly. The probe submits observations to the actor to check
+mailbox ordering. A receipt cannot veto or duplicate an already committed score. MiningRoundTest
+races two claimants and separately races a claim with retirement and phase end. It covers replaced
+miners and failure after commitment.
 
 ## Running the isolated adapter probe
 
@@ -45,8 +45,8 @@ competing commands for one coordinate, rejection after replacement and entity re
 With `-Dcia.probePlayers=true`, connect two test clients on startup. Wait for `PLAYERS READY`
 after both clients have teleported, received messages and passed inventory and position checks.
 Disconnect both and require `OWNERSHIP PASS` after retirement of their pending tasks. Check both
-ownership log lines and inspect the server log for errors. The probe supplies its own game lookup and
-feedback. It does not install the production plugin.
+ownership log lines and inspect the server log for errors. The probe supplies its own game lookup
+and feedback. It does not install the production plugin.
 
 ### Verification on 26.3
 
@@ -59,7 +59,16 @@ Both clients joined through the server protocol. The probe sent each to a separa
 checked three apples in slot zero, sent a message and waited for disconnect. Both outstanding entity
 tasks retired. PvP and break events were synthetic. The host registered ordinary listeners with
 their original priorities and cancellation flags. Each simulated mining attempt reentered the
-handler on the same coordinate before removal. The second attempt left the block intact.
-The two connected players exercised a pre-cancelled event, blue mining, defending and cooldown
-rejection. Only one point was awarded. This isolates mining from production match setup and
-does not certify the full plugin on Folia.
+handler on the same coordinate before removal. The second attempt left the block intact. The two
+connected players exercised a pre-cancelled event, blue mining, defending and cooldown rejection.
+Only one point was awarded. This isolates mining from production match setup and does not certify
+the full plugin on Folia.
+
+## Player event verification
+
+PlayerConnections observes join, kick and quit at MONITOR with the existing cancellation flags.
+Login runs on the next entity tick. Departure uses the original connection and retains the first
+reason. PlayerEvents observes damage at NORMAL with ignoreCancelled enabled. Death and respawn use
+NORMAL with the default cancellation flag. The isolated probe exercises actual client death and
+respawn. Require RESPAWN PASS and LIFECYCLE PASS before PLAYERS READY. Check the
+[Folia first-location difference](player-lifecycle.md#folia-first-respawn-location) separately.

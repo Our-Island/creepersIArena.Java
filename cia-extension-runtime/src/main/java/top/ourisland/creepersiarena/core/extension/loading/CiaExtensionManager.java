@@ -1,38 +1,36 @@
 package top.ourisland.creepersiarena.core.extension.loading;
 
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor;
-import top.ourisland.creepersiarena.api.extension.CiaExtensionLoadOrder;
 import top.ourisland.creepersiarena.api.extension.ICiaExtension;
 import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
-import top.ourisland.creepersiarena.core.extension.metadata.CiaExtensionDescriptorException;
-import top.ourisland.creepersiarena.core.extension.metadata.CiaExtensionDescriptorReader;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.ServiceLoader;
+import java.util.stream.IntStream;
+import org.jspecify.annotations.NonNull;
 
 public final class CiaExtensionManager {
 
     public static final String EXTENSION_FILE_SUFFIX = ".cia.jar";
 
     private final ManagedExtensionContext.Factory contexts;
-    private final CiaExtensionDescriptorReader descriptorReader;
+    private final ExtensionDiscovery discovery;
     private final NamespaceRegistry namespaces;
     private final Path extensionsDirectory;
     private final Path extensionDataDirectory;
     private final ClassLoader parentClassLoader;
     private final Logger log;
-    private final String runtimeCiaVersion;
     private final List<LoadedCiaExtension> loadedExtensions = new ArrayList<>();
     private final List<CiaExtensionLoadFailure> loadFailures = new ArrayList<>();
 
@@ -49,18 +47,12 @@ public final class CiaExtensionManager {
         this.extensionDataDirectory = extensionDataDirectory;
         this.parentClassLoader = parentClassLoader;
         this.log = log;
-        this.runtimeCiaVersion = runtimeCiaVersion;
         this.namespaces = namespaces;
         this.contexts = contexts;
-        this.descriptorReader = new CiaExtensionDescriptorReader();
-    }
-
-    private static int orderRank(@NonNull CiaExtensionLoadOrder order) {
-        return switch (order) {
-            case EARLY -> 0;
-            case NORMAL -> 1;
-            case LATE -> 2;
-        };
+        this.discovery = new ExtensionDiscovery(
+                CiaExtensionDescriptor.CURRENT_API_VERSION,
+                runtimeCiaVersion
+        );
     }
 
     public Path extensionsDirectory() {
@@ -76,35 +68,31 @@ public final class CiaExtensionManager {
     }
 
     public LoadedCiaExtension loadedExtension(ExtensionId id) {
-        if (id == null) return null;
-        return loadedExtensions.stream()
-                .filter(loaded -> loaded.descriptor().id().equals(id))
-                .findFirst()
-                .orElse(null);
+        return id == null
+                ? null
+                : loadedExtensions.stream()
+                        .filter(loaded -> loaded.descriptor().id().equals(id))
+                        .findFirst()
+                        .orElse(null);
     }
 
     public CiaExtensionLoadFailure loadFailure(ExtensionId id) {
-        if (id == null) return null;
-        return loadFailures.stream()
-                .filter(failure -> failure.id().equals(id))
-                .findFirst()
-                .orElse(null);
+        return id == null
+                ? null
+                : loadFailures.stream()
+                        .filter(failure -> failure.id().equals(id))
+                        .findFirst()
+                        .orElse(null);
     }
 
     public void loadAll() {
         createDirectory(extensionsDirectory, "extensions directory");
         createDirectory(extensionDataDirectory, "extension data directory");
 
-        List<ExtensionCandidate> candidates;
-        try {
-            candidates = scanCandidates();
-        } catch (IOException ex) {
-            throw new CiaExtensionLoadException("Failed to scan CIA extension directory: " + extensionsDirectory, ex);
-        }
-
+        var ordered = discovery.scan(extensionsDirectory);
         loadFailures.clear();
 
-        if (candidates.isEmpty()) {
+        if (ordered.isEmpty()) {
             log.info("[Extension] No CIA extension jars found in {}", extensionsDirectory);
             return;
         }
@@ -113,27 +101,26 @@ public final class CiaExtensionManager {
             throw new CiaExtensionLoadException("Extensions are already loaded");
         }
 
-        var ordered = resolveLoadOrder(candidates);
         claimNamespaces(ordered);
         log.info("[Extension] Loading {} CIA extension(s)...", ordered.size());
 
         var successfullyLoaded = new HashSet<ExtensionId>();
-        for (var candidate : ordered) {
+        ordered.forEach(candidate -> {
             var missingLoadedDependency = candidate.descriptor().requiredDependencyIds().stream()
                     .filter(dependencyId -> !successfullyLoaded.contains(dependencyId))
                     .findFirst();
             if (missingLoadedDependency.isPresent()) {
                 namespaces.release(candidate.owner());
-                var message = "Required extension " + missingLoadedDependency.get() + " did not load successfully";
+                var message = "Required extension " + missingLoadedDependency.get()
+                        + " did not load successfully";
                 loadFailures.add(new CiaExtensionLoadFailure(
                         candidate.descriptor().id(),
                         candidate.jarPath(),
                         message
                 ));
                 log.warn("[Extension] Skipping {}: {}", candidate.descriptor().id(), message);
-                continue;
+                return;
             }
-
             try {
                 loadedExtensions.add(load(candidate));
                 successfullyLoaded.add(candidate.descriptor().id());
@@ -144,38 +131,49 @@ public final class CiaExtensionManager {
                         candidate.jarPath(),
                         ex.getMessage()
                 ));
-                log.warn("[Extension] Failed to load {}: {}", candidate.jarPath(), ex.getMessage(), ex);
+                log.warn(
+                        "[Extension] Failed to load {}: {}",
+                        candidate.jarPath(),
+                        ex.getMessage(),
+                        ex
+                );
             }
-        }
+        });
 
         log.info("[Extension] Loaded {} CIA extension(s).", loadedExtensions.size());
     }
 
-    LoadedCiaExtension load(Path jarPath) {
-        var descriptor = descriptorReader.read(jarPath);
-        var candidate = new ExtensionCandidate(
-                descriptor,
-                jarPath,
-                RegistrationOwnerAuthority.issue(descriptor.id(), descriptor.namespace())
-        );
-        namespaces.claim(candidate.owner());
+    private void createDirectory(Path path, String label) {
         try {
-            return load(candidate);
+            Files.createDirectories(path);
+        } catch (IOException ex) {
+            throw new CiaExtensionLoadException("Failed to create " + label + ": " + path, ex);
+        }
+    }
+
+    private void claimNamespaces(List<ExtensionCandidate> candidates) {
+        List<RegistrationOwner> claimed = new ArrayList<>();
+        try {
+            candidates.forEach(candidate -> {
+                namespaces.claim(candidate.owner());
+                claimed.add(candidate.owner());
+            });
         } catch (RuntimeException exception) {
-            namespaces.release(candidate.owner());
-            throw exception;
+            claimed.forEach(namespaces::release);
+            throw new CiaExtensionLoadException("Failed to claim extension namespaces", exception);
         }
     }
 
     private LoadedCiaExtension load(ExtensionCandidate candidate) {
         var descriptor = candidate.descriptor();
         var jarPath = candidate.jarPath();
-        validateApiVersion(descriptor);
-        validateCiaVersion(descriptor);
 
         CiaExtensionClassLoader classLoader;
         try {
-            classLoader = new CiaExtensionClassLoader(new java.net.URL[]{jarPath.toUri().toURL()}, parentClassLoader);
+            classLoader = new CiaExtensionClassLoader(
+                    new URL[]{jarPath.toUri().toURL()},
+                    parentClassLoader
+            );
         } catch (MalformedURLException ex) {
             throw new CiaExtensionLoadException("Invalid extension jar URL: " + jarPath, ex);
         }
@@ -192,7 +190,12 @@ public final class CiaExtensionManager {
             );
             createDirectory(context.dataFolder(), "data folder for extension " + descriptor.id());
             extension.onLoad(context);
-            log.info("[Extension] Loaded {} {} from {}", descriptor.id(), descriptor.version(), jarPath.getFileName());
+            log.info(
+                    "[Extension] Loaded {} {} from {}",
+                    descriptor.id(),
+                    descriptor.version(),
+                    jarPath.getFileName()
+            );
             return new LoadedCiaExtension(descriptor, jarPath, classLoader, extension, context);
         } catch (Throwable throwable) {
             if (context != null) {
@@ -203,33 +206,9 @@ public final class CiaExtensionManager {
                 }
             }
             closeQuietly(classLoader, descriptor.id());
-            throw new CiaExtensionLoadException("Failed to load extension " + descriptor.id(), throwable);
-        }
-    }
-
-    private void validateApiVersion(CiaExtensionDescriptor descriptor) {
-        if (descriptor.apiVersion() != CiaExtensionDescriptor.CURRENT_API_VERSION) {
             throw new CiaExtensionLoadException(
-                    "Extension " + descriptor.id() + " uses descriptor API " + descriptor.apiVersion()
-                            + ", but this runtime requires " + CiaExtensionDescriptor.CURRENT_API_VERSION
-            );
-        }
-    }
-
-    private void validateCiaVersion(CiaExtensionDescriptor descriptor) {
-        final CiaVersionRequirement requirement;
-        try {
-            requirement = CiaVersionRequirement.parse(descriptor.ciaVersion());
-        } catch (IllegalArgumentException exception) {
-            throw new CiaExtensionLoadException(
-                    "Extension " + descriptor.id() + " has invalid cia-version '" + descriptor.ciaVersion() + "'",
-                    exception
-            );
-        }
-        if (!requirement.accepts(runtimeCiaVersion)) {
-            throw new CiaExtensionLoadException(
-                    "Extension " + descriptor.id() + " requires CreepersIArena " + requirement
-                            + ", but the runtime version is " + runtimeCiaVersion
+                    "Failed to load extension " + descriptor.id(),
+                    throwable
             );
         }
     }
@@ -244,7 +223,8 @@ public final class CiaExtensionManager {
 
         if (providers.isEmpty()) {
             throw new CiaExtensionLoadException(
-                    "No ServiceLoader provider for " + ICiaExtension.class.getName() + " in " + descriptor.id()
+                    "No ServiceLoader provider for " + ICiaExtension.class.getName() + " in "
+                            + descriptor.id()
             );
         }
 
@@ -259,7 +239,8 @@ public final class CiaExtensionManager {
                 .sorted()
                 .toList();
         throw new CiaExtensionLoadException(
-                "Descriptor main class " + descriptor.mainClass() + " was not provided by ServiceLoader; found " + discovered
+                "Descriptor main class " + descriptor.mainClass()
+                        + " was not provided by ServiceLoader; found " + discovered
         );
     }
 
@@ -267,21 +248,36 @@ public final class CiaExtensionManager {
         try {
             classLoader.close();
         } catch (IOException ex) {
-            log.warn("[Extension] Failed to close class loader for {}: {}", extensionId, ex.getMessage(), ex);
+            log.warn(
+                    "[Extension] Failed to close class loader for {}: {}",
+                    extensionId,
+                    ex.getMessage(),
+                    ex
+            );
         }
     }
 
-    private void validateVersion(CiaExtensionDescriptor descriptor) {
-        validateApiVersion(descriptor);
-        validateCiaVersion(descriptor);
+    LoadedCiaExtension load(Path jarPath) {
+        var candidate = discovery.read(jarPath);
+        namespaces.claim(candidate.owner());
+        try {
+            return load(candidate);
+        } catch (RuntimeException exception) {
+            namespaces.release(candidate.owner());
+            throw exception;
+        }
     }
 
     public void enableAll() {
-        for (var loaded : List.copyOf(loadedExtensions)) {
+        List.copyOf(loadedExtensions).forEach(loaded -> {
             try {
                 loaded.extension().onEnable(loaded.context());
                 loaded.markEnabled();
-                log.info("[Extension] Enabled {} {}", loaded.descriptor().id(), loaded.descriptor().version());
+                log.info(
+                        "[Extension] Enabled {} {}",
+                        loaded.descriptor().id(),
+                        loaded.descriptor().version()
+                );
             } catch (Throwable throwable) {
                 loadFailures.add(new CiaExtensionLoadFailure(
                         loaded.descriptor().id(),
@@ -294,222 +290,81 @@ public final class CiaExtensionManager {
                         throwable
                 );
             }
-        }
+        });
     }
 
     private void rollbackLoadedExtensions() {
-        for (var index = loadedExtensions.size() - 1; index >= 0; index--) {
-            var loaded = loadedExtensions.get(index);
-            if (loaded.enabled()) {
-                try {
-                    loaded.extension().onDisable(loaded.context());
-                    loaded.markDisabled();
-                } catch (Throwable disableFailure) {
-                    log.warn("[Extension] Failed to disable {} during rollback: {}",
-                            loaded.descriptor().id(), disableFailure.getMessage(), disableFailure);
-                }
-            }
-
-            try {
-                loaded.runtimeContext().unregisterOwnedComponents();
-            } catch (Throwable cleanupFailure) {
-                log.warn("[Extension] Failed to unregister {} during rollback: {}",
-                        loaded.descriptor().id(), cleanupFailure.getMessage(), cleanupFailure);
-            } finally {
-                namespaces.release(loaded.runtimeContext().owner());
-                closeQuietly(loaded.classLoader(), loaded.descriptor().id());
-            }
-        }
+        IntStream.iterate(
+                        loadedExtensions.size() - 1,
+                        index -> index >= 0,
+                        index -> index - 1
+                )
+                .mapToObj(loadedExtensions::get)
+                .forEach(loaded -> {
+                    if (loaded.enabled()) {
+                        try {
+                            loaded.extension().onDisable(loaded.context());
+                            loaded.markDisabled();
+                        } catch (Throwable disableFailure) {
+                            log.warn(
+                                    "[Extension] Failed to disable {} during rollback: {}",
+                                    loaded.descriptor().id(),
+                                    disableFailure.getMessage(),
+                                    disableFailure
+                            );
+                        }
+                    }
+                    try {
+                        loaded.runtimeContext().unregisterOwnedComponents();
+                    } catch (Throwable cleanupFailure) {
+                        log.warn(
+                                "[Extension] Failed to unregister {} during rollback: {}",
+                                loaded.descriptor().id(),
+                                cleanupFailure.getMessage(),
+                                cleanupFailure
+                        );
+                    } finally {
+                        namespaces.release(loaded.runtimeContext().owner());
+                        closeQuietly(loaded.classLoader(), loaded.descriptor().id());
+                    }
+                });
         loadedExtensions.clear();
     }
 
     public void disableAll() {
-        for (var i = loadedExtensions.size() - 1; i >= 0; i--) {
-            var loaded = loadedExtensions.get(i);
-            try {
-                loaded.extension().onDisable(loaded.context());
-                loaded.markDisabled();
-                log.info("[Extension] Disabled {}", loaded.descriptor().id());
-            } catch (Throwable throwable) {
-                log.warn("[Extension] Failed to disable {}: {}",
-                        loaded.descriptor().id(), throwable.getMessage(), throwable);
-            } finally {
-                try {
-                    loaded.runtimeContext().unregisterOwnedComponents();
-                } catch (Throwable cleanupFailure) {
-                    log.warn("[Extension] Failed to unregister {}: {}",
-                            loaded.descriptor().id(), cleanupFailure.getMessage(), cleanupFailure);
-                } finally {
-                    namespaces.release(loaded.runtimeContext().owner());
-                    closeQuietly(loaded.classLoader(), loaded.descriptor().id());
-                }
-            }
-        }
-        loadedExtensions.clear();
-    }
-
-    private List<ExtensionCandidate> scanCandidates() throws IOException {
-        try (Stream<Path> stream = Files.list(extensionsDirectory)) {
-            var candidates = stream
-                    .filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().endsWith(EXTENSION_FILE_SUFFIX))
-                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))
-                    .map(this::readCandidate)
-                    .toList();
-
-            validateUniqueIds(candidates);
-            validateApiVersions(candidates);
-            validateRequiredDependencies(candidates);
-            return candidates;
-        }
-    }
-
-    private ExtensionCandidate readCandidate(Path jarPath) {
-        try {
-            var descriptor = descriptorReader.read(jarPath);
-            return new ExtensionCandidate(
-                    descriptor,
-                    jarPath,
-                    RegistrationOwnerAuthority.issue(descriptor.id(), descriptor.namespace())
-            );
-        } catch (CiaExtensionDescriptorException ex) {
-            throw new CiaExtensionLoadException("Invalid extension descriptor in " + jarPath, ex);
-        }
-    }
-
-    private List<ExtensionCandidate> resolveLoadOrder(List<ExtensionCandidate> candidates) {
-        var orderedSeeds = new ArrayList<>(candidates);
-        orderedSeeds.sort(Comparator.comparing(
-                (ExtensionCandidate candidate) -> orderRank(candidate.descriptor().loadOrder())
-        ).thenComparing(candidate -> candidate.descriptor().id().value()));
-
-        var byId = orderedSeeds.stream()
-                .collect(Collectors.toMap(
-                        candidate -> candidate.descriptor().id(),
-                        candidate -> candidate,
-                        (_, b) -> b,
-                        LinkedHashMap::new
-                ));
-
-        var result = new ArrayList<ExtensionCandidate>();
-        var state = new HashMap<ExtensionId, VisitState>();
-        orderedSeeds.forEach(candidate ->
-                visit(candidate, byId, state, result, new ArrayDeque<>())
-        );
-        return result;
-    }
-
-    private void visit(
-            ExtensionCandidate candidate,
-            Map<ExtensionId, ExtensionCandidate> byId,
-            Map<ExtensionId, VisitState> state,
-            List<ExtensionCandidate> result,
-            Deque<ExtensionId> stack
-    ) {
-        var id = candidate.descriptor().id();
-        var current = state.get(id);
-        if (current == VisitState.VISITED) return;
-        if (current == VisitState.VISITING) {
-            stack.addLast(id);
-            throw new CiaExtensionLoadException("Extension dependency cycle: " + stack.stream()
-                    .map(ExtensionId::value)
-                    .collect(java.util.stream.Collectors.joining(" -> ")));
-        }
-
-        state.put(id, VisitState.VISITING);
-        stack.addLast(id);
-
-        candidate.descriptor().requiredDependencyIds()
-                .forEach(dependencyId -> visitDependency(dependencyId, byId, state, result, stack));
-        candidate.descriptor().optionalDependencyIds().stream()
-                .filter(byId::containsKey)
-                .forEach(dependencyId -> visitDependency(dependencyId, byId, state, result, stack));
-
-        stack.removeLast();
-        state.put(id, VisitState.VISITED);
-        result.add(candidate);
-    }
-
-    private void visitDependency(
-            ExtensionId dependencyId,
-            Map<ExtensionId, ExtensionCandidate> byId,
-            Map<ExtensionId, VisitState> state,
-            List<ExtensionCandidate> result,
-            Deque<ExtensionId> stack
-    ) {
-        var dependency = byId.get(dependencyId);
-        if (dependency == null) return;
-        visit(dependency, byId, state, result, stack);
-    }
-
-    private void validateUniqueIds(List<ExtensionCandidate> candidates) {
-        var ids = new HashSet<ExtensionId>();
-        candidates.stream()
-                .filter(candidate -> !ids.add(candidate.descriptor().id()))
-                .forEach(candidate -> {
-                    throw new CiaExtensionLoadException("Duplicate CIA extension id: " + candidate.descriptor().id());
-                });
-    }
-
-    private void validateApiVersions(List<ExtensionCandidate> candidates) {
-        candidates.stream()
-                .map(ExtensionCandidate::descriptor)
-                .forEach(this::validateVersion);
-    }
-
-    private void validateRequiredDependencies(List<ExtensionCandidate> candidates) {
-        var ids = candidates.stream()
-                .map(candidate -> candidate.descriptor().id())
-                .collect(Collectors.toCollection(HashSet::new));
-
-        candidates.forEach(candidate ->
-                candidate.descriptor().requiredDependencyIds().stream()
-                        .filter(dependencyId -> !ids.contains(dependencyId))
-                        .forEach(dependencyId -> {
-                            throw new CiaExtensionLoadException(
-                                    "Extension %s requires missing extension %s".formatted(
-                                            candidate.descriptor().id(),
-                                            dependencyId
-                                    )
+        IntStream.iterate(
+                        loadedExtensions.size() - 1,
+                        i -> i >= 0,
+                        i -> i - 1
+                )
+                .mapToObj(loadedExtensions::get)
+                .forEach(loaded -> {
+                    try {
+                        loaded.extension().onDisable(loaded.context());
+                        loaded.markDisabled();
+                        log.info("[Extension] Disabled {}", loaded.descriptor().id());
+                    } catch (Throwable throwable) {
+                        log.warn(
+                                "[Extension] Failed to disable {}: {}",
+                                loaded.descriptor().id(), throwable.getMessage(), throwable
+                        );
+                    } finally {
+                        try {
+                            loaded.runtimeContext().unregisterOwnedComponents();
+                        } catch (Throwable cleanupFailure) {
+                            log.warn(
+                                    "[Extension] Failed to unregister {}: {}",
+                                    loaded.descriptor().id(),
+                                    cleanupFailure.getMessage(),
+                                    cleanupFailure
                             );
-                        })
-        );
-    }
-
-    private void claimNamespaces(List<ExtensionCandidate> candidates) {
-        List<RegistrationOwner> claimed = new ArrayList<>();
-        try {
-            for (ExtensionCandidate candidate : candidates) {
-                namespaces.claim(candidate.owner());
-                claimed.add(candidate.owner());
-            }
-        } catch (RuntimeException exception) {
-            for (var owner : claimed) namespaces.release(owner);
-            throw new CiaExtensionLoadException("Failed to claim extension namespaces", exception);
-        }
-    }
-
-    private void createDirectory(Path path, String label) {
-        try {
-            Files.createDirectories(path);
-        } catch (IOException ex) {
-            throw new CiaExtensionLoadException("Failed to create " + label + ": " + path, ex);
-        }
-    }
-
-    private enum VisitState {
-
-        VISITING,
-        VISITED
-
-    }
-
-    private record ExtensionCandidate(
-            CiaExtensionDescriptor descriptor,
-            Path jarPath,
-            RegistrationOwner owner
-    ) {
-
+                        } finally {
+                            namespaces.release(loaded.runtimeContext().owner());
+                            closeQuietly(loaded.classLoader(), loaded.descriptor().id());
+                        }
+                    }
+                });
+        loadedExtensions.clear();
     }
 
 }

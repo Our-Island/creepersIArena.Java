@@ -1,6 +1,6 @@
 # Player lifecycle
 
-PlayerLifecycleManager owns connection data. PlayerStateReducer serializes changes to participation.
+PlayerLifecycleManager owns connection data. PlayerReducer runs inside the session actor.
 Reconnecting replaces the connection ID. Rejoining a session replaces the participation generation.
 Track membership separately from player state so a player in HUB can remain attached to a session.
 
@@ -19,3 +19,39 @@ Tag teleports, countdown callbacks and data loads with the connection generation
 also need session and participation IDs. Reject stale callbacks. Decide respawn locations before
 returning from the event. Use published immutable positions for teammates in other regions and
 retest any differences caused by stale positions.
+
+## Phase 7 implementation
+
+[PlayerRules](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/player/PlayerRules.kt)
+defines platform-independent rules and roster views. The host supplies PlayerModes to extensions
+when a player effect dispatcher is installed. GameCoordinator serializes login, departure, reload,
+rotation and shutdown. Connection commands wait for mailbox admission. Public commands retain
+bounded admission and receipts. The actor publishes mode and roster changes in one revision.
+
+Use the reload settings factory to resolve locations and ability decisions for the selected mode and
+arena on rotation. AbilityService.configured evaluates configuration and admin restrictions.
+PlayerSettings copies the decisions and job IDs. A denial takes precedence over a mode allowance.
+The player rules can evaluate a player or the whole game. Missing abilities are disabled. PlayerView
+applies kits, job persistence and entry hooks on the player owner.
+
+One logical second runs mode actions, respawns, pending leaves and combat expiry in order.
+Environmental damage keeps a recent non-self attacker and the new cause. Attribution and streaks
+remain valid at 600 and 1,200 ticks respectively. A respawn decision of Hub preserves the existing
+membership, as in GameFlow. An explicit leave from play detaches the member. A missing spectator
+point on join uses the arena anchor plus eight blocks. A missing point on explicit respawn uses the
+death lobby.
+
+PlayerLifecycleTest exercises real mailbox transitions, including concurrent deadlines, restored
+connections, kit selection, role and team changes, disabled abilities, duplicate completions,
+departure and failure cleanup. LifecycleProbe runs separately from production. Two clients on Paper
+26.3 build 273 and Folia 26.3 build 30 exercised login, kit reload, transfer to x=8192, death,
+client respawn, re-entry, rotation, stale input and disconnect.
+
+### Folia first respawn location
+
+Paper delivered PlayerRespawnEvent and accepted the location synchronously. In the Folia run the
+client first appeared at world spawn without that event. A session-owned entity observer detected
+the living player and submitted ObservedRespawn. The actor accepted a single transition and the
+owner restored the planned location. The client can see the initial world spawn. Keep this
+difference open for the integration gate. The production plugin still uses v1 and does not declare
+Folia support.
