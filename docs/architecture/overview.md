@@ -14,6 +14,8 @@ complete.
 | Storage    | [Schema and migration](database-target-schema.md)                                                                                                     |
 | Governance | [Decisions](../decisions/README.md), [working rules](../../AGENTS.md)                                                                                 |
 
+See [feature behavior and verification](feature-parity.md) for the service boundaries and tests.
+
 ## Contract review
 
 The original plan approved ADR-001 through ADR-007. Later proposals still need maintainer review.

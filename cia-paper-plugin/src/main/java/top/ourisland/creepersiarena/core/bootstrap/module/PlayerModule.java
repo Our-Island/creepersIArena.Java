@@ -6,7 +6,7 @@ import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
-import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
 import top.ourisland.creepersiarena.core.game.flow.PlayerConnectionListener;
 
 /**
@@ -14,7 +14,10 @@ import top.ourisland.creepersiarena.core.game.flow.PlayerConnectionListener;
  *
  * @author Chiloven945
  */
-@CiaBootstrapModule(name = "player", order = 600)
+@CiaBootstrapModule(
+        name = "player",
+        order = 600
+)
 public final class PlayerModule implements IBootstrapModule {
 
     @Override
@@ -24,21 +27,25 @@ public final class PlayerModule implements IBootstrapModule {
 
     @Override
     public StageTask install(BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var sessionStore = new PlayerSessionStore();
-            rt.putService(PlayerSessionStore.class, sessionStore);
-        }, "Creating player session store...", "Finished creating player session store.");
+        return StageTask.of(
+                () -> {
+                    var sessionStore = new PlayerSessionStore();
+                    rt.putService(PlayerSessionStore.class, sessionStore);
+                }, "Creating player session store...", "Finished creating player session store."
+        );
     }
 
     @Override
     public boolean registerListeners(ListenerBinder binder) {
         var rt = binder.rt();
 
-        binder.register("PlayerConnectionListener", () -> new PlayerConnectionListener(
-                rt.plugin(),
-                rt.log(),
-                rt.requireService(GameFlow.class)
-        ));
+        binder.register(
+                "PlayerConnectionListener", () -> new PlayerConnectionListener(
+                        rt.plugin(),
+                        rt.log(),
+                        rt.requireService(PlayerActions.class)
+                )
+        );
 
         return true;
     }

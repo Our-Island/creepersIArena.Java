@@ -6,7 +6,7 @@ import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog
 import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionLoadFailure
 import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionManager
 import top.ourisland.creepersiarena.core.extension.loading.LoadedCiaExtension
-import top.ourisland.creepersiarena.core.game.GameManager
+import top.ourisland.creepersiarena.core.game.ModeRegistry
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent
 import top.ourisland.creepersiarena.core.job.JobManager
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry
@@ -99,35 +99,45 @@ object ExtensionDiagnostics {
     ) {
         val catalog = rt.getService(ComponentCatalog::class.java) ?: return
 
-        appendList(lines, "catalog-modules", ownedIds(catalog.registeredModules(), extensionId) { it.toString() })
-        appendList(lines, "catalog-jobs", ownedIds(catalog.registeredJobs(), extensionId) { it.toString() })
-        appendList(lines, "catalog-skills", ownedIds(catalog.registeredSkills(), extensionId) { it.toString() })
-        appendList(lines, "catalog-modes", ownedIds(catalog.registeredModes(), extensionId) { it.toString() })
+        appendList(
+            lines,
+            "catalog-modules",
+            ownedIds(catalog.registeredModules(), extensionId) { it.toString() })
+        appendList(
+            lines,
+            "catalog-jobs",
+            ownedIds(catalog.registeredJobs(), extensionId) { it.toString() })
+        appendList(
+            lines,
+            "catalog-skills",
+            ownedIds(catalog.registeredSkills(), extensionId) { it.toString() })
+        appendList(
+            lines,
+            "catalog-modes",
+            ownedIds(catalog.registeredModes(), extensionId) { it.toString() })
     }
 
-    private fun sorted(values: List<String>): List<String> {
-        return values.sorted()
-    }
+    private fun sorted(values: List<String>): List<String> =
+        values.sorted()
 
     private fun <K, T> ownedIds(
         components: Collection<RegisteredComponent<K, T>>,
         extensionId: ExtensionId,
         keyFn: (K) -> String
-    ): List<String> {
-        return components
-            .asSequence()
-            .filter { it.owner().extensionId() == extensionId }
-            .map { keyFn(it.id()) }
-            .sorted()
-            .toList()
-    }
+    ): List<String> =
+        components
+                .asSequence()
+                .filter { it.owner().extensionId() == extensionId }
+                .map { keyFn(it.id()) }
+                .sorted()
+                .toList()
 
     @JvmStatic
     fun writeDump(rt: BootstrapRuntime): Path {
         val target = rt.plugin()
-            .dataFolder
-            .toPath()
-            .resolve("extension-cache/extensions-dump.txt")
+                .dataFolder
+                .toPath()
+                .resolve("extension-cache/extensions-dump.txt")
 
         try {
             Files.createDirectories(target.parent)
@@ -157,14 +167,14 @@ object ExtensionDiagnostics {
         val manager = rt.requireService(CiaExtensionManager::class.java)
 
         manager.loadedExtensions()
-            .sortedBy {
-                it.descriptor().id().value()
-            }
-            .forEach {
-                lines.add("## Extension ${it.descriptor().id().value()}")
-                lines.addAll(loadedInfoLines(rt, it))
-                lines.add("")
-            }
+                .sortedBy {
+                    it.descriptor().id().value()
+                }
+                .forEach {
+                    lines.add("## Extension ${it.descriptor().id().value()}")
+                    lines.addAll(loadedInfoLines(rt, it))
+                    lines.add("")
+                }
 
         if (manager.loadFailures().isNotEmpty()) {
             lines.add("## Failed extensions")
@@ -190,23 +200,23 @@ object ExtensionDiagnostics {
         )
 
         manager.loadedExtensions()
-            .sortedBy { it.descriptor().id().value() }
-            .forEach {
-                val descriptor = it.descriptor()
-                val snapshot = it.registrations()
+                .sortedBy { it.descriptor().id().value() }
+                .forEach {
+                    val descriptor = it.descriptor()
+                    val snapshot = it.registrations()
 
-                lines.add(
-                    "- ${descriptor.id().value()}" +
-                            " namespace=${descriptor.namespace().value()}" +
-                            " [${if (it.enabled()) "ENABLED" else "LOADED"}]" +
-                            " version=${descriptor.version()}" +
-                            " jobs=${snapshot.jobs().size}" +
-                            " skills=${snapshot.skills().size}" +
-                            " modes=${snapshot.modes().size}" +
-                            " listeners=${snapshot.listeners().size}" +
-                            " resources=${snapshot.totalResources()}"
-                )
-            }
+                    lines.add(
+                        "- ${descriptor.id().value()}" +
+                                " namespace=${descriptor.namespace().value()}" +
+                                " [${if (it.enabled()) "ENABLED" else "LOADED"}]" +
+                                " version=${descriptor.version()}" +
+                                " jobs=${snapshot.jobs().size}" +
+                                " skills=${snapshot.skills().size}" +
+                                " modes=${snapshot.modes().size}" +
+                                " listeners=${snapshot.listeners().size}" +
+                                " resources=${snapshot.totalResources()}"
+                    )
+                }
 
         manager.loadFailures().forEach {
             lines.add("- ${it.id().value()} [FAILED] ${it.message()}")
@@ -241,7 +251,7 @@ object ExtensionDiagnostics {
             appendGrouped(lines, "runtime.skills", skills.registeredSkills()) { it.toString() }
         }
 
-        val games = rt.getService(GameManager::class.java)
+        val games = rt.getService(ModeRegistry::class.java)
         if (games != null) {
             appendGrouped(lines, "runtime.modes", games.registeredModes()) { it.toString() }
         }
@@ -259,8 +269,8 @@ object ExtensionDiagnostics {
 
         for (component in components) {
             grouped
-                .getOrPut(component.owner().extensionId().value()) { ArrayList() }
-                .add(keyFn(component.id()))
+                    .getOrPut(component.owner().extensionId().value()) { ArrayList() }
+                    .add(keyFn(component.id()))
         }
 
         if (grouped.isEmpty()) {
@@ -269,7 +279,8 @@ object ExtensionDiagnostics {
         }
 
         grouped.entries
-            .sortedBy { it.key }
-            .forEach { lines.add("  ${it.key} -> ${sorted(it.value)}") }
+                .sortedBy { it.key }
+                .forEach { lines.add("  ${it.key} -> ${sorted(it.value)}") }
     }
+
 }

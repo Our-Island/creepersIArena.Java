@@ -23,17 +23,28 @@ class ConfigManager(
     @get:JvmName("dataDir")
     val dataDir: Path = plugin.dataFolder.toPath()
 
-    @get:JvmName("globalConfig")
-    var globalConfig: GlobalConfig = GlobalConfig.defaults()
+    data class Snapshot(
+        val global: GlobalConfig,
+        val arena: ArenaConfig,
+        val skill: SkillConfig,
+    )
+
+    @Volatile
+    var snapshot = Snapshot(
+        GlobalConfig.defaults(),
+        ArenaConfig.empty(),
+        SkillConfig.defaults()
+    )
         private set
+
+    @get:JvmName("globalConfig")
+    val globalConfig get() = snapshot.global
 
     @get:JvmName("arenaConfig")
-    var arenaConfig: ArenaConfig = ArenaConfig.empty()
-        private set
+    val arenaConfig get() = snapshot.arena
 
     @get:JvmName("skillConfig")
-    var skillConfig: SkillConfig = SkillConfig.defaults()
-        private set
+    val skillConfig get() = snapshot.skill
 
     fun reloadAll() {
         ensureDataDir()
@@ -41,18 +52,23 @@ class ConfigManager(
         copyDefaultIfAbsent("arena.yml")
         copyDefaultIfAbsent("skill.yml")
 
-        globalConfig = loadGlobal()
-        arenaConfig = loadArena()
-        skillConfig = loadSkill()
+        snapshot = Snapshot(loadGlobal(), loadArena(), loadSkill())
     }
 
-    fun setGlobalNode(node: String, value: Any?): Boolean = setNode("config.yml", node, value)
+    fun setGlobalNode(node: String, value: Any?): Boolean =
+        setNode("config.yml", node, value)
 
-    fun setArenaNode(node: String, value: Any?): Boolean = setNode("arena.yml", node, value)
+    fun setArenaNode(node: String, value: Any?): Boolean =
+        setNode("arena.yml", node, value)
 
-    fun setSkillNode(node: String, value: Any?): Boolean = setNode("skill.yml", node, value)
+    fun setSkillNode(node: String, value: Any?): Boolean =
+        setNode("skill.yml", node, value)
 
-    private fun setNode(filename: String, node: String, value: Any?): Boolean {
+    private fun setNode(
+        filename: String,
+        node: String,
+        value: Any?
+    ): Boolean {
         ensureDataDir()
         copyDefaultIfAbsent(filename)
 
@@ -75,11 +91,14 @@ class ConfigManager(
         }
     }
 
-    fun listGlobalKeys(): List<String> = listKeys("config.yml")
+    fun listGlobalKeys(): List<String> =
+        listKeys("config.yml")
 
-    fun listArenaKeys(): List<String> = listKeys("arena.yml")
+    fun listArenaKeys(): List<String> =
+        listKeys("arena.yml")
 
-    fun listSkillKeys(): List<String> = listKeys("skill.yml")
+    fun listSkillKeys(): List<String> =
+        listKeys("skill.yml")
 
     private fun listKeys(filename: String): List<String> {
         ensureDataDir()
@@ -98,32 +117,45 @@ class ConfigManager(
         }
     }
 
-    private fun collectKeys(sec: ConfigurationSection?, prefix: String, out: MutableList<String>) {
+    private fun collectKeys(
+        sec: ConfigurationSection?,
+        prefix: String,
+        out: MutableList<String>
+    ) {
         if (sec == null) return
-        for (k in sec.getKeys(false)) {
-            val full = if (prefix.isEmpty()) k else "$prefix.$k"
+        sec.getKeys(false).forEach {
+            val full = if (prefix.isEmpty()) it else "$prefix.$it"
             out.add(full)
-            collectKeys(sec.getConfigurationSection(k), full, out)
+            collectKeys(sec.getConfigurationSection(it), full, out)
         }
     }
 
-    fun getGlobalNode(node: String): Any? = getNode("config.yml", node)
+    fun getGlobalNode(node: String): Any? =
+        getNode("config.yml", node)
 
-    fun getArenaNode(node: String): Any? = getNode("arena.yml", node)
+    fun getArenaNode(node: String): Any? =
+        getNode("arena.yml", node)
 
-    fun getSkillNode(node: String): Any? = getNode("skill.yml", node)
+    fun getSkillNode(node: String): Any? =
+        getNode("skill.yml", node)
 
-    fun globalNodeExists(node: String): Boolean = nodeExists("config.yml", node)
+    fun globalNodeExists(node: String): Boolean =
+        nodeExists("config.yml", node)
 
-    fun arenaNodeExists(node: String): Boolean = nodeExists("arena.yml", node)
+    fun arenaNodeExists(node: String): Boolean =
+        nodeExists("arena.yml", node)
 
-    fun skillNodeExists(node: String): Boolean = nodeExists("skill.yml", node)
+    fun skillNodeExists(node: String): Boolean =
+        nodeExists("skill.yml", node)
 
-    fun globalSection(node: String): Boolean = sectionNode("config.yml", node)
+    fun globalSection(node: String): Boolean =
+        sectionNode("config.yml", node)
 
-    fun arenaSection(node: String): Boolean = sectionNode("arena.yml", node)
+    fun arenaSection(node: String): Boolean =
+        sectionNode("arena.yml", node)
 
-    fun skillSection(node: String): Boolean = sectionNode("skill.yml", node)
+    fun skillSection(node: String): Boolean =
+        sectionNode("skill.yml", node)
 
     private fun getNode(filename: String, node: String): Any? {
         ensureDataDir()

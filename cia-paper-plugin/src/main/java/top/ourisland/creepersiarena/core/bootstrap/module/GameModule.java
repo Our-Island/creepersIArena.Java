@@ -12,9 +12,10 @@ import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.core.game.*;
 import top.ourisland.creepersiarena.core.game.arena.ArenaManager;
 import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
@@ -80,16 +81,19 @@ public final class GameModule implements IBootstrapModule {
 
                     rt.putService(ActiveGameView.class, gameManager);
                     rt.putAllServices(Map.of(
-                            GameManager.class, gameManager,
-                            GameRuntime.class, runtime,
-                            GameFlow.class, flow
+                            ModeRegistry.class, gameManager,
+                            ModeView.class, gameManager,
+                            GameControl.class, gameManager,
+                            GameLifecycle.class, flow,
+                            PlayerActions.class, flow,
+                            GameRuntime.class, runtime
                     ));
                 }, "Loading game runtime...", "Game runtime loaded."
         );
     }
 
     private void registerModes(
-            GameManager gameManager,
+            ModeRegistry gameManager,
             ComponentCatalog catalog,
             Iterable<GameModeId> disabledModes,
             Logger log
@@ -119,7 +123,7 @@ public final class GameModule implements IBootstrapModule {
         Objects.requireNonNull(rt, "rt is marked non-null but is null");
         return StageTask.of(
                 () -> {
-                    var gm = rt.getService(GameManager.class);
+                    var gm = rt.getService(GameControl.class);
                     if (gm != null) {
                         try {
                             gm.endActive();
@@ -137,11 +141,11 @@ public final class GameModule implements IBootstrapModule {
                 () -> {
                     var cfg = rt.requireService(ConfigManager.class);
                     var catalog = rt.requireService(ComponentCatalog.class);
-                    var gm = rt.requireService(GameManager.class);
+                    var gm = rt.requireService(ModeRegistry.class);
                     gm.clearModes();
                     registerModes(gm, catalog, cfg.globalConfig().game().disabledModes(), rt.log());
 
-                    var flow = rt.getService(GameFlow.class);
+                    var flow = rt.getService(GameLifecycle.class);
                     if (flow != null) {
                         flow.onReloadFixOnlinePlayers();
                     }

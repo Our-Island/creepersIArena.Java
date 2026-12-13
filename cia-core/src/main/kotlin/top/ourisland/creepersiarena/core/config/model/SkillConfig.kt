@@ -13,15 +13,19 @@ class SkillConfig private constructor(
     companion object {
 
         @JvmStatic
-        fun defaults(): SkillConfig = SkillConfig(null)
+        fun defaults(): SkillConfig =
+            SkillConfig(null)
 
         @JvmStatic
-        fun fromYaml(yml: YamlConfiguration?): SkillConfig = SkillConfig(yml)
+        fun fromYaml(yml: YamlConfiguration?): SkillConfig =
+            SkillConfig(yml?.detached())
 
     }
 
     private fun sectionOf(skillId: SkillId?): ConfigurationSection? =
-        skillId?.let { root?.getConfigurationSection(CiaConfigPaths.section(it)) }
+        skillId?.let {
+            root?.getConfigurationSection(CiaConfigPaths.section(it))
+        }
 
     override fun cooldownSeconds(skillId: SkillId, def: Int): Int =
         getInt(skillId, "cooldown-seconds", def)
@@ -33,11 +37,15 @@ class SkillConfig private constructor(
     ): Int {
         val value = value(skillId, key) ?: return def
         return when (value) {
-            is Byte, is Short, is Int -> (value as Number).toInt()
-            is Long -> value.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
-                ?: invalid(skillId, key, "integer", value)
+            is Byte, is Short, is Int ->
+                (value as Number).toInt()
 
-            else -> invalid(skillId, key, "integer", value)
+            is Long ->
+                value.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+                    ?: invalid(skillId, key, "integer", value)
+
+            else ->
+                invalid(skillId, key, "integer", value)
         }
     }
 
@@ -48,8 +56,11 @@ class SkillConfig private constructor(
     ): Long {
         val value = value(skillId, key) ?: return def
         return when (value) {
-            is Byte, is Short, is Int, is Long -> (value as Number).toLong()
-            else -> invalid(skillId, key, "integer", value)
+            is Byte, is Short, is Int, is Long ->
+                (value as Number).toLong()
+
+            else ->
+                invalid(skillId, key, "integer", value)
         }
     }
 

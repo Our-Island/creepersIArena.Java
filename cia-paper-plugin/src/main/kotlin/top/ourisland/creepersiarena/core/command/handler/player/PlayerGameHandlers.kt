@@ -11,7 +11,8 @@ import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
 import top.ourisland.creepersiarena.core.command.message.CommandUsage
 import top.ourisland.creepersiarena.core.command.service.LeaveService
-import top.ourisland.creepersiarena.core.game.flow.GameFlow
+import top.ourisland.creepersiarena.core.game.flow.JoinFromHubPlan
+import top.ourisland.creepersiarena.core.game.flow.PlayerActions
 import top.ourisland.creepersiarena.core.job.JobManager
 
 class PlayerGameHandlers(
@@ -26,20 +27,20 @@ class PlayerGameHandlers(
         if (playerOpt.isEmpty) return
         val p = playerOpt.get()
 
-        val flow = rt.requireService(GameFlow::class.java)
+        val flow = rt.requireService(PlayerActions::class.java)
         when (val plan = flow.requestJoinFromHub(p)) {
-            is GameFlow.JoinFromHubPlan.NotPlayer -> messenger.error(p, "Only players can use this command.")
-            is GameFlow.JoinFromHubPlan.NoActiveGame -> messenger.warn(p, "There is no active game right now.")
-            is GameFlow.JoinFromHubPlan.NotInHub -> messenger.warnMini(
+            JoinFromHubPlan.NotPlayer -> messenger.error(p, "Only players can use this command.")
+            JoinFromHubPlan.NoActiveGame -> messenger.warn(p, "There is no active game right now.")
+            is JoinFromHubPlan.NotInHub -> messenger.warnMini(
                 p,
                 "You can only join from <aqua>HUB</aqua>. <dark_gray>(current: ${
                     CommandMessenger.escape(
-                        plan.state().toString()
+                        plan.state.toString()
                     )
                 })</dark_gray>"
             )
 
-            is GameFlow.JoinFromHubPlan.Joined -> messenger.success(p, "Joined the game.")
+            JoinFromHubPlan.Joined -> messenger.success(p, "Joined the game.")
         }
     }
 
@@ -64,7 +65,7 @@ class PlayerGameHandlers(
             return
         }
 
-        val flow = rt.requireService(GameFlow::class.java)
+        val flow = rt.requireService(PlayerActions::class.java)
         if (!flow.lobbySelectJob(player, jobId)) {
             messenger.warn(sender, "You can only choose a job in hub or respawn.")
             return
@@ -79,7 +80,7 @@ class PlayerGameHandlers(
 
     fun jobOverview(sender: CommandSender) {
         if (sender is Player) {
-            val flow = rt.getService(GameFlow::class.java)
+            val flow = rt.getService(PlayerActions::class.java)
             if (flow != null && flow.refreshLobbyKit(sender)) {
                 messenger.success(sender, "Refreshed job selector.")
                 messenger.hint(sender, "Use the selector item, or run /cia job <job_id> directly.")
@@ -95,14 +96,23 @@ class PlayerGameHandlers(
 
         val panel = CommandPanel.builder("Available Jobs")
         jobs.registeredJobs()
-            .sortedBy { job -> job.id().asString() }
-            .forEach { job ->
-                panel.row(
-                    "<click:suggest_command:'/cia job ${CommandMessenger.escapeForAttribute(job.id().asString())}'>" +
-                            messenger.id(job.id().asString()) + "</click> " +
-                            "<dark_gray>|</dark_gray> owner " + messenger.id(job.owner().extensionId().value())
-                )
-            }
+                .sortedBy { job -> job.id().asString() }
+                .forEach { job ->
+                    panel.row(
+                        "<click:suggest_command:'/cia job ${
+                            CommandMessenger.escapeForAttribute(
+                                job.id()
+                                        .asString()
+                            )
+                        }'>" +
+                                messenger.id(job.id().asString()) + "</click> " +
+                                "<dark_gray>|</dark_gray> owner " + messenger.id(
+                            job.owner()
+                                    .extensionId()
+                                    .value()
+                        )
+                    )
+                }
         panel.row("")
         panel.row("<gray>Tip:</gray> <gold>Click</gold> <gray>a job id or run</gray> <aqua>/cia job <job_id></aqua><gray>.</gray>")
         messenger.panel(sender, panel.build())
@@ -113,7 +123,7 @@ class PlayerGameHandlers(
         if (playerOpt.isEmpty) return
         val p = playerOpt.get()
 
-        val flow = rt.requireService(GameFlow::class.java)
+        val flow = rt.requireService(PlayerActions::class.java)
         val ok = flow.lobbySelectTeam(p, teamId)
         if (!ok) {
             messenger.warn(sender, "The active mode does not allow team selection here.")
@@ -122,7 +132,8 @@ class PlayerGameHandlers(
 
         messenger.successMini(
             p,
-            "Team selected: " + (teamId?.let { messenger.id(it.toString()) } ?: "<gold>random</gold>")
+            "Team selected: " + (teamId?.let { messenger.id(it.toString()) }
+                ?: "<gold>random</gold>")
         )
     }
 
@@ -130,18 +141,18 @@ class PlayerGameHandlers(
         messenger.panel(
             sender,
             CommandPanel.builder("Team Selection")
-                .row(
-                    CommandUsage(
-                        "/cia team random", "Use random team assignment."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/cia team <team-id>",
-                        "Select a concrete team when the active mode allows it."
-                    ).toMiniRow()
-                )
-                .build()
+                    .row(
+                        CommandUsage(
+                            "/cia team random", "Use random team assignment."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/cia team <team-id>",
+                            "Select a concrete team when the active mode allows it."
+                        ).toMiniRow()
+                    )
+                    .build()
         )
     }
 

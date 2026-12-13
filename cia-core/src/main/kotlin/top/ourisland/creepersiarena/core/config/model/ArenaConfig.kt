@@ -11,7 +11,8 @@ import java.util.regex.Pattern
 /**
  * Generic arena configuration loaded from arena.yml.
  *
- * Core owns only the common arena envelope. Mode-specific fields stay in the arena settings section and are parsed by
+ * Core owns only the common arena envelope. Mode-specific fields stay in the arena settings section
+ * and are parsed by
  * the mode implementation that owns them.
  */
 data class ArenaConfig(
@@ -25,17 +26,25 @@ data class ArenaConfig(
 
         @JvmStatic
         fun fromYaml(yml: YamlConfiguration): ArenaConfig {
-            val root = StrictConfig.section(yml, "arena", "arena") ?: return empty()
+            val root = StrictConfig.section(
+                yml,
+                "arena",
+                "arena"
+            ) ?: return empty()
 
             val map = LinkedHashMap<ArenaId, ArenaDef>()
-            for (rawId in root.getKeys(false)) {
+            root.getKeys(false).forEach {
                 val id = try {
-                    ArenaId.parse(rawId)
+                    ArenaId.parse(it)
                 } catch (exception: IllegalArgumentException) {
-                    throw IllegalArgumentException("Invalid arena id at arena.$rawId", exception)
+                    throw IllegalArgumentException("Invalid arena id at arena.$it", exception)
                 }
-                val sec = StrictConfig.section(root, rawId, "arena.$rawId")
-                    ?: throw IllegalArgumentException("Missing arena section at arena.$rawId")
+
+                val sec = StrictConfig.section(
+                    root,
+                    it,
+                    "arena.$it"
+                ) ?: throw IllegalArgumentException("Missing arena section at arena.$it")
                 val previous = map.putIfAbsent(id, ArenaDef.fromSection(id, sec))
                 require(previous == null) { "Duplicate arena id: $id" }
             }
@@ -43,7 +52,8 @@ data class ArenaConfig(
         }
 
         @JvmStatic
-        fun empty(): ArenaConfig = ArenaConfig(mapOf())
+        fun empty(): ArenaConfig =
+            ArenaConfig(mapOf())
 
         internal fun parseVecList(value: Any?, path: String): List<Vec3> {
             if (value !is List<*>) {
@@ -57,7 +67,7 @@ data class ArenaConfig(
             }
 
             val out = ArrayList<Vec3>(value.size)
-            for ((index, item) in value.withIndex()) {
+            value.forEachIndexed { index, item ->
                 if (item !is List<*>) {
                     throw IllegalArgumentException("Invalid value at $path[$index]: expected coordinate list")
                 }
@@ -66,31 +76,41 @@ data class ArenaConfig(
             return Collections.unmodifiableList(out)
         }
 
-        private fun isInteger(value: Any?): Boolean = when (value) {
-            is Byte, is Short, is Int -> true
-            is Long -> value in Int.MIN_VALUE..Int.MAX_VALUE
-            else -> false
-        }
-
-        internal fun integer(value: Any?, path: String): Int = when (value) {
-            is Byte, is Short, is Int -> (value as Number).toInt()
-            is Long -> if (value in Int.MIN_VALUE..Int.MAX_VALUE) value.toInt() else {
-                throw IllegalArgumentException("Invalid value at $path: integer is out of range")
+        private fun isInteger(value: Any?): Boolean =
+            when (value) {
+                is Byte, is Short, is Int -> true
+                is Long -> value in Int.MIN_VALUE..Int.MAX_VALUE
+                else -> false
             }
 
-            else -> throw IllegalArgumentException("Invalid value at $path: expected integer, got '$value'")
-        }
+        internal fun integer(value: Any?, path: String): Int =
+            when (value) {
+                is Byte,
+                is Short,
+                is Int ->
+                    (value as Number).toInt()
 
-        internal fun validateLocalId(value: String, path: String): String {
-            if (!LOCAL_ID.matcher(value).matches()) {
+                is Long ->
+                    if (value in Int.MIN_VALUE..Int.MAX_VALUE)
+                        value.toInt()
+                    else {
+                        throw IllegalArgumentException("Invalid value at $path: integer is out of range")
+                    }
+
+                else ->
+                    throw IllegalArgumentException("Invalid value at $path: expected integer, got '$value'")
+            }
+
+        internal fun validateLocalId(value: String, path: String): String =
+            if (!LOCAL_ID.matcher(value).matches())
                 throw IllegalArgumentException("Invalid local id at $path: $value")
-            }
-            return value
-        }
+            else
+                value
 
     }
 
-    fun get(id: ArenaId): ArenaDef? = arenas[id]
+    fun get(id: ArenaId): ArenaDef? =
+        arenas[id]
 
     data class ArenaDef(
         @get:JvmName("id") val id: ArenaId,
@@ -99,32 +119,64 @@ data class ArenaConfig(
         @get:JvmName("location") val location: Vec3,
         @get:JvmName("range") val range: Range2D,
         @get:JvmName("spawnGroups") val spawnGroups: Map<String, List<Vec3>>,
-        @get:JvmName("settings") val settings: ConfigurationSection?,
+        private val storedSettings: ConfigurationSection?,
     ) {
+
+        @get:JvmName("settings")
+        val settings: ConfigurationSection?
+            get() = storedSettings?.detached()
 
         companion object {
 
             internal fun fromSection(id: ArenaId, sec: ConfigurationSection): ArenaDef {
                 val base = "arena.${id.value()}"
-                val nameKey = StrictConfig.string(sec, "name", "cia.arena.${id.value()}", "$base.name")
-                    ?: "cia.arena.${id.value()}"
+                val nameKey =
+                    StrictConfig.string(
+                        sec,
+                        "name",
+                        "cia.arena.${id.value()}",
+                        "$base.name"
+                    ) ?: "cia.arena.${id.value()}"
                 require(nameKey.isNotBlank()) { "$base.name must not be blank" }
 
-                val rawMode = StrictConfig.string(sec, "mode", null, "$base.mode")
-                    ?: throw IllegalArgumentException("$base.mode must contain a namespaced mode id")
+                val rawMode = StrictConfig.string(
+                    sec,
+                    "mode",
+                    null,
+                    "$base.mode"
+                ) ?: throw IllegalArgumentException("$base.mode must contain a namespaced mode id")
                 val type = try {
                     GameModeId.parse(rawMode)
                 } catch (exception: IllegalArgumentException) {
-                    throw IllegalArgumentException("Invalid mode id at $base.mode: $rawMode", exception)
+                    throw IllegalArgumentException(
+                        "Invalid mode id at $base.mode: $rawMode",
+                        exception
+                    )
                 }
 
                 val loc = Vec3.fromList(
-                    StrictConfig.list(sec, "location", listOf(0, 0, 0), "$base.location"),
+                    StrictConfig.list(
+                        sec,
+                        "location",
+                        listOf(0, 0, 0),
+                        "$base.location"
+                    ),
                     "$base.location"
                 )
-                val range = Range2D.fromSection(StrictConfig.section(sec, "range", "$base.range"), "$base.range")
+                val range = Range2D.fromSection(
+                    StrictConfig.section(
+                        sec,
+                        "range",
+                        "$base.range"
+                    ),
+                    "$base.range"
+                )
                 val spawnGroups = parseSpawnGroups(sec, base)
-                val settings = StrictConfig.section(sec, "settings", "$base.settings")
+                val settings = StrictConfig.section(
+                    sec,
+                    "settings",
+                    "$base.settings"
+                )
 
                 return ArenaDef(
                     id,
@@ -133,18 +185,25 @@ data class ArenaConfig(
                     loc,
                     range,
                     Collections.unmodifiableMap(spawnGroups),
-                    settings,
+                    settings?.detached(),
                 )
             }
 
-            private fun parseSpawnGroups(sec: ConfigurationSection, base: String): Map<String, List<Vec3>> {
+            private fun parseSpawnGroups(
+                sec: ConfigurationSection,
+                base: String
+            ): Map<String, List<Vec3>> {
                 val out = LinkedHashMap<String, List<Vec3>>()
-                val spawns = StrictConfig.section(sec, "spawns", "$base.spawns") ?: return out
+                val spawns = StrictConfig.section(
+                    sec,
+                    "spawns",
+                    "$base.spawns"
+                ) ?: return out
 
-                for (key in spawns.getKeys(false)) {
-                    val group = validateLocalId(key, "$base.spawns.$key")
-                    val value = spawns.get(key)
-                    val list = parseVecList(value, "$base.spawns.$key")
+                spawns.getKeys(false).forEach {
+                    val group = validateLocalId(it, "$base.spawns.$it")
+                    val value = spawns.get(it)
+                    val list = parseVecList(value, "$base.spawns.$it")
                     val previous = out.putIfAbsent(group, list)
                     require(previous == null) { "Duplicate spawn group at $base.spawns.$group" }
                 }
@@ -153,7 +212,8 @@ data class ArenaConfig(
 
         }
 
-        fun mode(): GameModeId = type
+        fun mode(): GameModeId =
+            type
 
     }
 
@@ -165,16 +225,15 @@ data class ArenaConfig(
 
         companion object {
 
-            fun fromList(list: List<*>?, path: String): Vec3 {
-                if (list == null || list.size != 3) {
+            fun fromList(list: List<*>?, path: String): Vec3 =
+                if (list == null || list.size != 3)
                     throw IllegalArgumentException("Invalid value at $path: expected exactly three integer coordinates")
-                }
-                return Vec3(
-                    integer(list[0], "$path[0]"),
-                    integer(list[1], "$path[1]"),
-                    integer(list[2], "$path[2]"),
-                )
-            }
+                else
+                    Vec3(
+                        integer(list[0], "$path[0]"),
+                        integer(list[1], "$path[1]"),
+                        integer(list[2], "$path[2]"),
+                    )
 
         }
 
@@ -190,10 +249,26 @@ data class ArenaConfig(
         companion object {
 
             fun fromSection(sec: ConfigurationSection?, path: String): Range2D {
-                if (sec == null) return Range2D(-100, -100, 100, 100)
+                if (sec == null)
+                    return Range2D(
+                        -100,
+                        -100,
+                        100,
+                        100
+                    )
 
-                val from = StrictConfig.list(sec, "from", listOf(100, 100), "$path.from")
-                val to = StrictConfig.list(sec, "to", listOf(-100, -100), "$path.to")
+                val from = StrictConfig.list(
+                    sec,
+                    "from",
+                    listOf(100, 100),
+                    "$path.from"
+                )
+                val to = StrictConfig.list(
+                    sec,
+                    "to",
+                    listOf(-100, -100),
+                    "$path.to"
+                )
                 if (from.size != 2 || to.size != 2) {
                     throw IllegalArgumentException("$path.from and $path.to must each contain exactly two integers")
                 }

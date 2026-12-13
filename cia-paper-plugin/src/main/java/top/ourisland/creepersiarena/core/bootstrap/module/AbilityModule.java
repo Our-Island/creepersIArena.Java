@@ -1,7 +1,6 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
 import top.ourisland.creepersiarena.api.ability.*;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.core.ability.AbilityContextFactory;
 import top.ourisland.creepersiarena.core.ability.AbilityGate;
 import top.ourisland.creepersiarena.core.ability.AbilityService;
@@ -10,13 +9,17 @@ import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.core.game.ModeView;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 
 import java.util.List;
 import java.util.Map;
 
-@CiaBootstrapModule(name = "ability", order = 650)
+@CiaBootstrapModule(
+        name = "ability",
+        order = 650
+)
 public final class AbilityModule implements IBootstrapModule {
 
     static final List<AbilityId> STATIC_CORE_ABILITY_IDS = List.of(
@@ -37,35 +40,46 @@ public final class AbilityModule implements IBootstrapModule {
 
     @Override
     public StageTask install(BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var service = new AbilityService(
-                    rt.log(),
-                    rt.requireService(ConfigManager.class),
-                    () -> rt.getService(GameManager.class),
-                    rt.requireService(NamespaceRegistry.class)
-            );
-            var contexts = new AbilityContextFactory(rt.log(), () -> rt.getService(GameManager.class));
-            var gate = new AbilityGate(service, contexts);
+        return StageTask.of(
+                () -> {
+                    var service = new AbilityService(
+                            rt.log(),
+                            rt.requireService(ConfigManager.class).dataDir().resolve("config.yml"),
+                            () -> rt.getService(ModeView.class),
+                            rt.requireService(NamespaceRegistry.class)
+                    );
+                    var contexts = new AbilityContextFactory(
+                            rt.log(),
+                            () -> rt.getService(ModeView.class)
+                    );
+                    var gate = new AbilityGate(service, contexts);
 
-            rt.putAllServices(Map.of(
-                    AbilityService.class, service,
-                    IAbilityRegistry.class, service,
-                    AbilityContextFactory.class, contexts,
-                    AbilityGate.class, gate,
-                    IAbilityGate.class, gate,
-                    IAbilityAdmin.class, service
-            ));
+                    rt.putAllServices(Map.of(
+                            AbilityService.class, service,
+                            IAbilityRegistry.class, service,
+                            AbilityContextFactory.class, contexts,
+                            AbilityGate.class, gate,
+                            IAbilityGate.class, gate,
+                            IAbilityAdmin.class, service
+                    ));
 
-            registerStaticCoreAbilities(service);
-        }, "Loading ability runtime...", "Ability runtime loaded.");
+                    registerStaticCoreAbilities(service);
+                },
+                "Loading ability runtime...",
+                "Ability runtime loaded."
+        );
     }
 
     @Override
     public StageTask reload(BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var service = rt.requireService(AbilityService.class);
-            service.reload();
-        }, "Reloading ability runtime...", "Ability runtime reloaded.");
+        return StageTask.of(
+                () -> {
+                    var service = rt.requireService(AbilityService.class);
+                    service.reload();
+                },
+                "Reloading ability runtime...",
+                "Ability runtime reloaded."
+        );
     }
 
     private void registerStaticCoreAbilities(AbilityService service) {

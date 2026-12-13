@@ -19,7 +19,8 @@ import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
-import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.core.game.GameControl;
+import top.ourisland.creepersiarena.core.game.GameLifecycle;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyAction;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
@@ -37,14 +38,14 @@ import org.jspecify.annotations.NonNull;
  * <p>Rules/decisions are produced by mode hooks, and executed via internal generic
  * transitions.</p>
  */
-public final class GameFlow {
+public final class GameFlow implements PlayerActions, GameLifecycle {
 
     private final Plugin plugin;
     private final Logger log;
     private final Supplier<GlobalConfig> cfg;
 
     private final PlayerSessionStore store;
-    private final GameManager gameManager;
+    private final GameControl gameManager;
 
     private final PlayerTransitions transitions;
     private final RespawnService respawns;
@@ -57,7 +58,7 @@ public final class GameFlow {
             @NonNull Logger log,
             @NonNull Supplier<GlobalConfig> cfg,
             @NonNull PlayerSessionStore store,
-            @NonNull GameManager gameManager,
+            @NonNull GameControl gameManager,
             @NonNull LobbyItemService lobbyItemService,
             @NonNull LobbyService lobbyService,
             @NonNull IAbilityGate abilities
@@ -283,6 +284,148 @@ public final class GameFlow {
         cancelPendingLeave(p);
     }
 
+    public void onPlayerRespawnEvent(Player p, Consumer<Location> handle) {
+        if (p == null || handle == null) {
+            return;
+        }
+
+        cancelPendingLeave(p);
+
+        var s = store.get(p);
+        if (s == null) {
+            return;
+        }
+
+        var g = gameManager.active();
+        var rules = gameManager.rules();
+
+        var decision = (rules == null || g == null)
+                ? new RespawnDecision.Hub()
+                : rules.onRespawn(new RespawnContext(gameManager.runtime(), g, p, s));
+
+        applyRespawnDecision(p, g, handle, decision);
+    }
+
+    public boolean allowsHubEntrance(Player p) {
+        if (p == null) {
+            return false;
+        }
+        var session = store.get(p);
+        if (session == null || session.state() != PlayerState.HUB) {
+            return false;
+        }
+
+        var active = gameManager.active();
+        var runtime = gameManager.runtime();
+        var playerFlow = gameManager.playerFlow();
+        if (active == null || runtime == null || playerFlow == null) {
+            return false;
+        }
+
+        try {
+            return playerFlow.allowHubEntrance(new ModeLobbyContext(runtime, p, session));
+        } catch (Throwable t) {
+            log.warn(
+                    "[Flow] mode entrance hook failed: player={} mode={} err={}",
+                    p.getName(), active.mode(), t.getMessage(), t
+            );
+            return false;
+        }
+    }
+
+    public void requestJoinFromHubEntrance(Player p) {
+        if (!allowsHubEntrance(p)) {
+            return;
+        }
+        requestJoinFromHub(p, JoinSource.HUB_ENTRANCE);
+    }
+
+    private JoinFromHubPlan requestJoinFromHub(Player p, JoinSource source) {
+        if (p == null) {
+            return JoinFromHubPlan.NotPlayer.INSTANCE;
+        }
+
+        var s = store.get(p);
+        if (s == null) {
+            s = transitions.ensureSession(p);
+        }
+
+        if (s.state() != PlayerState.HUB) {
+            return new JoinFromHubPlan.NotInHub(s.state());
+        }
+
+        var g = gameManager.active();
+        if (g == null) {
+            return JoinFromHubPlan.NoActiveGame.INSTANCE;
+        }
+
+        cancelPendingLeave(p);
+        respawns.cancel(p);
+
+        var rules = gameManager.rules();
+        var decision = rules == null
+                ? new JoinDecision.EnterGame()
+                : rules.onJoin(new JoinContext(gameManager.runtime(), g, p, s, source));
+        applyJoinDecision(p, g, decision);
+
+        return JoinFromHubPlan.Joined.INSTANCE;
+    }
+
+    /**
+     * /cia join from HUB into the active game.
+     */
+    public JoinFromHubPlan requestJoinFromHub(Player p) {
+        return requestJoinFromHub(p, JoinSource.HUB_REQUEST);
+    }
+
+    /**
+     * /cia leave semantics: - IN_GAME -> delayed leave to HUB (seconds from config) - RESPAWN ->
+     * immediate leave to HUB
+     */
+    public @NonNull LeavePlan requestLeaveToHub(Player p, LeaveReason reason) {
+        if (p == null) {
+            return LeavePlan.NotPlayer.INSTANCE;
+        }
+
+        var s = store.get(p);
+        if (s == null) {
+            return LeavePlan.NotInSession.INSTANCE;
+        }
+
+        switch (s.state()) {
+            case HUB -> {
+                cancelPendingLeave(p);
+                respawns.cancel(p);
+                return LeavePlan.AlreadyInHub.INSTANCE;
+            }
+            case RESPAWN, SPECTATE -> {
+                leaveToHubNow(p, reason);
+                return LeavePlan.Immediate.INSTANCE;
+            }
+            case IN_GAME -> {
+                int wait = Math.max(0, cfg.get().game().leaveDelaySeconds());
+                if (wait == 0) {
+                    leaveToHubNow(p, reason);
+                    return LeavePlan.Immediate.INSTANCE;
+                }
+
+                pendingLeaveToHub.put(p.getUniqueId(), new PendingLeave(wait, reason));
+                return new LeavePlan.Scheduled(wait);
+            }
+        }
+
+        leaveToHubNow(p, reason);
+        return LeavePlan.Immediate.INSTANCE;
+    }
+
+    /**
+     * Returns whether the current player state or active mode accepts core lobby/job-selector UI
+     * input.
+     */
+    public boolean acceptsLobbyUiInput(Player p) {
+        return p != null && transitions.acceptsLobbyUiInput(p);
+    }
+
     /**
      * Lobby UI action input. External callers should not call internal transitions directly.
      */
@@ -359,14 +502,6 @@ public final class GameFlow {
     }
 
     /**
-     * Returns whether the current player state or active mode accepts core lobby/job-selector UI
-     * input.
-     */
-    public boolean acceptsLobbyUiInput(Player p) {
-        return p != null && transitions.acceptsLobbyUiInput(p);
-    }
-
-    /**
      * Commands: select a team in HUB.
      */
     public boolean lobbySelectTeam(Player p, TeamId teamId) {
@@ -377,6 +512,10 @@ public final class GameFlow {
         return s != null && s.state() == PlayerState.HUB && transitions.selectTeam(p, teamId);
 
     }
+
+    // --------------------------
+    // Internal: actions & decisions
+    // --------------------------
 
     /**
      * Commands: open/refresh lobby kit in HUB/RESPAWN.
@@ -394,115 +533,10 @@ public final class GameFlow {
         return true;
     }
 
-    public void requestJoinFromHubEntrance(Player p) {
-        if (!allowsHubEntrance(p)) {
-            return;
-        }
-        requestJoinFromHub(p, JoinSource.HUB_ENTRANCE);
-    }
-
-    public boolean allowsHubEntrance(Player p) {
-        if (p == null) {
-            return false;
-        }
-        var session = store.get(p);
-        if (session == null || session.state() != PlayerState.HUB) {
-            return false;
-        }
-
-        var active = gameManager.active();
-        var runtime = gameManager.runtime();
-        var playerFlow = gameManager.playerFlow();
-        if (active == null || runtime == null || playerFlow == null) {
-            return false;
-        }
-
-        try {
-            return playerFlow.allowHubEntrance(new ModeLobbyContext(runtime, p, session));
-        } catch (Throwable t) {
-            log.warn(
-                    "[Flow] mode entrance hook failed: player={} mode={} err={}",
-                    p.getName(), active.mode(), t.getMessage(), t
-            );
-            return false;
-        }
-    }
-
-    private JoinFromHubPlan requestJoinFromHub(Player p, JoinSource source) {
-        if (p == null) {
-            return new JoinFromHubPlan.NotPlayer();
-        }
-
-        var s = store.get(p);
-        if (s == null) {
-            s = transitions.ensureSession(p);
-        }
-
-        if (s.state() != PlayerState.HUB) {
-            return new JoinFromHubPlan.NotInHub(s.state());
-        }
-
-        var g = gameManager.active();
-        if (g == null) {
-            return new JoinFromHubPlan.NoActiveGame();
-        }
-
-        cancelPendingLeave(p);
-        respawns.cancel(p);
-
-        var rules = gameManager.rules();
-        var decision = rules == null
-                ? new JoinDecision.EnterGame()
-                : rules.onJoin(new JoinContext(gameManager.runtime(), g, p, s, source));
-        applyJoinDecision(p, g, decision);
-
-        return new JoinFromHubPlan.Joined();
-    }
-
-    /**
-     * /cia join from HUB into the active game.
-     */
-    public JoinFromHubPlan requestJoinFromHub(Player p) {
-        return requestJoinFromHub(p, JoinSource.HUB_REQUEST);
-    }
-
-    public void onPlayerDeath(Player p) {
-        if (p == null) {
-            return;
-        }
-        log.debug("[Flow] player death observed: name={}", p.getName());
-    }
-
-    public void onPlayerRespawnEvent(Player p, RespawnEventHandle handle) {
-        if (p == null || handle == null) {
-            return;
-        }
-
-        cancelPendingLeave(p);
-
-        var s = store.get(p);
-        if (s == null) {
-            return;
-        }
-
-        var g = gameManager.active();
-        var rules = gameManager.rules();
-
-        var decision = (rules == null || g == null)
-                ? new RespawnDecision.Hub()
-                : rules.onRespawn(new RespawnContext(gameManager.runtime(), g, p, s));
-
-        applyRespawnDecision(p, g, handle, decision);
-    }
-
-    // --------------------------
-    // Internal: actions & decisions
-    // --------------------------
-
     private void applyRespawnDecision(
             Player p,
             GameSession g,
-            RespawnEventHandle handle,
+            Consumer<Location> handle,
             RespawnDecision decision
     ) {
         if (p == null || handle == null) {
@@ -514,7 +548,7 @@ public final class GameFlow {
         if (decision == null || g == null) {
             respawns.cancel(p);
             transitions.toHub(p);
-            handle.setRespawnLocation(transitions.hubAnchor());
+            handle.accept(transitions.hubAnchor());
             return;
         }
 
@@ -522,7 +556,7 @@ public final class GameFlow {
             case RespawnDecision.Hub _ -> {
                 respawns.cancel(p);
                 transitions.toHub(p);
-                handle.setRespawnLocation(transitions.hubAnchor());
+                handle.accept(transitions.hubAnchor());
             }
 
             case RespawnDecision.RespawnLobbyCountdown(int sec) -> {
@@ -532,13 +566,13 @@ public final class GameFlow {
                     if (fallback == RespawnCountdownDisabledFallback.HUB) {
                         respawns.cancel(p);
                         transitions.toHub(p);
-                        handle.setRespawnLocation(transitions.hubAnchor());
+                        handle.accept(transitions.hubAnchor());
                         return;
                     }
                     if (fallback == RespawnCountdownDisabledFallback.SPECTATE) {
                         respawns.cancel(p);
                         var loc = g.arena().anchor().clone().add(0, 8, 0);
-                        handle.setRespawnLocation(loc);
+                        handle.accept(loc);
                         PaperTasks.of(plugin).later(
                                 p, (onlinePlayer, _) -> {
                                     if (onlinePlayer.isOnline()) {
@@ -560,7 +594,7 @@ public final class GameFlow {
                             gameManager.playerFlow(),
                             p
                     );
-                    handle.setRespawnLocation(spawn);
+                    handle.accept(spawn);
 
                     PaperTasks.of(plugin).later(
                             p, (onlinePlayer, _) -> {
@@ -588,7 +622,7 @@ public final class GameFlow {
 
                 respawns.startOrReset(p, wait);
                 transitions.toRespawnLobby(p, wait);
-                handle.setRespawnLocation(transitions.deathAnchor());
+                handle.accept(transitions.deathAnchor());
             }
 
             case RespawnDecision.Spectate(var where) -> {
@@ -598,7 +632,7 @@ public final class GameFlow {
                         ? where
                         : transitions.deathAnchor();
                 transitions.toSpectate(p, loc);
-                handle.setRespawnLocation(loc);
+                handle.accept(loc);
             }
         }
     }
@@ -623,56 +657,6 @@ public final class GameFlow {
                     exception
             );
         }
-    }
-
-    /**
-     * /cia leave semantics: - IN_GAME -> delayed leave to HUB (seconds from config) - RESPAWN ->
-     * immediate leave to HUB
-     */
-    public @NonNull LeavePlan requestLeaveToHub(Player p, LeaveReason reason) {
-        if (p == null) {
-            return new LeavePlan.NotPlayer();
-        }
-
-        var s = store.get(p);
-        if (s == null) {
-            return new LeavePlan.NotInSession();
-        }
-
-        switch (s.state()) {
-            case HUB -> {
-                cancelPendingLeave(p);
-                respawns.cancel(p);
-                return new LeavePlan.AlreadyInHub();
-            }
-            case RESPAWN, SPECTATE -> {
-                leaveToHubNow(p, reason);
-                return new LeavePlan.Immediate();
-            }
-            case IN_GAME -> {
-                int wait = Math.max(0, cfg.get().game().leaveDelaySeconds());
-                if (wait == 0) {
-                    leaveToHubNow(p, reason);
-                    return new LeavePlan.Immediate();
-                }
-
-                pendingLeaveToHub.put(p.getUniqueId(), new PendingLeave(wait, reason));
-                return new LeavePlan.Scheduled(wait);
-            }
-        }
-
-        leaveToHubNow(p, reason);
-        return new LeavePlan.Immediate();
-    }
-
-    /**
-     * Unified helper: end current active game session (if any) and send its players back to HUB.
-     *
-     * <p>This is the same behavior used by timelines (via
-     * {@link GameAction.EndGameAndBackToHub}).</p>
-     */
-    public void endGameAndBackToHub(String reason) {
-        applyGameAction(new GameAction.EndGameAndBackToHub(reason));
     }
 
     private void applyGameAction(GameAction action) {
@@ -824,6 +808,38 @@ public final class GameFlow {
         tickPendingLeaveToHub();
     }
 
+    /**
+     * Unified helper: end current active game session (if any) and send its players back to HUB.
+     *
+     * <p>This is the same behavior used by timelines (via
+     * {@link GameAction.EndGameAndBackToHub}).</p>
+     */
+    public void endGameAndBackToHub(String reason) {
+        applyGameAction(new GameAction.EndGameAndBackToHub(reason));
+    }
+
+    /**
+     * Reload fix: ensure online players have sessions and correct kits.
+     */
+    public void onReloadFixOnlinePlayers() {
+        log.info("[Flow] reload fix online players: size={}", Bukkit.getOnlinePlayers().size());
+
+        for (var p : Bukkit.getOnlinePlayers()) {
+            var s = transitions.ensureSession(p);
+
+            if (gameManager.active() == null) {
+                transitions.toHub(p);
+                continue;
+            }
+
+            if (s.state().isLobbyState()) {
+                transitions.refreshLobbyKit(p);
+            }
+        }
+
+        log.info("[Flow] reload fix done.");
+    }
+
     private void tickPendingLeaveToHub() {
         if (pendingLeaveToHub.isEmpty()) {
             return;
@@ -870,92 +886,11 @@ public final class GameFlow {
         respawns.cancelAll();
     }
 
-    /**
-     * Reload fix: ensure online players have sessions and correct kits.
-     */
-    public void onReloadFixOnlinePlayers() {
-        log.info("[Flow] reload fix online players: size={}", Bukkit.getOnlinePlayers().size());
-
-        for (var p : Bukkit.getOnlinePlayers()) {
-            var s = transitions.ensureSession(p);
-
-            if (gameManager.active() == null) {
-                transitions.toHub(p);
-                continue;
-            }
-
-            if (s.state().isLobbyState()) {
-                transitions.refreshLobbyKit(p);
-            }
-        }
-
-        log.info("[Flow] reload fix done.");
-    }
-
     private enum RespawnCountdownDisabledFallback {
 
         IMMEDIATE_RESPAWN,
         HUB,
         SPECTATE
-
-    }
-
-    public sealed interface LeavePlan permits LeavePlan.NotPlayer,
-            LeavePlan.NotInSession,
-            LeavePlan.AlreadyInHub,
-            LeavePlan.Immediate,
-            LeavePlan.Scheduled {
-
-        record NotPlayer() implements LeavePlan {
-
-        }
-
-        record NotInSession() implements LeavePlan {
-
-        }
-
-        record AlreadyInHub() implements LeavePlan {
-
-        }
-
-        record Immediate() implements LeavePlan {
-
-        }
-
-        record Scheduled(int seconds) implements LeavePlan {
-
-        }
-
-    }
-
-    public sealed interface JoinFromHubPlan permits
-            JoinFromHubPlan.NotPlayer,
-            JoinFromHubPlan.NotInHub,
-            JoinFromHubPlan.NoActiveGame,
-            JoinFromHubPlan.Joined {
-
-        record NotPlayer() implements JoinFromHubPlan {
-
-        }
-
-        record NotInHub(PlayerState state) implements JoinFromHubPlan {
-
-        }
-
-        record NoActiveGame() implements JoinFromHubPlan {
-
-        }
-
-        record Joined() implements JoinFromHubPlan {
-
-        }
-
-    }
-
-    @FunctionalInterface
-    public interface RespawnEventHandle {
-
-        void setRespawnLocation(Location location);
 
     }
 

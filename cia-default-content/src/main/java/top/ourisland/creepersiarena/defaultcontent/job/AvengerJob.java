@@ -7,47 +7,19 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.trim.TrimPattern;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
-import top.ourisland.creepersiarena.api.job.IJob;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.avenger.Skill1;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.avenger.Skill2;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
 
 import java.util.List;
 import java.util.Map;
 
 @CiaJobDef(id = "cia:avenger")
-public class AvengerJob implements IJob {
+public class AvengerJob extends BuiltinJob {
 
-    @Override
-    public ItemStack display() {
-        return BuiltinItemFactory.skillItem(
-                Material.IRON_SWORD,
-                "复仇者",
-                BuiltinItemFactory.lore("✎ 控制血量获得高伤害")
-        );
-    }
-
-    @Override
-    public ItemStack[] armorTemplate(PlayerSession session) {
-        var team = session == null ? null : session.selectedTeam();
-        return new ItemStack[]{
-                null,
-                null,
-                buildChest(team, false),
-                buildHelmet(false)
-        };
-    }
-
-    @Override
-    public ItemStack[] armorTemplate() {
-        return armorTemplate(null);
-    }
-
-    @Override
-    public ItemStack[] hotbarTemplate(PlayerSession session) {
-        ItemStack[] hotbar = new ItemStack[9];
-        hotbar[0] = buildWeapon(false);
-        return hotbar;
+    public AvengerJob() {
+        super(JobEquipment.AVENGER, Skill1.class, Skill2.class);
     }
 
     public static ItemStack buildWeapon(boolean revenge) {
@@ -79,12 +51,17 @@ public class AvengerJob implements IJob {
 
     public static ItemStack buildChest(TeamId team, boolean rageArmor) {
         return BuiltinItemFactory.armor(
-                rageArmor ? Material.IRON_CHESTPLATE : Material.CHAINMAIL_CHESTPLATE,
-                rageArmor ? "不灭之甲" : "锁甲",
+                rageArmor
+                        ? Material.IRON_CHESTPLATE
+                        : Material.CHAINMAIL_CHESTPLATE,
+                rageArmor
+                        ? "不灭之甲"
+                        : "锁甲",
                 rageArmor
                         ? BuiltinItemFactory.lore(
                         "✎ 怒气...不灭...",
-                        "❈ 护甲 + 6")
+                        "❈ 护甲 + 6"
+                )
                         : BuiltinItemFactory.lore("✎ 战斗用轻甲"),
                 BuiltinItemFactory.trimMaterialForTeam(team),
                 TrimPattern.RIB,
@@ -95,7 +72,8 @@ public class AvengerJob implements IJob {
                         6.0,
                         AttributeModifier.Operation.ADD_NUMBER,
                         EquipmentSlot.CHEST,
-                        "cia_avenger_blood_armor"))
+                        "cia_avenger_blood_armor"
+                ))
                         : List.of(),
                 null
         );
@@ -103,14 +81,29 @@ public class AvengerJob implements IJob {
 
     public static ItemStack buildHelmet(boolean revenge) {
         return BuiltinItemFactory.armor(
-                revenge ? Material.CALIBRATED_SCULK_SENSOR : Material.SCULK_SENSOR,
-                revenge ? "复仇面具" : "面具",
-                revenge ? BuiltinItemFactory.lore("✎ 不灭......") : BuiltinItemFactory.lore("✎ 压制着怒火"),
+                revenge
+                        ? Material.CALIBRATED_SCULK_SENSOR
+                        : Material.SCULK_SENSOR,
+                revenge
+                        ? "复仇面具"
+                        : "面具",
+                revenge
+                        ? BuiltinItemFactory.lore("✎ 不灭......")
+                        : BuiltinItemFactory.lore("✎ 压制着怒火"),
                 null,
                 null,
                 null,
                 List.of(),
                 null
+        );
+    }
+
+    @Override
+    public ItemStack display() {
+        return BuiltinItemFactory.skillItem(
+                Material.IRON_SWORD,
+                "复仇者",
+                BuiltinItemFactory.lore("✎ 控制血量获得高伤害")
         );
     }
 

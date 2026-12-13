@@ -20,6 +20,8 @@ dependencies {
     testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)
     testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.h2)
+    testRuntimeOnly(libs.sqlite)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 

@@ -10,7 +10,7 @@ import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemCodec;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemFactory;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
@@ -26,7 +26,10 @@ import java.util.Map;
  *
  * @author Chiloven945
  */
-@CiaBootstrapModule(name = "lobby_ui", order = 800)
+@CiaBootstrapModule(
+        name = "lobby_ui",
+        order = 800
+)
 public final class LobbyUiModule implements IBootstrapModule {
 
     @Override
@@ -36,42 +39,66 @@ public final class LobbyUiModule implements IBootstrapModule {
 
     @Override
     public StageTask install(BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var jobManager = rt.requireService(JobManager.class);
+        return StageTask.of(
+                () -> {
+                    var jobManager = rt.requireService(JobManager.class);
 
-            var lobbyItemCodec = new LobbyItemCodec(rt.plugin());
-            var lobbyItemFactory = new LobbyItemFactory(lobbyItemCodec, jobManager);
-            var lobbyItemService = new LobbyItemService(lobbyItemFactory, jobManager);
+                    var lobbyItemCodec = new LobbyItemCodec(rt.plugin());
+                    var lobbyItemFactory = new LobbyItemFactory(lobbyItemCodec, jobManager);
+                    var lobbyItemService = new LobbyItemService(lobbyItemFactory, jobManager);
 
-            var config = rt.requireService(ConfigManager.class);
-            rt.putService(LobbyKits.class, new LobbyKits() {
-                @Override
-                public void applyHubKit(Player player, PlayerSession session, List<TeamId> teams, boolean showJobs) {
-                    lobbyItemService.applyHubKit(player, session, config.globalConfig(), teams, showJobs);
-                }
+                    var config = rt.requireService(ConfigManager.class);
+                    rt.putService(
+                            LobbyKits.class, new LobbyKits() {
+                                @Override
+                                public void applyHubKit(
+                                        Player player,
+                                        PlayerSession session,
+                                        List<TeamId> teams,
+                                        boolean showJobs
+                                ) {
+                                    lobbyItemService.applyHubKit(
+                                            player,
+                                            session,
+                                            config.globalConfig(),
+                                            teams,
+                                            showJobs
+                                    );
+                                }
 
-                @Override
-                public void applyJobSelectionKit(Player player, PlayerSession session) {
-                    lobbyItemService.applyJobSelectionKit(player, session, config.globalConfig());
-                }
-            });
-            rt.putAllServices(Map.of(
-                    LobbyItemCodec.class, lobbyItemCodec,
-                    LobbyItemFactory.class, lobbyItemFactory,
-                    LobbyItemService.class, lobbyItemService
-            ));
-        }, "Building lobby UI...", "Finished building lobby UI.");
+                                @Override
+                                public void applyJobSelectionKit(
+                                        Player player,
+                                        PlayerSession session
+                                ) {
+                                    lobbyItemService.applyJobSelectionKit(
+                                            player,
+                                            session,
+                                            config.globalConfig()
+                                    );
+                                }
+                            }
+                    );
+                    rt.putAllServices(Map.of(
+                            LobbyItemCodec.class, lobbyItemCodec,
+                            LobbyItemFactory.class, lobbyItemFactory,
+                            LobbyItemService.class, lobbyItemService
+                    ));
+                }, "Building lobby UI...", "Finished building lobby UI."
+        );
     }
 
     @Override
     public boolean registerListeners(ListenerBinder binder) {
         var rt = binder.rt();
 
-        binder.register("LobbyUiListener", () -> new LobbyUiListener(
-                rt.requireService(LobbyItemCodec.class),
-                rt.requireService(PlayerSessionStore.class),
-                rt.requireService(GameFlow.class)
-        ));
+        binder.register(
+                "LobbyUiListener", () -> new LobbyUiListener(
+                        rt.requireService(LobbyItemCodec.class),
+                        rt.requireService(PlayerSessionStore.class),
+                        rt.requireService(PlayerActions.class)
+                )
+        );
 
         return true;
     }

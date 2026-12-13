@@ -13,18 +13,18 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.core.game.flow.GameFlow;
+import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
 
 public final class LobbyUiListener implements Listener {
 
     private final LobbyItemCodec codec;
     private final PlayerSessionStore store;
-    private final GameFlow flow;
+    private final PlayerActions flow;
 
     public LobbyUiListener(
             LobbyItemCodec codec,
             PlayerSessionStore store,
-            GameFlow flow
+            PlayerActions flow
     ) {
         this.codec = codec;
         this.store = store;
@@ -33,29 +33,40 @@ public final class LobbyUiListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) return;
-        if (e.getAction() == Action.PHYSICAL) return;
+        if (e.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        if (e.getAction() == Action.PHYSICAL) {
+            return;
+        }
 
         var a = e.getAction();
-        boolean isClick =
+        var isClick =
                 a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK ||
                         a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK;
-        if (!isClick) return;
+        if (!isClick) {
+            return;
+        }
 
         var p = e.getPlayer();
-        if (store.get(p) == null) return;
+        if (store.get(p) == null) {
+            return;
+        }
 
         var item = e.getItem();
-        if (!isLobbyUiItem(item)) return;
-        if (!flow.acceptsLobbyUiInput(p)) return;
+        if (!isLobbyUiItem(item)) {
+            return;
+        }
+        if (!flow.acceptsLobbyUiInput(p)) {
+            return;
+        }
 
         e.setCancelled(true);
         handleLobbyUiItem(p, item);
     }
 
     private boolean isLobbyUiItem(ItemStack item) {
-        if (item == null) return false;
-        return codec.readAction(item) != null || codec.readJobId(item) != null;
+        return item != null && (codec.readAction(item) != null || codec.readJobId(item) != null);
     }
 
     private void handleLobbyUiItem(Player p, ItemStack item) {
@@ -75,38 +86,61 @@ public final class LobbyUiListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onClick(InventoryClickEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (store.get(p) == null) return;
-        if (!flow.acceptsLobbyUiInput(p)) return;
+        if (!(e.getWhoClicked() instanceof Player p)) {
+            return;
+        }
+        if (store.get(p) == null) {
+            return;
+        }
+        if (!flow.acceptsLobbyUiInput(p)) {
+            return;
+        }
 
         e.setCancelled(true);
 
         var cur = e.getCurrentItem();
-        if (!isLobbyUiItem(cur)) return;
+        if (!isLobbyUiItem(cur)) {
+            return;
+        }
 
         handleLobbyUiItem(p, cur);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onDrag(InventoryDragEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (store.get(p) == null) return;
-        if (!flow.acceptsLobbyUiInput(p)) return;
+        if (!(e.getWhoClicked() instanceof Player p)) {
+            return;
+        }
+        if (store.get(p) == null) {
+            return;
+        }
+        if (!flow.acceptsLobbyUiInput(p)) {
+            return;
+        }
 
         e.setCancelled(true);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(
+            priority = EventPriority.HIGHEST,
+            ignoreCancelled = true
+    )
     public void onSwap(PlayerSwapHandItemsEvent e) {
         var p = e.getPlayer();
 
-        if (store.get(p) == null) return;
-        if (!flow.acceptsLobbyUiInput(p)) return;
+        if (store.get(p) == null) {
+            return;
+        }
+        if (!flow.acceptsLobbyUiInput(p)) {
+            return;
+        }
 
         e.setCancelled(true);
 
         var mainHand = e.getMainHandItem();
-        if (!mainHand.getType().isAir() && isLobbyUiItem(mainHand)) handleLobbyUiItem(p, mainHand);
+        if (!mainHand.getType().isAir() && isLobbyUiItem(mainHand)) {
+            handleLobbyUiItem(p, mainHand);
+        }
     }
 
 }

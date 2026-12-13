@@ -17,12 +17,12 @@ public final class PlayerConnectionListener implements Listener {
 
     private final JavaPlugin plugin;
     private final Logger log;
-    private final GameFlow flow;
+    private final PlayerActions flow;
 
     public PlayerConnectionListener(
             @NonNull JavaPlugin plugin,
             @NonNull Logger log,
-            @NonNull GameFlow flow
+            @NonNull PlayerActions flow
     ) {
         Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
         Objects.requireNonNull(log, "log is marked non-null but is null");

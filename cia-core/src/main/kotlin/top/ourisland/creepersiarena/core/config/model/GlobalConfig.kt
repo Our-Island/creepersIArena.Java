@@ -14,7 +14,8 @@ import java.util.*
 /**
  * Global configuration model loaded from config.yml.
  *
- * Core keeps only platform-owned settings here. Mode-owned settings are exposed as generic sections through
+ * Core keeps only platform-owned settings here. Mode-owned settings are exposed as generic sections
+ * through
  * [IGameConfigView] and are parsed by the mode implementation that owns them.
  */
 data class GlobalConfig(
@@ -43,31 +44,73 @@ data class GlobalConfig(
 
         @JvmStatic
         fun fromYaml(yml: YamlConfiguration): GlobalConfig {
-            val lang = StrictConfig.string(yml, "lang", "en_us", "lang") ?: "en_us"
+            val lang = StrictConfig.string(
+                yml,
+                "lang",
+                "en_us",
+                "lang"
+            ) ?: "en_us"
             require(lang.isNotBlank()) { "lang must not be blank" }
             val disabledJobs = parseIds(
-                StrictConfig.stringList(yml, "disabled-jobs", emptyList(), "disabled-jobs"),
+                StrictConfig.stringList(
+                    yml,
+                    "disabled-jobs",
+                    emptyList(),
+                    "disabled-jobs"
+                ),
                 "disabled-jobs",
                 JobId::parse
             )
 
             val lobbies = HashMap<String, Lobby>()
-            val lobbiesSec = StrictConfig.section(yml, "lobbies", "lobbies")
-            if (lobbiesSec != null) {
-                for (key in lobbiesSec.getKeys(false)) {
-                    val sec = StrictConfig.section(lobbiesSec, key, "lobbies.$key")
-                        ?: throw IllegalArgumentException("Missing lobby section at lobbies.$key")
-                    lobbies[key] = Lobby.fromSection(key, sec)
-                }
-            }
+            val lobbiesSec = StrictConfig.section(
+                yml,
+                "lobbies",
+                "lobbies"
+            )
+            lobbiesSec?.getKeys(false)
+                    ?.forEach {
+                        val sec = StrictConfig.section(
+                            lobbiesSec,
+                            it,
+                            "lobbies.$it"
+                        ) ?: throw IllegalArgumentException("Missing lobby section at lobbies.$it")
+                        lobbies[it] = Lobby.fromSection(it, sec)
+                    }
 
-            val gameSec = StrictConfig.section(yml, "game", "game")
+            val gameSec = StrictConfig.section(
+                yml,
+                "game",
+                "game"
+            )
             val game = Game.fromSection(gameSec)
-            val modesRoot = StrictConfig.section(gameSec, "modes", "game.modes")
+            val modesRoot = StrictConfig.section(
+                gameSec,
+                "modes",
+                "game.modes"
+            )
 
-            val ui = Ui.fromSection(StrictConfig.section(yml, "ui", "ui"))
-            val world = World.fromSection(StrictConfig.section(yml, "world", "world"))
-            val database = Database.fromSection(StrictConfig.section(yml, "database", "database"))
+            val ui = Ui.fromSection(
+                StrictConfig.section(
+                    yml,
+                    "ui",
+                    "ui"
+                )
+            )
+            val world = World.fromSection(
+                StrictConfig.section(
+                    yml,
+                    "world",
+                    "world"
+                )
+            )
+            val database = Database.fromSection(
+                StrictConfig.section(
+                    yml,
+                    "database",
+                    "database"
+                )
+            )
 
             return GlobalConfig(
                 lang,
@@ -77,7 +120,7 @@ data class GlobalConfig(
                 ui,
                 world,
                 database,
-                modesRoot,
+                modesRoot?.detached(),
             )
         }
 
@@ -85,43 +128,56 @@ data class GlobalConfig(
             values: List<String>,
             path: String,
             parser: (String) -> T
-        ): Set<T> {
-            val out = LinkedHashSet<T>()
-            for (value in values) {
-                try {
-                    out.add(parser(value))
-                } catch (exception: IllegalArgumentException) {
-                    throw IllegalArgumentException("Invalid namespaced id at $path: $value", exception)
+        ): Set<T> =
+            buildSet(values.size) {
+                values.forEach {
+                    try {
+                        add(parser(it))
+                    } catch (exception: IllegalArgumentException) {
+                        throw IllegalArgumentException(
+                            "Invalid namespaced id at $path: $it",
+                            exception
+                        )
+                    }
                 }
             }
-            return out
-        }
 
         internal fun asDouble(
             list: List<*>?,
             idx: Int,
             def: Double
         ): Double {
-            if (list == null || list.size <= idx) return def
+            if (list == null || list.size <= idx)
+                return def
+
             val value = list[idx]
-            if (value is Number) return value.toDouble()
+            if (value is Number)
+                return value.toDouble()
+
             throw IllegalArgumentException("Expected a numeric coordinate at index $idx, got '$value'")
         }
 
         internal fun toInt(o: Any?): Int {
-            if (o is Number) return o.toInt()
+            if (o is Number)
+                return o.toInt()
             throw IllegalArgumentException("Expected an integer coordinate, got '$o'")
         }
 
     }
 
-    override fun isModeDisabled(modeId: GameModeId): Boolean = game.disabledModes.contains(modeId)
+    override fun isModeDisabled(modeId: GameModeId): Boolean =
+        game.disabledModes.contains(modeId)
 
-    override fun leaveDelaySeconds(): Int = game.leaveDelaySeconds
+    override fun leaveDelaySeconds(): Int =
+        game.leaveDelaySeconds
 
     override fun modeSection(modeId: GameModeId): ConfigurationSection? {
         val key = CiaConfigPaths.section(modeId)
-        return StrictConfig.section(modesRoot, key, "game.modes.$key")
+        return StrictConfig.section(
+            modesRoot,
+            key,
+            "game.modes.$key"
+        )?.detached()
     }
 
     enum class JobSelectMode {
@@ -131,17 +187,18 @@ data class GlobalConfig(
 
         companion object {
 
-            fun fromConfig(s: String?): JobSelectMode {
-                if (s == null) return HOTBAR
-                return try {
-                    valueOf(s.trim().uppercase(Locale.ROOT))
-                } catch (exception: IllegalArgumentException) {
-                    throw IllegalArgumentException(
-                        "Invalid value at ui.lobby.job-select-mode: expected HOTBAR or INVENTORY, got '$s'",
-                        exception
-                    )
-                }
-            }
+            fun fromConfig(s: String?): JobSelectMode =
+                if (s == null)
+                    HOTBAR
+                else
+                    try {
+                        valueOf(s.trim().uppercase(Locale.ROOT))
+                    } catch (exception: IllegalArgumentException) {
+                        throw IllegalArgumentException(
+                            "Invalid value at ui.lobby.job-select-mode: expected HOTBAR or INVENTORY, got '$s'",
+                            exception
+                        )
+                    }
 
         }
 
@@ -162,9 +219,24 @@ data class GlobalConfig(
 
             fun fromSection(id: String, sec: ConfigurationSection): Lobby {
                 val base = "lobbies.$id"
-                val loc = StrictConfig.list(sec, "location", listOf(0, 100, 0), "$base.location")
-                val from = StrictConfig.list(sec, "range.from", listOf(100, 100), "$base.range.from")
-                val to = StrictConfig.list(sec, "range.to", listOf(-100, -100), "$base.range.to")
+                val loc = StrictConfig.list(
+                    sec,
+                    "location",
+                    listOf(0, 100, 0),
+                    "$base.location"
+                )
+                val from = StrictConfig.list(
+                    sec,
+                    "range.from",
+                    listOf(100, 100),
+                    "$base.range.from"
+                )
+                val to = StrictConfig.list(
+                    sec,
+                    "range.to",
+                    listOf(-100, -100),
+                    "$base.range.to"
+                )
 
                 val x = asDouble(loc, 0, 0.0)
                 val y = asDouble(loc, 1, 100.0)
@@ -179,7 +251,12 @@ data class GlobalConfig(
                     StrictConfig.section(sec, "entry", "$base.entry"),
                     "$base.entry"
                 )
-                return Lobby(x, y, z, fromX, fromZ, toX, toZ, entry)
+                return Lobby(
+                    x, y, z,
+                    fromX, fromZ,
+                    toX, toZ,
+                    entry
+                )
             }
 
         }
@@ -198,12 +275,27 @@ data class GlobalConfig(
 
                 fun fromSection(sec: ConfigurationSection?, path: String): @Nullable Entry? {
                     if (sec == null) return null
-                    val time = StrictConfig.longValue(sec, "time", 0L, "$path.time")
+                    val time = StrictConfig.longValue(
+                        sec,
+                        "time",
+                        0L,
+                        "$path.time"
+                    )
                     require(time >= 0L) { "$path.time must be >= 0, got $time" }
                     if (time == 0L) return null
 
-                    val from = StrictConfig.list(sec, "from", listOf(0, 0, 0), "$path.from")
-                    val to = StrictConfig.list(sec, "to", listOf(0, 0, 0), "$path.to")
+                    val from = StrictConfig.list(
+                        sec,
+                        "from",
+                        listOf(0, 0, 0),
+                        "$path.from"
+                    )
+                    val to = StrictConfig.list(
+                        sec,
+                        "to",
+                        listOf(0, 0, 0),
+                        "$path.to"
+                    )
 
                     return Entry(
                         time,
@@ -253,26 +345,31 @@ data class GlobalConfig(
                     ).also {
                         require(it >= 0) { "game.leave-delay-seconds must be >= 0, got $it" }
                     },
-                    defaultMode = StrictConfig.string(sec, "default-mode", null, "game.default-mode")
-                        ?.let { raw ->
-                            require(raw.isNotBlank()) { "game.default-mode must not be blank" }
-                            try {
-                                GameModeId.parse(raw)
-                            } catch (exception: IllegalArgumentException) {
-                                throw IllegalArgumentException(
-                                    "Invalid namespaced id at game.default-mode: $raw",
-                                    exception
-                                )
-                            }
-                        },
+                    defaultMode = StrictConfig.string(
+                        sec,
+                        "default-mode",
+                        null,
+                        "game.default-mode"
+                    )?.let {
+                        require(it.isNotBlank()) { "game.default-mode must not be blank" }
+                        try {
+                            GameModeId.parse(it)
+                        } catch (exception: IllegalArgumentException) {
+                            throw IllegalArgumentException(
+                                "Invalid namespaced id at game.default-mode: $it",
+                                exception
+                            )
+                        }
+                    },
                 )
             }
 
-            fun defaults(): Game = Game(
-                disabledModes = setOf(),
-                leaveDelaySeconds = 5,
-                defaultMode = null
-            )
+            fun defaults(): Game =
+                Game(
+                    disabledModes = setOf(),
+                    leaveDelaySeconds = 5,
+                    defaultMode = null
+                )
 
         }
 
@@ -284,12 +381,22 @@ data class GlobalConfig(
 
         companion object {
 
-            fun fromSection(sec: ConfigurationSection?): Ui {
-                if (sec == null) return defaults()
-                return Ui(LobbyUi.fromSection(StrictConfig.section(sec, "lobby", "ui.lobby")))
-            }
+            fun fromSection(sec: ConfigurationSection?): Ui =
+                if (sec == null)
+                    defaults()
+                else
+                    Ui(
+                        LobbyUi.fromSection(
+                            StrictConfig.section(
+                                sec,
+                                "lobby",
+                                "ui.lobby"
+                            )
+                        )
+                    )
 
-            fun defaults(): Ui = Ui(LobbyUi.defaults())
+            fun defaults(): Ui =
+                Ui(LobbyUi.defaults())
 
         }
 
@@ -304,8 +411,18 @@ data class GlobalConfig(
 
             fun fromSection(sec: ConfigurationSection?): LobbyUi {
                 if (sec == null) return defaults()
-                val mode = StrictConfig.string(sec, "job-select-mode", "hotbar", "ui.lobby.job-select-mode")
-                val perPage = StrictConfig.integer(sec, "jobs-per-page", 5, "ui.lobby.jobs-per-page")
+                val mode = StrictConfig.string(
+                    sec,
+                    "job-select-mode",
+                    "hotbar",
+                    "ui.lobby.job-select-mode"
+                )
+                val perPage = StrictConfig.integer(
+                    sec,
+                    "jobs-per-page",
+                    5,
+                    "ui.lobby.jobs-per-page"
+                )
                 require(perPage > 0) { "ui.lobby.jobs-per-page must be positive, got $perPage" }
                 return LobbyUi(JobSelectMode.fromConfig(mode), perPage)
             }
@@ -345,16 +462,35 @@ data class GlobalConfig(
                 if (sec == null) return defaults()
 
                 val type = DatabaseType.parse(
-                    StrictConfig.string(sec, "type", "sqlite", "database.type")
+                    StrictConfig.string(
+                        sec,
+                        "type",
+                        "sqlite",
+                        "database.type"
+                    )
                 )
                 val tablePrefix = sanitizeTablePrefix(
-                    StrictConfig.string(sec, "table-prefix", "cia_", "database.table-prefix")
+                    StrictConfig.string(
+                        sec,
+                        "table-prefix",
+                        "cia_",
+                        "database.table-prefix"
+                    )
                 )
                 val typeKey = type.name.lowercase(Locale.ROOT)
-                val typed = StrictConfig.section(sec, typeKey, "database.$typeKey")
+                val typed = StrictConfig.section(
+                    sec,
+                    typeKey,
+                    "database.$typeKey"
+                )
                 val typedPath = "database.$typeKey"
 
-                val host = StrictConfig.string(typed, "host", "localhost", "$typedPath.host") ?: "localhost"
+                val host = StrictConfig.string(
+                    typed,
+                    "host",
+                    "localhost",
+                    "$typedPath.host"
+                ) ?: "localhost"
 
                 val defaultPort = when (type) {
                     DatabaseType.MYSQL -> 3306
@@ -362,7 +498,12 @@ data class GlobalConfig(
                     DatabaseType.H2 -> 0
                     DatabaseType.SQLITE -> 0
                 }
-                val port = StrictConfig.integer(typed, "port", defaultPort, "$typedPath.port")
+                val port = StrictConfig.integer(
+                    typed,
+                    "port",
+                    defaultPort,
+                    "$typedPath.port"
+                )
                 if ((type == DatabaseType.MYSQL || type == DatabaseType.POSTGRESQL) && port !in 1..65535) {
                     throw IllegalArgumentException("$typedPath.port must be between 1 and 65535, got $port")
                 }
@@ -373,8 +514,18 @@ data class GlobalConfig(
                     "creepersiarena",
                     "$typedPath.database"
                 ) ?: "creepersiarena"
-                val username = StrictConfig.string(typed, "username", "", "$typedPath.username") ?: ""
-                val password = StrictConfig.string(typed, "password", "", "$typedPath.password") ?: ""
+                val username = StrictConfig.string(
+                    typed,
+                    "username",
+                    "",
+                    "$typedPath.username"
+                ) ?: ""
+                val password = StrictConfig.string(
+                    typed,
+                    "password",
+                    "",
+                    "$typedPath.password"
+                ) ?: ""
                 val file = StrictConfig.string(
                     typed,
                     "file",
@@ -382,7 +533,11 @@ data class GlobalConfig(
                     "$typedPath.file"
                 ) ?: defaultFile(type)
                 val parameters = parseParameters(
-                    StrictConfig.section(typed, "parameters", "$typedPath.parameters")
+                    StrictConfig.section(
+                        typed,
+                        "parameters",
+                        "$typedPath.parameters"
+                    )
                 )
 
                 val poolSize = positive(
@@ -413,27 +568,67 @@ data class GlobalConfig(
                     "$typedPath.busy-timeout-ms"
                 )
                 val journalMode = enumValue(
-                    StrictConfig.string(typed, "journal-mode", "WAL", "$typedPath.journal-mode") ?: "WAL",
-                    setOf("DELETE", "TRUNCATE", "PERSIST", "MEMORY", "WAL", "OFF"),
+                    StrictConfig.string(
+                        typed,
+                        "journal-mode",
+                        "WAL",
+                        "$typedPath.journal-mode"
+                    ) ?: "WAL",
+                    setOf(
+                        "DELETE",
+                        "TRUNCATE",
+                        "PERSIST",
+                        "MEMORY",
+                        "WAL",
+                        "OFF"
+                    ),
                     "$typedPath.journal-mode"
                 )
                 val synchronous = enumValue(
-                    StrictConfig.string(typed, "synchronous", "NORMAL", "$typedPath.synchronous") ?: "NORMAL",
-                    setOf("OFF", "NORMAL", "FULL", "EXTRA"),
+                    StrictConfig.string(
+                        typed,
+                        "synchronous",
+                        "NORMAL",
+                        "$typedPath.synchronous"
+                    ) ?: "NORMAL",
+                    setOf(
+                        "OFF",
+                        "NORMAL",
+                        "FULL",
+                        "EXTRA"
+                    ),
                     "$typedPath.synchronous"
                 )
 
-                val executorSec = StrictConfig.section(sec, "executor", "database.executor")
+                val executorSec = StrictConfig.section(
+                    sec,
+                    "executor",
+                    "database.executor"
+                )
                 val executorThreads = positive(
-                    StrictConfig.integer(executorSec, "threads", 2, "database.executor.threads"),
+                    StrictConfig.integer(
+                        executorSec,
+                        "threads",
+                        2,
+                        "database.executor.threads"
+                    ),
                     "database.executor.threads"
                 )
                 val executorQueueSize = positive(
-                    StrictConfig.integer(executorSec, "queue-size", 10000, "database.executor.queue-size"),
+                    StrictConfig.integer(
+                        executorSec,
+                        "queue-size",
+                        10000,
+                        "database.executor.queue-size"
+                    ),
                     "database.executor.queue-size"
                 )
 
-                val migrationSec = StrictConfig.section(sec, "migrations", "database.migrations")
+                val migrationSec = StrictConfig.section(
+                    sec,
+                    "migrations",
+                    "database.migrations"
+                )
                 val validateChecksum = StrictConfig.bool(
                     migrationSec,
                     "validate-checksum",
@@ -482,52 +677,60 @@ data class GlobalConfig(
                 validateMigrationChecksum = true,
             )
 
-            private fun defaultFile(type: DatabaseType): String = when (type) {
-                DatabaseType.H2 -> "database/creepersiarena"
-                else -> "database/creepersiarena.db"
-            }
+            private fun defaultFile(type: DatabaseType): String =
+                when (type) {
+                    DatabaseType.H2 -> "database/creepersiarena"
+                    else -> "database/creepersiarena.db"
+                }
 
-            private fun defaultPoolSize(type: DatabaseType): Int = when (type) {
-                DatabaseType.SQLITE -> 1
-                DatabaseType.H2 -> 2
-                else -> 10
-            }
+            private fun defaultPoolSize(type: DatabaseType): Int =
+                when (type) {
+                    DatabaseType.SQLITE -> 1
+                    DatabaseType.H2 -> 2
+                    else -> 10
+                }
 
-            private fun positive(value: Int, path: String): Int {
-                if (value > 0) return value
-                throw IllegalArgumentException("$path must be positive, got $value")
-            }
+            private fun positive(value: Int, path: String): Int =
+                when {
+                    value > 0 -> value
+                    else -> throw IllegalArgumentException("$path must be positive, got $value")
+                }
 
-            private fun positiveLong(value: Long, path: String): Long {
-                if (value > 0L) return value
-                throw IllegalArgumentException("$path must be positive, got $value")
-            }
+            private fun positiveLong(value: Long, path: String): Long =
+                when {
+                    value > 0L -> value
+                    else -> throw IllegalArgumentException("$path must be positive, got $value")
+                }
 
             private fun parseParameters(sec: ConfigurationSection?): Map<String, String> {
-                if (sec == null) return mapOf()
+                if (sec == null)
+                    return mapOf()
 
                 val out = LinkedHashMap<String, String>()
-                for (key in sec.getKeys(false)) {
-                    val value = sec.get(key)
-                        ?: throw IllegalArgumentException("database parameters must not contain null: $key")
+                sec.getKeys(false).forEach {
+                    val value = sec.get(it)
+                        ?: throw IllegalArgumentException("database parameters must not contain null: $it")
+
                     if (value !is String && value !is Number && value !is Boolean) {
                         throw IllegalArgumentException(
-                            "Invalid value at database parameters.$key: expected scalar, got ${value::class.java.simpleName}"
+                            "Invalid value at database parameters.$it: expected scalar, got ${value::class.java.simpleName}"
                         )
                     }
-                    out[key] = value.toString()
+                    out[it] = value.toString()
                 }
 
                 return Collections.unmodifiableMap(out)
             }
 
-            private fun enumValue(raw: String, allowed: Set<String>, path: String): String {
-                val value = raw.trim().uppercase(Locale.ROOT)
-                if (value in allowed) return value
-                throw IllegalArgumentException(
-                    "Invalid value at $path: expected one of ${allowed.joinToString()}, got '$raw'"
-                )
-            }
+            private fun enumValue(
+                raw: String,
+                allowed: Set<String>,
+                path: String
+            ): String =
+                raw.trim().uppercase(Locale.ROOT).takeIf { it in allowed }
+                    ?: throw IllegalArgumentException(
+                        "Invalid value at $path: expected one of ${allowed.joinToString()}, got '$raw'"
+                    )
 
             private fun sanitizeTablePrefix(raw: String?): String {
                 val text = raw?.trim() ?: "cia_"
@@ -547,12 +750,21 @@ data class GlobalConfig(
 
         companion object {
 
-            fun fromSection(sec: ConfigurationSection?): World {
-                if (sec == null) return defaults()
-                return World(StrictConfig.bool(sec, "portals-enabled", false, "world.portals-enabled"))
-            }
+            fun fromSection(sec: ConfigurationSection?): World =
+                when (sec) {
+                    null -> defaults()
+                    else -> World(
+                        StrictConfig.bool(
+                            sec,
+                            "portals-enabled",
+                            false,
+                            "world.portals-enabled"
+                        )
+                    )
+                }
 
-            fun defaults(): World = World(false)
+            fun defaults(): World =
+                World(false)
 
         }
 

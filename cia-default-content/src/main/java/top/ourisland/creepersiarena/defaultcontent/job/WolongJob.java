@@ -1,22 +1,23 @@
 package top.ourisland.creepersiarena.defaultcontent.job;
 
 import org.bukkit.Material;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.trim.TrimPattern;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.game.player.PlayerSession;
-import top.ourisland.creepersiarena.api.job.IJob;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.wolong.Skill1;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.wolong.Skill2;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.wolong.Skill3;
+import top.ourisland.creepersiarena.defaultcontent.job.skill.wolong.Skill4;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory;
 
-import java.util.List;
 import java.util.Map;
 
 @CiaJobDef(id = "cia:wolong")
-public class WolongJob implements IJob {
+public class WolongJob extends BuiltinJob {
+
+    public WolongJob() {
+        super(JobEquipment.WOLONG, Skill1.class, Skill2.class, Skill3.class, Skill4.class);
+    }
 
     public static ItemStack buildFan() {
         return BuiltinItemFactory.weapon(
@@ -44,52 +45,6 @@ public class WolongJob implements IJob {
                 "卧龙",
                 BuiltinItemFactory.lore("✎ 近战远程都有一技之长")
         );
-    }
-
-    @Override
-    public ItemStack[] armorTemplate(PlayerSession session) {
-        var team = session == null ? null : session.selectedTeam();
-        return new ItemStack[]{
-                null,
-                null,
-                BuiltinItemFactory.armor(
-                        Material.LEATHER_CHESTPLATE,
-                        "布衣",
-                        BuiltinItemFactory.lore("✎ 平平无奇"),
-                        BuiltinItemFactory.trimMaterialForTeam(team),
-                        TrimPattern.SILENCE,
-                        0,
-                        List.of(BuiltinItemFactory.mod(
-                                Attribute.ARMOR,
-                                0.0,
-                                AttributeModifier.Operation.ADD_NUMBER,
-                                EquipmentSlot.CHEST,
-                                "cia_wolong_chest")
-                        ),
-                        null
-                ),
-                BuiltinItemFactory.armor(
-                        Material.LEATHER_HELMET,
-                        "布帽",
-                        BuiltinItemFactory.lore("✎ 平平无奇"),
-                        BuiltinItemFactory.trimMaterialForTeam(team),
-                        TrimPattern.SILENCE,
-                        16777215,
-                        List.of(BuiltinItemFactory.mod(
-                                Attribute.ARMOR,
-                                0.0,
-                                AttributeModifier.Operation.ADD_NUMBER,
-                                EquipmentSlot.HEAD,
-                                "cia_wolong_hat")
-                        ),
-                        null
-                )
-        };
-    }
-
-    @Override
-    public ItemStack[] armorTemplate() {
-        return armorTemplate(null);
     }
 
 }

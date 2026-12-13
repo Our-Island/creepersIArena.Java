@@ -7,8 +7,8 @@ import top.ourisland.creepersiarena.api.game.death.DeathResult;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.identity.ExtensionSessionData;
 import top.ourisland.creepersiarena.api.identity.SessionDataKey;
-import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -25,22 +25,22 @@ public final class DeathStatsService {
 
     private final PlayerSessionStore store;
     private final IAbilityGate abilities;
-    private final GameManager gameManager;
+    private final ActiveGameView games;
     private final PersistentStatsRepository persistentStats;
 
     public DeathStatsService(
             @NonNull PlayerSessionStore store,
             @NonNull IAbilityGate abilities,
-            @NonNull GameManager gameManager,
+            @NonNull ActiveGameView games,
             @NonNull PersistentStatsRepository persistentStats
     ) {
         Objects.requireNonNull(store, "store is marked non-null but is null");
         Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
-        Objects.requireNonNull(gameManager, "gameManager is marked non-null but is null");
+        Objects.requireNonNull(games, "games is marked non-null but is null");
         Objects.requireNonNull(persistentStats, "persistentStats is marked non-null but is null");
         this.store = store;
         this.abilities = abilities;
-        this.gameManager = gameManager;
+        this.games = games;
         this.persistentStats = persistentStats;
     }
 
@@ -53,7 +53,7 @@ public final class DeathStatsService {
         if (!abilities.isEnabled(CoreAbilities.DEATH_STATS, result.victim(), "death_stats")) {
             return;
         }
-        persistentStats.recordDeath(gameManager.active(), result);
+        persistentStats.recordDeath(games.active(), result);
         increment(result.victim(), DEATHS);
 
         if (!result.hasKiller()) {

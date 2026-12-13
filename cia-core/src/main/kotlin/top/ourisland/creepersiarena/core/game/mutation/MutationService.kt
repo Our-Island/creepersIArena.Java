@@ -1,0 +1,267 @@
+package top.ourisland.creepersiarena.core.game.mutation
+
+import org.bukkit.Bukkit
+import org.bukkit.entity.Player
+import org.slf4j.Logger
+import top.ourisland.creepersiarena.api.ability.*
+import top.ourisland.creepersiarena.api.game.arena.ArenaId
+import top.ourisland.creepersiarena.api.game.mode.GameModeId
+import top.ourisland.creepersiarena.api.game.mutation.*
+import top.ourisland.creepersiarena.game.runtime.MutationTimer
+import top.ourisland.creepersiarena.paper.api.ActiveGameView
+import java.util.concurrent.ThreadLocalRandom
+
+class MutationService(
+    private val logger: Logger,
+    private val games: ActiveGameView,
+    private val abilities: IAbilityGate,
+    private val registry: MutationRegistry,
+) : IAbility, IMutationEffectContext {
+
+    @JvmRecord
+    private data class GameSessionMarker(
+        val modeId: GameModeId,
+        val arenaId: ArenaId
+    )
+
+    private val timer = MutationTimer()
+    private var marker: GameSessionMarker? = null
+    private var config = MutationConfig.defaults()
+
+    init {
+        reloadConfig()
+    }
+
+    override fun id(): AbilityId =
+        CoreAbilities.MUTATION
+
+    override fun reload(view: IAbilityConfigView?) {
+        config = MutationConfig.load(view, logger)
+        registry.reloadAll(view?.settingsSection())
+        when {
+            !effectiveEnabled() ->
+                reset(MutationResetReason.DISABLED)
+
+            timer.active && registry.get(timer.type)?.enabled() != true ->
+                reset(MutationResetReason.RELOAD)
+        }
+    }
+
+    fun reloadConfig() =
+        reload(abilities.config(id()))
+
+    fun reset(reason: MutationResetReason) {
+        val type = timer.type
+        try {
+            registry.get(type)?.reset(this, reason, timer.active)
+        } catch (failure: Throwable) {
+            logger.warn("[Mutation] Effect reset failed for {}: {}", type, failure.message, failure)
+        }
+        timer.reset()
+    }
+
+    private fun currentMarker(): GameSessionMarker? {
+        val game = game() ?: return null
+        return GameSessionMarker(
+            game.mode() ?: return null,
+            game.arena()?.id() ?: return null
+        )
+    }
+
+    private fun eligibleGame(): GameSessionMarker? {
+        if (game() == null) return null
+        if (!abilities.isEnabledForGame(id(), "mutation_eligible_game")) return null
+        return currentMarker()
+    }
+
+    fun tick() {
+        val settings = config
+        if (!effectiveEnabled())
+            return reset(MutationResetReason.DISABLED)
+        val current = eligibleGame()
+        if (current == null) {
+            reset(MutationResetReason.NO_ELIGIBLE_GAME)
+            marker = null
+            return
+        }
+        if (marker != null && marker != current) reset(MutationResetReason.GAME_CHANGED)
+        marker = current
+
+        if (timer.active) return tickActive(settings)
+        timer.advance(1)
+        if (timer.idle >= settings.idleAttemptTicks() && !tryStart(settings)) {
+            timer.failedRoll(settings.failedRollCounterValue())
+        }
+    }
+
+    private fun tickActive(settings: MutationConfig) {
+        val effect = registry.get(timer.type) ?: return reset(MutationResetReason.MANUAL)
+        val steps = timer.steps(currentLogicalScale(), settings.maxLogicalStepsPerRun())
+        if (steps <= 0) return
+        try {
+            effect.tick(this, steps)
+        } catch (failure: Throwable) {
+            logger.warn("[Mutation] Tick failed for {}: {}", timer.type, failure.message, failure)
+            return reset(MutationResetReason.MANUAL)
+        }
+        if (timer.advance(steps)) reset(MutationResetReason.EXPIRED)
+    }
+
+    private fun tryStart(settings: MutationConfig): Boolean {
+        val online = targets(MutationTargetScope.ACTIVE_GAME_PLAYERS).isNotEmpty()
+        if (settings.requireOnlineTarget() && !online) return false
+        val selection = settings.selection()
+        val roll = if (online) {
+            roll(selection.onlineRollMin(), selection.onlineRollMax())
+        } else {
+            roll(selection.offlineRollMin(), selection.offlineRollMax())
+        }
+        if (roll < selection.startMinInclusive()) return false
+        return start(pickEffect() ?: return false).kind() == MutationTriggerResult.Kind.STARTED
+    }
+
+    private fun roll(min: Int, max: Int): Int =
+        when {
+            max <= min -> min
+            else -> ThreadLocalRandom.current().nextInt(min, max + 1)
+        }
+
+    private fun pickEffect(): IMutationEffect? {
+        val active = game()
+        val context = MutationCandidateContext(
+            active,
+            active?.mode(),
+            active?.arena()?.id(),
+            timer.idle,
+            targets(MutationTargetScope.ACTIVE_GAME_PLAYERS),
+        )
+        return MutationTimer.select(
+            registry.effects(),
+            { effect ->
+                if (!effect.enabled()) return@select 0
+                try {
+                    if (effect.canStart(context)) effect.weight(context) else 0
+                } catch (failure: Throwable) {
+                    logger.warn(
+                        "[Mutation] Candidate evaluation failed for {}: {}",
+                        effect.type(),
+                        failure.message,
+                        failure,
+                    )
+                    0
+                }
+            },
+            { ThreadLocalRandom.current().nextInt(it) },
+        )
+    }
+
+    private fun start(effect: IMutationEffect): MutationTriggerResult = try {
+        val result = effect.start(this)
+        timer.start(effect.type() ?: MutationId.NONE, result.durationTicks())
+        logger.info("[Mutation] Started {} for arena {}.", effect.type(), currentMarker())
+        MutationTriggerResult.started(effect.type())
+    } catch (failure: Throwable) {
+        logger.warn("[Mutation] Failed to start {}: {}", effect.type(), failure.message, failure)
+        try {
+            effect.reset(this, MutationResetReason.MANUAL, false)
+        } catch (cleanup: Throwable) {
+            logger.warn(
+                "[Mutation] Failed to clean up {} after start failure: {}",
+                effect.type(),
+                cleanup.message,
+                cleanup,
+            )
+        }
+        timer.reset()
+        MutationTriggerResult.failed(
+            effect.type(),
+            "Failed to start mutation ${effect.type()}: ${failure.message}",
+        )
+    }
+
+    fun trigger(): MutationTriggerResult {
+        if (timer.active) {
+            val type = timer.type
+            reset(MutationResetReason.MANUAL)
+            return MutationTriggerResult.cancelled(type)
+        }
+
+        if (!effectiveEnabled()) return MutationTriggerResult.disabled()
+        marker = eligibleGame() ?: return MutationTriggerResult.noEligibleGame()
+        return start(pickEffect() ?: return MutationTriggerResult.noEffect())
+    }
+
+    fun nudgeFromDeath() =
+        nudge(config.deathNudgeTicks())
+
+    fun nudge(ticks: Int) {
+        if (timer.advance(ticks))
+            reset(MutationResetReason.EXPIRED)
+    }
+
+    fun config(): MutationConfig =
+        config
+
+    override fun logger() =
+        logger
+
+    override fun game() =
+        games.active()
+
+    override fun clockMode() =
+        config.clockMode()
+
+    override fun targets(scope: MutationTargetScope): Collection<Player> {
+        if (scope == MutationTargetScope.ALL_ONLINE) {
+            return java.util.List.copyOf(Bukkit.getOnlinePlayers())
+        }
+
+        val active = game() ?: return emptyList()
+        return active.players().mapNotNull { id ->
+            Bukkit.getPlayer(id)?.takeIf {
+                it.isOnline && abilities.isEnabled(id(), it, "mutation_target")
+            }
+        }
+    }
+
+    fun statusLine(adminEnabled: Boolean): String {
+        val detail = registry.get(timer.type)?.status(this).orEmpty()
+        val suffix = if (detail.isBlank()) detail else " $detail"
+        val view = abilities.config(id())
+        return "Mutation: enabled=${effectiveEnabled()} " +
+                "configEnabled=${view.enabled(false)} " +
+                "adminEnabled=$adminEnabled " +
+                "active=${timer.type} " +
+                "idle=${timer.idle} " +
+                "remaining=${timer.remaining} " +
+                "mode=${config.clockMode()} " +
+                "effects=${registry.size()}$suffix"
+    }
+
+    fun effectiveEnabled() =
+        abilities.isEnabledForGame(id(), "mutation")
+
+    private fun currentLogicalScale(): Double =
+        if (!timer.active)
+            1.0
+        else
+            MutationTimer.scale(
+                registry.get(timer.type)?.logicalScale(this) ?: 1.0
+            )
+
+    fun gameSecondScale() =
+        currentLogicalScale()
+
+    fun skillTickScale() =
+        currentLogicalScale()
+
+    fun serverTickScale() =
+        currentLogicalScale()
+
+    fun maxLogicalStepsPerRun() =
+        config.maxLogicalStepsPerRun()
+
+    fun clearPlayer(player: Player?) =
+        registry.clearPlayer(player)
+
+}

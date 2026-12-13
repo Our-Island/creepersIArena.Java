@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.core.economy.store;
 
+import org.slf4j.LoggerFactory;
 import top.ourisland.creepersiarena.api.economy.cosmetic.CosmeticId;
 import top.ourisland.creepersiarena.api.economy.store.StoreId;
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId;
@@ -29,6 +30,10 @@ public final class StorePurchaseRepository {
         database.write(connection -> {
             recordPurchase(connection, playerId, storeId, itemId, transactionId, result);
             return null;
+        }).exceptionally(error -> {
+            LoggerFactory.getLogger(StorePurchaseRepository.class)
+                    .warn("[Store] Failed to record purchase for {}: {}", playerId, itemId, error);
+            return null;
         });
     }
 
@@ -40,11 +45,14 @@ public final class StorePurchaseRepository {
             String transactionId,
             String result
     ) throws SQLException {
-        if (connection == null || playerId == null || storeId == null || itemId == null) return;
-        String table = database.names().storePurchases();
+        if (connection == null || playerId == null || storeId == null || itemId == null) {
+            return;
+        }
+        var table = database.names().storePurchases();
         try (
                 var st = connection.prepareStatement(
-                        "INSERT INTO " + table + " (purchase_id, player_uuid, store_namespace, store_path, item_namespace, item_path, transaction_id, purchased_at, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        "INSERT INTO " + table
+                                + " (purchase_id, player_uuid, store_namespace, store_path, item_namespace, item_path, transaction_id, purchased_at, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 )
         ) {
             st.setString(1, UUID.randomUUID().toString());
@@ -53,7 +61,12 @@ public final class StorePurchaseRepository {
             CiaKeySql.bind(st, 5, 6, itemId.key());
             st.setString(7, transactionId);
             st.setLong(8, Instant.now().toEpochMilli());
-            st.setString(9, result == null || result.isBlank() ? "SUCCESS" : result.trim());
+            st.setString(
+                    9,
+                    result == null || result.isBlank()
+                            ? "SUCCESS"
+                            : result.trim()
+            );
             st.executeUpdate();
         }
     }
@@ -78,11 +91,14 @@ public final class StorePurchaseRepository {
             CosmeticId cosmeticId,
             String source
     ) throws SQLException {
-        if (connection == null || playerId == null || cosmeticId == null) return;
-        String table = database.names().storeEntitlements();
+        if (connection == null || playerId == null || cosmeticId == null) {
+            return;
+        }
+        var table = database.names().storeEntitlements();
         try (
                 var delete = connection.prepareStatement(
-                        "DELETE FROM " + table + " WHERE player_uuid = ? AND entitlement_namespace = ? AND entitlement_path = ?"
+                        "DELETE FROM " + table
+                                + " WHERE player_uuid = ? AND entitlement_namespace = ? AND entitlement_path = ?"
                 )
         ) {
             delete.setString(1, playerId.toString());
@@ -91,15 +107,35 @@ public final class StorePurchaseRepository {
         }
         try (
                 var st = connection.prepareStatement(
-                        "INSERT INTO " + table + " (player_uuid, entitlement_namespace, entitlement_path, store_namespace, store_path, item_namespace, item_path, granted_at, grant_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        "INSERT INTO " + table
+                                + " (player_uuid, entitlement_namespace, entitlement_path, store_namespace, store_path, item_namespace, item_path, granted_at, grant_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 )
         ) {
             st.setString(1, playerId.toString());
             CiaKeySql.bind(st, 2, 3, cosmeticId.key());
-            CiaKeySql.bindNullable(st, 4, 5, storeId == null ? null : storeId.key());
-            CiaKeySql.bindNullable(st, 6, 7, itemId == null ? null : itemId.key());
+            CiaKeySql.bindNullable(
+                    st,
+                    4,
+                    5,
+                    storeId == null
+                            ? null
+                            : storeId.key()
+            );
+            CiaKeySql.bindNullable(
+                    st,
+                    6,
+                    7,
+                    itemId == null
+                            ? null
+                            : itemId.key()
+            );
             st.setLong(8, Instant.now().toEpochMilli());
-            st.setString(9, source == null || source.isBlank() ? "store" : source.trim());
+            st.setString(
+                    9,
+                    source == null || source.isBlank()
+                            ? "store"
+                            : source.trim()
+            );
             st.executeUpdate();
         }
     }

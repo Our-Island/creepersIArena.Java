@@ -10,7 +10,6 @@ import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.region.Bounds2D;
 import top.ourisland.creepersiarena.api.region.Region2D;
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig;
-import top.ourisland.creepersiarena.paper.api.BukkitArenaConfigView;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -110,7 +109,7 @@ public final class ArenaManager {
                 spList,
                 teamSp,
                 spawnGroups,
-                new BukkitArenaConfigView(def.settings())
+                def::settings
         );
     }
 
@@ -132,7 +131,7 @@ public final class ArenaManager {
     ) {
         Objects.requireNonNull(type, "type is marked non-null but is null");
         Objects.requireNonNull(fallback, "fallback is marked non-null but is null");
-        List<ArenaInstance> candidates = arenasOf(type);
+        var candidates = arenasOf(type);
         if (candidates.isEmpty()) {
             return fallback.clone();
         }
@@ -154,7 +153,7 @@ public final class ArenaManager {
             return arena.anchor().clone();
         }
 
-        Location picked = spawnpointSelector.pickLeastCrowded(
+        var picked = spawnpointSelector.pickLeastCrowded(
                 spawns,
                 Bukkit.getOnlinePlayers(),
                 10

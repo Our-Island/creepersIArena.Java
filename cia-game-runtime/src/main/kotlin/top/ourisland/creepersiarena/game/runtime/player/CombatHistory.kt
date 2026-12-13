@@ -2,7 +2,6 @@ package top.ourisland.creepersiarena.game.runtime.player
 
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId
 import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel
-import top.ourisland.creepersiarena.api.game.death.StandardDeathCauses
 import top.ourisland.creepersiarena.game.api.GameEffect
 import top.ourisland.creepersiarena.game.api.Participation
 
@@ -71,16 +70,7 @@ class CombatHistory internal constructor(
         val damage = hits[victim]?.damage
         val killer = (damage?.attacker ?: event.fallback)
                 ?.takeUnless { it == victim }
-        val cause = when (event.cause) {
-            null,
-            StandardDeathCauses.GENERIC,
-            StandardDeathCauses.DIRECT_HIT ->
-                damage?.cause
-                    ?: event.cause
-                    ?: StandardDeathCauses.GENERIC
-
-            else -> event.cause
-        }
+        val cause = CombatRules.cause(event.cause, damage?.cause)
 
         val friendly = damage?.friendlyFire == true
         if (!streaksEnabled) {
@@ -108,20 +98,7 @@ class CombatHistory internal constructor(
             else -> streak(killer) + 1
         }
         val ended = streak(victim)
-        val label = when (count) {
-            0 -> DeathMessageLabel.SUICIDE
-            1 -> when {
-                ended >= 3 -> DeathMessageLabel.SHUTDOWN
-                else -> DeathMessageLabel.FIRST_BLOOD
-            }
-
-            2 -> DeathMessageLabel.DOUBLE_KILL
-            3 -> DeathMessageLabel.TRIPLE_KILL
-            4 -> DeathMessageLabel.QUADRA_KILL
-            5 -> DeathMessageLabel.PENTA_KILL
-            in 6..8 -> DeathMessageLabel.ACE_ELITE
-            else -> DeathMessageLabel.GODLIKE
-        }
+        val label = CombatRules.label(count, ended)
         val next = (streaks - victim).toMutableMap()
         if (killer != null) next[killer] = Streak(count, tick)
         return CombatHistory(
@@ -150,8 +127,8 @@ class CombatHistory internal constructor(
         (tick + 20).let { tick ->
             CombatHistory(
                 tick,
-                hits.filterValues { tick - it.tick <= 600 },
-                streaks.filterValues { tick - it.tick <= 1200 }
+                hits.filterValues { tick - it.tick <= CombatRules.HIT_WINDOW },
+                streaks.filterValues { tick - it.tick <= CombatRules.STREAK_WINDOW }
             )
         }
 

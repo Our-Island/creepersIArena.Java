@@ -32,7 +32,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
     private final Logger logger;
     private final GlobalConfig.Database config;
     private final DatabaseNames names;
-    private final ThreadPoolExecutor executor;
+    private final DatabaseWorkers workers;
     private final String jdbcUrl;
     private final Properties properties;
     private final DataSource dataSource;
@@ -49,7 +49,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
                 ? GlobalConfig.Database.Companion.defaults()
                 : config;
         this.names = new DatabaseNames(this.config.tablePrefix());
-        this.executor = DatabaseWorkers.create(
+        this.workers = new DatabaseWorkers(
                 this.config.executorThreads(),
                 this.config.executorQueueSize()
         );
@@ -74,7 +74,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
             case H2 -> {
                 var path = resolveFile(config.file());
                 ensureParent(path);
-                String base = "jdbc:h2:file:" + path.toAbsolutePath() + ";DATABASE_TO_UPPER=false";
+                var base = "jdbc:h2:file:" + path.toAbsolutePath() + ";DATABASE_TO_UPPER=false";
                 yield base + semicolonParameters(config.parameters());
             }
         };
@@ -92,7 +92,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     private void loadDriver() {
-        String driver = switch (config.type()) {
+        var driver = switch (config.type()) {
             case MYSQL -> "com.mysql.cj.jdbc.Driver";
             case POSTGRESQL -> "org.postgresql.Driver";
             case SQLITE -> "org.sqlite.JDBC";
@@ -111,10 +111,10 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     private DataSource createHikariDataSource() {
         try {
-            Class<?> configClass = Class.forName("com.zaxxer.hikari.HikariConfig");
-            Object hikariConfig = configClass.getConstructor().newInstance();
+            var configClass = Class.forName("com.zaxxer.hikari.HikariConfig");
+            var hikariConfig = configClass.getConstructor().newInstance();
 
-            int poolSize = config.type() == DatabaseType.SQLITE
+            var poolSize = config.type() == DatabaseType.SQLITE
                     ? 1
                     : Math.max(1, config.poolSize());
 
@@ -137,7 +137,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
             );
             invoke(configClass, hikariConfig, "setAutoCommit", boolean.class, true);
 
-            for (String key : properties.stringPropertyNames()) {
+            for (var key : properties.stringPropertyNames()) {
                 invoke(
                         configClass,
                         hikariConfig,
@@ -149,8 +149,8 @@ public final class JdbcDatabaseService implements IDatabaseService {
                 );
             }
 
-            Class<?> dsClass = Class.forName("com.zaxxer.hikari.HikariDataSource");
-            Constructor<?> ctor = dsClass.getConstructor(configClass);
+            var dsClass = Class.forName("com.zaxxer.hikari.HikariDataSource");
+            var ctor = dsClass.getConstructor(configClass);
 
             return (DataSource) ctor.newInstance(hikariConfig);
         } catch (Throwable t) {
@@ -179,7 +179,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     private Path resolveFile(String raw) {
-        String file = raw == null || raw.isBlank()
+        var file = raw == null || raw.isBlank()
                 ? "database/creepersiarena.db"
                 : raw.trim();
 
@@ -224,7 +224,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
             Class<?> argType,
             Object value
     ) throws Exception {
-        Method m = type.getMethod(method, argType);
+        var m = type.getMethod(method, argType);
         m.invoke(target, value);
     }
 
@@ -237,7 +237,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
             Object first,
             Object second
     ) throws Exception {
-        Method m = type.getMethod(method, firstType, secondType);
+        var m = type.getMethod(method, firstType, secondType);
         m.invoke(target, first, second);
     }
 
@@ -266,26 +266,26 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     @Override
     public <T> CompletableFuture<T> read(IDatabaseWork<T> work) {
-        return CompletableFuture.supplyAsync(() -> runConnectionWork(work), executor);
+        return workers.read(() -> runConnectionWork(work));
     }
 
     @Override
     public <T> CompletableFuture<T> write(IDatabaseWork<T> work) {
-        return CompletableFuture.supplyAsync(() -> runConnectionWork(work), executor);
+        return workers.write(() -> runConnectionWork(work));
     }
 
     @Override
     public <T> CompletableFuture<T> transaction(IDatabaseWork<T> work) {
-        return CompletableFuture.supplyAsync(() -> runTransactionWork(work), executor);
+        return workers.write(() -> runTransactionWork(work));
     }
 
-    private <T> T runTransactionWork(IDatabaseWork<T> work) {
+    public <T> T runTransactionWork(IDatabaseWork<T> work) {
         try (var connection = connection()) {
-            boolean autoCommit = connection.getAutoCommit();
+            var autoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
 
             try {
-                T out = work.run(connection);
+                var out = work.run(connection);
                 connection.commit();
                 return out;
             } catch (Throwable t) {
@@ -313,8 +313,17 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     public @NonNull Connection connection() throws SQLException {
         var connection = dataSource.getConnection();
-        configureConnection(connection);
-        return connection;
+        try {
+            configureConnection(connection);
+            return connection;
+        } catch (SQLException failure) {
+            try {
+                connection.close();
+            } catch (SQLException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     private void configureConnection(Connection connection) throws SQLException {
@@ -335,7 +344,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     public <T> CompletableFuture<T> supplyAsync(SqlSupplier<T> supplier) {
-        return CompletableFuture.supplyAsync(() -> getUnchecked(supplier), executor);
+        return workers.read(() -> getUnchecked(supplier));
     }
 
     private <T> T getUnchecked(SqlSupplier<T> supplier) {
@@ -358,7 +367,10 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     public CompletableFuture<Void> runAsync(SqlRunnable runnable) {
-        return CompletableFuture.runAsync(() -> runUnchecked(runnable), executor);
+        return workers.write(() -> {
+            runUnchecked(runnable);
+            return null;
+        });
     }
 
     private void runUnchecked(SqlRunnable runnable) {
@@ -371,17 +383,7 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     public void shutdown() {
         ready(false);
-        executor.shutdown();
-
-        try {
-            if (!executor.awaitTermination(30L, TimeUnit.SECONDS)) {
-                executor.shutdownNow();
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            executor.shutdownNow();
-        }
-
+        workers.close();
         closeDataSource();
     }
 

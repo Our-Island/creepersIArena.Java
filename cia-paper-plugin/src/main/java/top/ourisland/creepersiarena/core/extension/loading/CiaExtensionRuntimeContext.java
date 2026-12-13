@@ -20,7 +20,7 @@ import top.ourisland.creepersiarena.core.database.DatabaseMigrationRegistry;
 import top.ourisland.creepersiarena.core.economy.CurrencyRegistry;
 import top.ourisland.creepersiarena.core.economy.cosmetic.CosmeticRegistry;
 import top.ourisland.creepersiarena.core.economy.store.StoreRegistry;
-import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.core.game.ModeRegistry;
 import top.ourisland.creepersiarena.core.game.death.DeathResolutionRegistry;
 import top.ourisland.creepersiarena.core.game.mutation.MutationRegistry;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
@@ -122,7 +122,7 @@ public final class CiaExtensionRuntimeContext extends ManagedExtensionContext {
 
         clearOwner(rt.getService(JobManager.class), manager -> manager.clearOwner(owner()));
         clearOwner(rt.getService(SkillRegistry.class), registry -> registry.clearOwner(owner()));
-        clearOwner(rt.getService(GameManager.class), manager -> manager.clearOwner(owner()));
+        clearOwner(rt.getService(ModeRegistry.class), manager -> manager.clearOwner(owner()));
         clearOwner(rt.getService(AbilityService.class), service -> service.clearOwner(owner()));
         clearOwner(rt.getService(CurrencyRegistry.class), registry -> registry.clearOwner(owner()));
         clearOwner(rt.getService(CosmeticRegistry.class), registry -> registry.clearOwner(owner()));
@@ -366,7 +366,7 @@ public final class CiaExtensionRuntimeContext extends ManagedExtensionContext {
 
         var gm = rt == null
                 ? null
-                : rt.getService(GameManager.class);
+                : rt.getService(ModeRegistry.class);
         if (gm != null) {
             gm.registerMode(owner(), mode);
         }
@@ -429,7 +429,7 @@ public final class CiaExtensionRuntimeContext extends ManagedExtensionContext {
                 : rt.getService(SkillRegistry.class);
         var gameManager = rt == null
                 ? null
-                : rt.getService(GameManager.class);
+                : rt.getService(ModeRegistry.class);
 
         catalog.validateComponents(owner(), jobs, skills, modes);
         if (jobManager != null) {
