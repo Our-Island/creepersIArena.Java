@@ -16,19 +16,21 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Reads {@code cia-extension.yml} metadata from CIA extension jars.
  * <p>
- * This reader deliberately stops at descriptor parsing and validation. It does not create class loaders, instantiate
- * the extension main class or call extension lifecycle methods.
+ * This reader deliberately stops at descriptor parsing and validation. It does not create class
+ * loaders, instantiate the extension main class or call extension lifecycle methods.
  */
 public final class CiaExtensionDescriptorReader {
 
     private static final Pattern
             EXTENSION_ID_PATTERN = Pattern.compile("[a-z0-9_.-]+"),
             KEY_VALUE_PATTERN = Pattern.compile("^([^:]+):(.*)$"),
-            JAVA_CLASS_PATTERN = Pattern.compile("[A-Za-z_$][A-Za-z\\d_$]*(\\.[A-Za-z_$][A-Za-z\\d_$]*)+");
+            JAVA_CLASS_PATTERN = Pattern.compile(
+                    "[A-Za-z_$][A-Za-z\\d_$]*(\\.[A-Za-z_$][A-Za-z\\d_$]*)+");
     private static final Set<String> ROOT_KEYS = Set.of(
             "id",
             "namespace",
@@ -49,7 +51,8 @@ public final class CiaExtensionDescriptorReader {
      *
      * @return parsed descriptor
      */
-    public CiaExtensionDescriptor read(@lombok.NonNull Path jarPath) {
+    public CiaExtensionDescriptor read(@NonNull Path jarPath) {
+        Objects.requireNonNull(jarPath, "jarPath is marked non-null but is null");
         if (!Files.isRegularFile(jarPath)) {
             throw new CiaExtensionDescriptorException("Extension jar does not exist: " + jarPath);
         }
@@ -66,7 +69,10 @@ public final class CiaExtensionDescriptorReader {
                 return read(input, jarPath + "!" + CiaExtensionDescriptor.DESCRIPTOR_ENTRY);
             }
         } catch (IOException ex) {
-            throw new CiaExtensionDescriptorException("Failed to read extension descriptor from " + jarPath, ex);
+            throw new CiaExtensionDescriptorException(
+                    "Failed to read extension descriptor from " + jarPath,
+                    ex
+            );
         }
     }
 
@@ -79,9 +85,10 @@ public final class CiaExtensionDescriptorReader {
      * @return parsed descriptor
      */
     public CiaExtensionDescriptor read(
-            @lombok.NonNull InputStream input,
+            @NonNull InputStream input,
             String sourceName
     ) {
+        Objects.requireNonNull(input, "input is marked non-null but is null");
         var source = sourceName == null || sourceName.isBlank()
                 ? CiaExtensionDescriptor.DESCRIPTOR_ENTRY
                 : sourceName;
@@ -90,7 +97,10 @@ public final class CiaExtensionDescriptorReader {
             var raw = parse(input, source);
             return toDescriptor(raw, source);
         } catch (IOException ex) {
-            throw new CiaExtensionDescriptorException("Failed to read extension descriptor from " + source, ex);
+            throw new CiaExtensionDescriptorException(
+                    "Failed to read extension descriptor from " + source,
+                    ex
+            );
         }
     }
 
@@ -99,7 +109,12 @@ public final class CiaExtensionDescriptorReader {
         var section = "";
         var dependencySection = "";
 
-        try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+        try (
+                var reader = new BufferedReader(new InputStreamReader(
+                        input,
+                        StandardCharsets.UTF_8
+                ))
+        ) {
             String line;
             var lineNumber = 0;
             while ((line = reader.readLine()) != null) {
@@ -121,12 +136,18 @@ public final class CiaExtensionDescriptorReader {
 
                     if ("authors".equals(section)) {
                         raw.authors.add(item);
-                    } else if ("dependencies".equals(section) && "required".equals(dependencySection)) {
+                    } else if ("dependencies".equals(section)
+                            && "required".equals(dependencySection)) {
                         raw.requiredDependencies.add(item);
-                    } else if ("dependencies".equals(section) && "optional".equals(dependencySection)) {
+                    } else if ("dependencies".equals(section)
+                            && "optional".equals(dependencySection)) {
                         raw.optionalDependencies.add(item);
                     } else {
-                        throw invalid(source, lineNumber, "List item is not inside a supported list");
+                        throw invalid(
+                                source,
+                                lineNumber,
+                                "List item is not inside a supported list"
+                        );
                     }
                     continue;
                 }
@@ -144,11 +165,22 @@ public final class CiaExtensionDescriptorReader {
                     dependencySection = "";
 
                     switch (key) {
-                        case "id", "namespace", "name", "version", "main", "api-version", "cia-version" ->
-                                raw.scalars.put(key, requiredInlineValue(value, source, lineNumber, key));
-                        case "authors" -> raw.authors.addAll(parseInlineList(value, source, lineNumber, key));
-                        case "dependencies", "load" -> requireEmptyOrMap(value, source, lineNumber, key);
-                        default -> throw invalid(source, lineNumber, "Unsupported root key: " + key);
+                        case "id",
+                             "namespace",
+                             "name",
+                             "version",
+                             "main",
+                             "api-version",
+                             "cia-version" -> raw.scalars.put(
+                                key,
+                                requiredInlineValue(value, source, lineNumber, key)
+                        );
+                        case "authors" ->
+                                raw.authors.addAll(parseInlineList(value, source, lineNumber, key));
+                        case "dependencies", "load" ->
+                                requireEmptyOrMap(value, source, lineNumber, key);
+                        default ->
+                                throw invalid(source, lineNumber, "Unsupported root key: " + key);
                     }
                     continue;
                 }
@@ -156,7 +188,11 @@ public final class CiaExtensionDescriptorReader {
                 switch (section) {
                     case "dependencies" -> {
                         if (indent < 2) {
-                            throw invalid(source, lineNumber, "dependencies children must be indented");
+                            throw invalid(
+                                    source,
+                                    lineNumber,
+                                    "dependencies children must be indented"
+                            );
                         }
 
                         if (!"required".equals(key) && !"optional".equals(key)) {
@@ -181,11 +217,17 @@ public final class CiaExtensionDescriptorReader {
                             throw invalid(source, lineNumber, "Unsupported load key: " + key);
                         }
 
-                        raw.scalars.put("load.order", requiredInlineValue(value, source, lineNumber, key));
+                        raw.scalars.put(
+                                "load.order",
+                                requiredInlineValue(value, source, lineNumber, key)
+                        );
                         continue;
                     }
-                    case "authors" ->
-                            throw invalid(source, lineNumber, "authors must use list items or an inline list");
+                    case "authors" -> throw invalid(
+                            source,
+                            lineNumber,
+                            "authors must use list items or an inline list"
+                    );
                 }
 
                 throw invalid(source, lineNumber, "Unexpected nested key under " + section);
@@ -203,7 +245,12 @@ public final class CiaExtensionDescriptorReader {
         var main = requireScalar(raw, source, "main");
         var apiVersion = parseApiVersion(requireScalar(raw, source, "api-version"), source);
         var ciaVersion = requireScalar(raw, source, "cia-version");
-        var loadOrder = parseLoadOrder(raw.scalars.getOrDefault("load.order", CiaExtensionLoadOrder.NORMAL.name()), source);
+        var loadOrder = parseLoadOrder(
+                raw.scalars.getOrDefault(
+                        "load.order",
+                        CiaExtensionLoadOrder.NORMAL.name()
+                ), source
+        );
 
         validateExtensionId(id, source, "id");
         validateMainClass(main, source);
@@ -222,10 +269,14 @@ public final class CiaExtensionDescriptorReader {
         try {
             parsedNamespace = CiaNamespace.parse(namespace);
         } catch (IllegalArgumentException exception) {
-            throw new CiaExtensionDescriptorException(source + ": invalid namespace: " + namespace, exception);
+            throw new CiaExtensionDescriptorException(
+                    source + ": invalid namespace: " + namespace,
+                    exception
+            );
         }
         if ("core".equals(namespace) || "minecraft".equals(namespace)) {
-            throw new CiaExtensionDescriptorException(source + ": reserved namespace: " + namespace);
+            throw new CiaExtensionDescriptorException(
+                    source + ": reserved namespace: " + namespace);
         }
 
         return new CiaExtensionDescriptor(
@@ -385,7 +436,10 @@ public final class CiaExtensionDescriptorReader {
             }
             return value;
         } catch (NumberFormatException ex) {
-            throw new CiaExtensionDescriptorException(source + ": api-version must be a positive integer", ex);
+            throw new CiaExtensionDescriptorException(
+                    source + ": api-version must be a positive integer",
+                    ex
+            );
         }
     }
 
@@ -393,12 +447,16 @@ public final class CiaExtensionDescriptorReader {
         try {
             return CiaExtensionLoadOrder.parse(raw);
         } catch (IllegalArgumentException ex) {
-            var allowed = String.join(", ",
+            var allowed = String.join(
+                    ", ",
                     CiaExtensionLoadOrder.EARLY.name(),
                     CiaExtensionLoadOrder.NORMAL.name(),
                     CiaExtensionLoadOrder.LATE.name()
             );
-            throw new CiaExtensionDescriptorException(source + ": load.order must be one of " + allowed, ex);
+            throw new CiaExtensionDescriptorException(
+                    source + ": load.order must be one of " + allowed,
+                    ex
+            );
         }
     }
 
@@ -416,7 +474,8 @@ public final class CiaExtensionDescriptorReader {
 
     private static void validateMainClass(String main, String source) {
         if (!JAVA_CLASS_PATTERN.matcher(main).matches()) {
-            throw new CiaExtensionDescriptorException(source + ": main must be a fully-qualified Java class name");
+            throw new CiaExtensionDescriptorException(
+                    source + ": main must be a fully-qualified Java class name");
         }
     }
 

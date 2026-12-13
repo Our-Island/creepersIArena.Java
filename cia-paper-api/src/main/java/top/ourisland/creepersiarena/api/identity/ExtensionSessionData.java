@@ -1,22 +1,24 @@
 package top.ourisland.creepersiarena.api.identity;
 
-import lombok.AccessLevel;
-import lombok.Getter;
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Owner-bound scope for extension session data keys and cleanup.
  * <p>
- * Every scope carries an opaque identity token. Creating another scope from the same owner capability cannot collide
- * with or clear keys issued by this scope. Runtime contexts cache one scope for their complete lifetime.
+ * Every scope carries an opaque identity token. Creating another scope from the same owner
+ * capability cannot collide with or clear keys issued by this scope. Runtime contexts cache one
+ * scope for their complete lifetime.
  */
 public final class ExtensionSessionData {
 
-    @Getter private final RegistrationOwner owner;
-    @Getter(AccessLevel.PACKAGE) private final Object token = new Object();
+    private final RegistrationOwner owner;
+    private final Object token = new Object();
 
-    public ExtensionSessionData(@lombok.NonNull RegistrationOwner owner) {
+    public ExtensionSessionData(@NonNull RegistrationOwner owner) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
         this.owner = owner;
     }
 
@@ -33,6 +35,14 @@ public final class ExtensionSessionData {
 
     public boolean owns(@NonNull SessionDataKey<?> key) {
         return key.scopeToken() == token;
+    }
+
+    public RegistrationOwner owner() {
+        return owner;
+    }
+
+    Object token() {
+        return token;
     }
 
 }

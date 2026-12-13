@@ -1,16 +1,22 @@
 package top.ourisland.creepersiarena.api.economy;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Domain-specific globally namespaced resource identifier.
  */
 public record CurrencyId(
-        @lombok.NonNull CiaKey key
+        @NonNull CiaKey key
 ) implements CiaResourceId {
+
+    public CurrencyId {
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+    }
 
     public static @NonNull CurrencyId parse(String raw) {
         return new CurrencyId(CiaKey.parse(raw));

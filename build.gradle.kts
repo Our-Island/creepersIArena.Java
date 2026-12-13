@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.plugin.lombok) apply false
     alias(libs.plugins.run.paper) apply false
 }
 
@@ -106,7 +105,12 @@ subprojects {
                     val denied = buildList {
                         add("project :cia-paper-")
                         add("io.papermc.paper:")
-                        if (module in setOf("game-api", "extension-api", "example-extension-java")) {
+                        if (module in setOf(
+                                "game-api",
+                                "extension-api",
+                                "example-extension-java"
+                            )
+                        ) {
                             add("org.jetbrains.kotlinx:kotlinx-coroutines")
                         }
                     }

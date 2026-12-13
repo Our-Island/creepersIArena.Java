@@ -8,15 +8,18 @@ import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.player.PlayerState;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Respawn countdown ticker.
  *
  * <p>Important: this service ONLY manages countdown + callback.
- * It must NOT directly call transitions / change player stage. That is handled by {@code GameFlow}.</p>
+ * It must NOT directly call transitions / change player stage. That is handled by
+ * {@code GameFlow}.</p>
  */
 public final class RespawnService {
 
@@ -27,9 +30,11 @@ public final class RespawnService {
     private Consumer<Player> callback;
 
     public RespawnService(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
         this.log = log;
         this.store = store;
     }
@@ -39,17 +44,23 @@ public final class RespawnService {
     }
 
     public void startOrReset(Player p, int seconds) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         PlayerSession s = store.get(p);
-        if (s == null) return;
+        if (s == null) {
+            return;
+        }
 
         int sec = Math.max(0, seconds);
         s.respawnSecondsRemaining(sec);
 
         if (sec == 0) {
             ticking.remove(p.getUniqueId());
-            if (callback != null) callback.accept(p);
+            if (callback != null) {
+                callback.accept(p);
+            }
             return;
         }
 
@@ -58,7 +69,9 @@ public final class RespawnService {
     }
 
     public void cancel(Player p) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         ticking.remove(p.getUniqueId());
 
@@ -76,7 +89,9 @@ public final class RespawnService {
      * Called by the global 1-second ticker (see GameTickModule -> GameFlow.tick1s()).
      */
     public void tick1s() {
-        if (ticking.isEmpty()) return;
+        if (ticking.isEmpty()) {
+            return;
+        }
 
         // Copy to avoid CME when callback changes state or cancels.
         UUID[] uuids = ticking.toArray(UUID[]::new);

@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.jspecify.annotations.Nullable;
 import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.JobId;
@@ -13,6 +12,9 @@ import top.ourisland.creepersiarena.core.utils.I18n;
 import top.ourisland.creepersiarena.core.utils.LangKeyResolver;
 
 import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public final class LobbyItemFactory {
 
@@ -20,21 +22,27 @@ public final class LobbyItemFactory {
     private final JobManager jobs;
 
     public LobbyItemFactory(
-            @lombok.NonNull LobbyItemCodec codec,
-            @lombok.NonNull JobManager jobs
+            @NonNull LobbyItemCodec codec,
+            @NonNull JobManager jobs
     ) {
+        Objects.requireNonNull(codec, "codec is marked non-null but is null");
+        Objects.requireNonNull(jobs, "jobs is marked non-null but is null");
         this.codec = codec;
         this.jobs = jobs;
     }
 
     public @Nullable ItemStack jobSelectButton(
-            @lombok.NonNull JobId jobId,
-            @lombok.NonNull PlayerSession s
+            @NonNull JobId jobId,
+            @NonNull PlayerSession s
     ) {
+        Objects.requireNonNull(jobId, "jobId is marked non-null but is null");
+        Objects.requireNonNull(s, "s is marked non-null but is null");
         boolean selected = s.selectedJob() != null && s.selectedJob().equals(jobId);
 
         var job = jobs.getJob(jobId);
-        if (job == null) return null;
+        if (job == null) {
+            return null;
+        }
 
         var item = job.display().clone();
         item.setAmount(1);
@@ -63,9 +71,13 @@ public final class LobbyItemFactory {
             String fallback
     ) {
         var key = LangKeyResolver.jobName(jid);
-        if (I18n.has(key)) return I18n.langNP(key);
+        if (I18n.has(key)) {
+            return I18n.langNP(key);
+        }
         var itemName = meta.displayName();
-        return itemName != null ? itemName : Component.text(fallback);
+        return itemName != null
+                ? itemName
+                : Component.text(fallback);
     }
 
     public ItemStack jobPageNextButton(int nextPage) {
@@ -83,7 +95,9 @@ public final class LobbyItemFactory {
         var it = new ItemStack(teamMaterial(team, selectableTeams));
         var meta = it.getItemMeta();
 
-        var label = team == null ? "随机分队" : team.value();
+        var label = team == null
+                ? "随机分队"
+                : team.value();
         meta.displayName(Component.text("切换队伍"));
         meta.lore(List.of(
                 Component.text("当前: " + label),
@@ -97,7 +111,9 @@ public final class LobbyItemFactory {
     }
 
     private Material teamMaterial(@Nullable TeamId team, List<TeamId> selectableTeams) {
-        if (team == null) return Material.WHITE_WOOL;
+        if (team == null) {
+            return Material.WHITE_WOOL;
+        }
         return switch (team.value()) {
             case "red" -> Material.RED_WOOL;
             case "blue" -> Material.LIGHT_BLUE_WOOL;
@@ -119,7 +135,9 @@ public final class LobbyItemFactory {
                         Material.WHITE_WOOL,
                         Material.BLACK_WOOL
                 };
-                yield index < 0 ? Material.WHITE_WOOL : colors[index % colors.length];
+                yield index < 0
+                        ? Material.WHITE_WOOL
+                        : colors[index % colors.length];
             }
         };
     }

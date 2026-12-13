@@ -5,7 +5,7 @@ import top.ourisland.creepersiarena.api.economy.store.StoreId
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId
 import top.ourisland.creepersiarena.api.game.GameSession
 import top.ourisland.creepersiarena.api.game.mode.GameRuntime
-import top.ourisland.creepersiarena.api.game.mode.IModeTimeline
+import top.ourisland.creepersiarena.api.game.mode.ModeLogic
 import top.ourisland.creepersiarena.api.game.player.PlayerSession
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.job.IJob
@@ -19,7 +19,7 @@ interface ActiveGameView {
 
     fun runtime(): GameRuntime?
 
-    fun timeline(): IModeTimeline?
+    fun <T : ModeLogic.Events> events(type: Class<T>): T?
 
 }
 

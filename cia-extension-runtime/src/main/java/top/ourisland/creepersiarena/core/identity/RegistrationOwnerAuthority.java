@@ -1,16 +1,19 @@
 package top.ourisland.creepersiarena.core.identity;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+
 /**
  * Core-runtime authority that issues opaque {@link RegistrationOwner} capabilities.
  * <p>
- * This class is supplied by {@code cia-extension-runtime}, not by the public API artifact. Calls are accepted only from classes
- * loaded by the core plugin class loader, preventing an extension class loader from using this internal bridge even
- * when it deliberately adds {@code cia-core} to its compile classpath.
+ * This class is supplied by {@code cia-extension-runtime}, not by the public API artifact. Calls
+ * are accepted only from classes loaded by the core plugin class loader, preventing an extension
+ * class loader from using this internal bridge even when it deliberately adds {@code cia-core} to
+ * its compile classpath.
  */
 public final class RegistrationOwnerAuthority {
 
@@ -37,7 +40,8 @@ public final class RegistrationOwnerAuthority {
                 .orElseThrow());
         if (caller.getClassLoader() != RegistrationOwnerAuthority.class.getClassLoader()
                 || !caller.getName().startsWith(CORE_PACKAGE_PREFIX)) {
-            throw new SecurityException("Registration owners can only be issued by the CIA core runtime");
+            throw new SecurityException(
+                    "Registration owners can only be issued by the CIA core runtime");
         }
     }
 
@@ -55,7 +59,8 @@ public final class RegistrationOwnerAuthority {
         return new RuntimeRegistrationOwner(extensionId, namespace);
     }
 
-    static void requireRuntimeIssued(@lombok.NonNull RegistrationOwner owner) {
+    static void requireRuntimeIssued(@NonNull RegistrationOwner owner) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
         if (!(owner instanceof RuntimeRegistrationOwner)) {
             throw new SecurityException("Registration owner was not issued by the CIA core runtime");
         }

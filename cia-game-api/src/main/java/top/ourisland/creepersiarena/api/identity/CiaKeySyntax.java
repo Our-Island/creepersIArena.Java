@@ -1,14 +1,14 @@
 package top.ourisland.creepersiarena.api.identity;
 
-import org.jspecify.annotations.NonNull;
-
+import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Single platform-independent syntax authority for serialized CIA resource identifiers.
  * <p>
- * Runtime identity types and compile-time annotation processing both delegate to this class so the accepted
- * {@code namespace:path} grammar cannot drift between the two boundaries.
+ * Runtime identity types and compile-time annotation processing both delegate to this class so the
+ * accepted {@code namespace:path} grammar cannot drift between the two boundaries.
  */
 public final class CiaKeySyntax {
 
@@ -19,7 +19,8 @@ public final class CiaKeySyntax {
     private CiaKeySyntax() {
     }
 
-    public static @NonNull Parsed parse(@lombok.NonNull String raw) {
+    public static @NonNull Parsed parse(@NonNull String raw) {
+        Objects.requireNonNull(raw, "raw is marked non-null but is null");
         var separator = raw.indexOf(':');
         if (separator <= 0
                 || separator != raw.lastIndexOf(':')
@@ -34,13 +35,15 @@ public final class CiaKeySyntax {
         return new Parsed(namespace, path);
     }
 
-    public static void requireNamespace(@lombok.NonNull String value) {
+    public static void requireNamespace(@NonNull String value) {
+        Objects.requireNonNull(value, "value is marked non-null but is null");
         if (!NAMESPACE.matcher(value).matches()) {
             throw new IllegalArgumentException("Invalid CIA namespace: " + value);
         }
     }
 
-    public static void requirePath(@lombok.NonNull String value) {
+    public static void requirePath(@NonNull String value) {
+        Objects.requireNonNull(value, "value is marked non-null but is null");
         if (!PATH.matcher(value).matches()) {
             throw new IllegalArgumentException("Invalid CIA resource path: " + value);
         }

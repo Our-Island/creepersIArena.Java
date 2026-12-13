@@ -7,6 +7,8 @@ import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 
 import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
 
@@ -14,7 +16,8 @@ public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
     private final OwnedRegistry<DeathMessageProviderId, IDeathMessageProvider> messageProviders;
     private final OwnedRegistry<DeathCleanupParticipantId, IDeathCleanupParticipant> cleanupParticipants;
 
-    public DeathResolutionRegistry(@lombok.NonNull NamespaceRegistry namespaces) {
+    public DeathResolutionRegistry(@NonNull NamespaceRegistry namespaces) {
+        Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
         this.resolvers = new OwnedRegistry<>(namespaces);
         this.messageProviders = new OwnedRegistry<>(namespaces);
         this.cleanupParticipants = new OwnedRegistry<>(namespaces);
@@ -24,8 +27,9 @@ public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
     public void registerResolver(
             RegistrationOwner owner,
             DeathResolverId id,
-            @lombok.NonNull IDeathCauseResolver resolver
+            @NonNull IDeathCauseResolver resolver
     ) {
+        Objects.requireNonNull(resolver, "resolver is marked non-null but is null");
         resolvers.register(owner, id, resolver);
     }
 
@@ -33,8 +37,9 @@ public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
     public void registerMessageProvider(
             RegistrationOwner owner,
             DeathMessageProviderId id,
-            @lombok.NonNull IDeathMessageProvider provider
+            @NonNull IDeathMessageProvider provider
     ) {
+        Objects.requireNonNull(provider, "provider is marked non-null but is null");
         messageProviders.register(owner, id, provider);
     }
 
@@ -42,8 +47,9 @@ public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
     public void registerCleanupParticipant(
             RegistrationOwner owner,
             DeathCleanupParticipantId id,
-            @lombok.NonNull IDeathCleanupParticipant participant
+            @NonNull IDeathCleanupParticipant participant
     ) {
+        Objects.requireNonNull(participant, "participant is marked non-null but is null");
         cleanupParticipants.register(owner, id, participant);
     }
 
@@ -59,7 +65,8 @@ public final class DeathResolutionRegistry implements IDeathResolutionRegistry {
         return cleanupParticipants.entries();
     }
 
-    public void clearOwner(@lombok.NonNull RegistrationOwner owner) {
+    public void clearOwner(@NonNull RegistrationOwner owner) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
         resolvers.clearOwner(owner);
         messageProviders.clearOwner(owner);
         cleanupParticipants.clearOwner(owner);

@@ -1,38 +1,41 @@
 package top.ourisland.creepersiarena.api.identity;
 
-import lombok.AccessLevel;
-import lombok.Getter;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Typed key issued by one {@link ExtensionSessionData} scope.
  * <p>
- * Equality includes the scope's opaque token. A caller cannot forge a colliding key by creating another scope from the
- * same runtime-issued {@link RegistrationOwner}.
+ * Equality includes the scope's opaque token. A caller cannot forge a colliding key by creating
+ * another scope from the same runtime-issued {@link RegistrationOwner}.
  */
 public final class SessionDataKey<T> implements CiaResourceId {
 
-    @Getter(value = AccessLevel.PACKAGE)
     private final Object scopeToken;
-    @Getter
     private final RegistrationOwner owner;
-    @Getter(onMethod_ = {@Override})
     private final CiaKey key;
-    @Getter
     private final Class<T> type;
 
     SessionDataKey(
-            @lombok.NonNull ExtensionSessionData scope,
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull CiaKey key,
-            @lombok.NonNull Class<T> type
+            @NonNull ExtensionSessionData scope,
+            @NonNull RegistrationOwner owner,
+            @NonNull CiaKey key,
+            @NonNull Class<T> type
     ) {
+        Objects.requireNonNull(scope, "scope is marked non-null but is null");
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+        Objects.requireNonNull(type, "type is marked non-null but is null");
         this.scopeToken = scope.token();
         this.owner = owner;
         this.key = key;
         this.type = type;
         if (!owner.namespace().equals(key.namespace())) {
             throw new IllegalArgumentException(
-                    "Session data key namespace %s is not owned by %s".formatted(key.namespace(), owner)
+                    "Session data key namespace %s is not owned by %s".formatted(
+                            key.namespace(),
+                            owner
+                    )
             );
         }
     }
@@ -47,14 +50,33 @@ public final class SessionDataKey<T> implements CiaResourceId {
 
     @Override
     public boolean equals(Object other) {
-        if (this == other) return true;
-        if (!(other instanceof SessionDataKey<?> that)) return false;
-        return scopeToken == that.scopeToken && key.equals(that.key) && type.equals(that.type);
+        if (this == other) {
+            return true;
+        }
+        return other instanceof SessionDataKey<?> that && scopeToken == that.scopeToken
+                && key.equals(that.key) && type.equals(that.type);
     }
 
     @Override
     public String toString() {
         return "%s<%s>".formatted(key.asString(), type.getName());
+    }
+
+    Object scopeToken() {
+        return scopeToken;
+    }
+
+    public RegistrationOwner owner() {
+        return owner;
+    }
+
+    @Override
+    public CiaKey key() {
+        return key;
+    }
+
+    public Class<T> type() {
+        return type;
     }
 
 }

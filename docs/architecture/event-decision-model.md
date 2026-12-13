@@ -24,11 +24,12 @@ exits, including during reentrant events. A fresh ore at the same location may b
 feedback or removal throws, keep the earlier score, report the failure and exclude the coordinate
 until the next round.
 
-Finish closes admission and defers the winner decision until pending claims have completed. The
-timeline reads the committed count directly. The probe submits observations to the actor to check
-mailbox ordering. A receipt cannot veto or duplicate an already committed score. MiningRoundTest
-races two claimants and separately races a claim with retirement and phase end. It covers replaced
-miners and failure after commitment.
+MiningRound.advance ticks cooldowns, checks the target and closes admission on a terminal tick under
+one lock. StealReducer defers the result until the last claim closes. Each event captures a single
+view containing both the phase and its mining round. The probe submits observations to the actor to
+check mailbox ordering. A receipt cannot veto or duplicate an already committed score.
+MiningRoundTest races two claimants and separately races a claim with retirement and phase end. It
+covers replaced miners and failure after commitment.
 
 ## Running the isolated adapter probe
 
@@ -42,11 +43,12 @@ PaperEventBridge. It dispatches synthetic PvP and break events on two owning reg
 listener checks that the block is already AIR. The probe checks projectile attribution, two
 competing commands for one coordinate, rejection after replacement and entity retirement.
 
-With `-Dcia.probePlayers=true`, connect two test clients on startup. Wait for `PLAYERS READY`
-after both clients have teleported, received messages and passed inventory and position checks.
-Disconnect both and require `OWNERSHIP PASS` after retirement of their pending tasks. Check both
-ownership log lines and inspect the server log for errors. The probe supplies its own game lookup
-and feedback. It does not install the production plugin.
+With `-Dcia.probePlayers=true`, connect exactly two test clients on startup. After the separate
+region checks they meet on one owner for [mode scenarios](mode-parity.md). Require
+`MODE MATRIX PASS`, then wait for `PLAYERS READY` after the lifecycle checks. Disconnect both and
+require `OWNERSHIP PASS` after retirement of their pending tasks. Check both ownership log lines and
+inspect the server log for errors. The probe supplies its own game lookup and feedback. It does not
+install the production plugin.
 
 ### Verification on 26.3
 
@@ -61,8 +63,9 @@ tasks retired. PvP and break events were synthetic. The host registered ordinary
 their original priorities and cancellation flags. Each simulated mining attempt reentered the
 handler on the same coordinate before removal. The second attempt left the block intact. The two
 connected players exercised a pre-cancelled event, blue mining, defending and cooldown rejection.
-Only one point was awarded. This isolates mining from production match setup and does not certify
-the full plugin on Folia.
+Only one point was awarded in that round. The subsequent mode scenarios use separate rounds and the
+production Battle and Steal listeners. Full plugin support on Folia still requires the production
+integration gate.
 
 ## Player event verification
 

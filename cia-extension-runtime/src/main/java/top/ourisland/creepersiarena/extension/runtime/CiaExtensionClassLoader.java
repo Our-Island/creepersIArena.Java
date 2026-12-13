@@ -4,7 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
-import lombok.NonNull;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 public final class CiaExtensionClassLoader extends URLClassLoader {
 
@@ -13,10 +14,12 @@ public final class CiaExtensionClassLoader extends URLClassLoader {
     }
 
     public CiaExtensionClassLoader(
-            @NonNull URL[] urls,
+            URL @NonNull [] urls,
             @NonNull ClassLoader parent
     ) {
         super(urls, parent);
+        Objects.requireNonNull(urls, "urls is marked non-null but is null");
+        Objects.requireNonNull(parent, "parent is marked non-null but is null");
     }
 
     /**

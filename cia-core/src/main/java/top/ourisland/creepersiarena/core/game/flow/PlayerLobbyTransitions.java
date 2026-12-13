@@ -9,7 +9,9 @@ import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 
+import java.util.Objects;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Internal component: lobby UI behaviours (job/team/page/kit refresh).
@@ -25,12 +27,17 @@ final class PlayerLobbyTransitions {
     private final PlayerModeLobbyHooks lobbyHooks;
 
     PlayerLobbyTransitions(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionFacade sessions,
-            @lombok.NonNull LobbyItemService lobbyItemService,
-            @lombok.NonNull Supplier<GlobalConfig> cfg,
-            @lombok.NonNull PlayerModeLobbyHooks lobbyHooks
+            @NonNull Logger log,
+            @NonNull PlayerSessionFacade sessions,
+            @NonNull LobbyItemService lobbyItemService,
+            @NonNull Supplier<GlobalConfig> cfg,
+            @NonNull PlayerModeLobbyHooks lobbyHooks
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(sessions, "sessions is marked non-null but is null");
+        Objects.requireNonNull(lobbyItemService, "lobbyItemService is marked non-null but is null");
+        Objects.requireNonNull(cfg, "cfg is marked non-null but is null");
+        Objects.requireNonNull(lobbyHooks, "lobbyHooks is marked non-null but is null");
         this.log = log;
         this.sessions = sessions;
         this.lobbyItemService = lobbyItemService;
@@ -40,9 +47,15 @@ final class PlayerLobbyTransitions {
 
     void selectJob(Player player, JobId jobId) {
         var session = sessions.ensureSession(player);
-        if (!allowJobSelection(player, session)) return;
+        if (!allowJobSelection(player, session)) {
+            return;
+        }
         if (!lobbyItemService.hasJobId(jobId)) {
-            log.debug("[Lobby] {} selectJob ignored (disabled/unregistered jobId={})", player.getName(), jobId);
+            log.debug(
+                    "[Lobby] {} selectJob ignored (disabled/unregistered jobId={})",
+                    player.getName(),
+                    jobId
+            );
             return;
         }
         session.selectedJob(jobId);
@@ -57,7 +70,9 @@ final class PlayerLobbyTransitions {
 
     void refreshLobbyKit(Player p) {
         var s = sessions.get(p);
-        if (s == null) return;
+        if (s == null) {
+            return;
+        }
 
         boolean decorated = false;
         switch (s.state()) {
@@ -102,14 +117,18 @@ final class PlayerLobbyTransitions {
 
     void nextJobPage(Player p) {
         var s = sessions.ensureSession(p);
-        if (!lobbyHooks.showJobSelector(p, s)) return;
+        if (!lobbyHooks.showJobSelector(p, s)) {
+            return;
+        }
 
         int per = Math.max(1, cfg.get().ui().lobby().jobsPerPage());
         int jobCount = lobbyItemService.totalJobs();
         int maxPage = Math.max(0, (jobCount - 1) / per);
 
         int next = s.lobbyJobPage() + 1;
-        if (next > maxPage) next = 0;
+        if (next > maxPage) {
+            next = 0;
+        }
 
         s.lobbyJobPage(next);
         refreshLobbyKit(p);
@@ -120,25 +139,45 @@ final class PlayerLobbyTransitions {
     void cycleTeam(Player p) {
         var session = sessions.ensureSession(p);
         var teams = lobbyHooks.selectableTeams(p, session);
-        if (teams.isEmpty()) return;
+        if (teams.isEmpty()) {
+            return;
+        }
 
         var current = session.selectedTeam();
-        int index = current == null ? -1 : teams.indexOf(current);
-        var next = index < 0 ? teams.getFirst() : index + 1 < teams.size() ? teams.get(index + 1) : null;
+        int index = current == null
+                ? -1
+                : teams.indexOf(current);
+        var next = index < 0
+                ? teams.getFirst()
+                : index + 1 < teams.size()
+                        ? teams.get(index + 1)
+                        : null;
         selectTeam(p, next);
     }
 
     boolean selectTeam(Player p, TeamId teamId) {
         var session = sessions.ensureSession(p);
-        if (session.state() != PlayerState.HUB) return false;
+        if (session.state() != PlayerState.HUB) {
+            return false;
+        }
 
         var teams = lobbyHooks.selectableTeams(p, session);
-        if (teams.isEmpty()) return false;
-        if (teamId != null && !teams.contains(teamId)) return false;
+        if (teams.isEmpty()) {
+            return false;
+        }
+        if (teamId != null && !teams.contains(teamId)) {
+            return false;
+        }
 
         session.selectedTeam(teamId);
         refreshLobbyKit(p);
-        log.info("[Lobby] {} team -> {}", p.getName(), teamId == null ? "RANDOM" : teamId);
+        log.info(
+                "[Lobby] {} team -> {}",
+                p.getName(),
+                teamId == null
+                        ? "RANDOM"
+                        : teamId
+        );
         return true;
     }
 

@@ -13,12 +13,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Loads and writes plugin configurations.
- *
- * Notes:
- * - Keeps the fluent getter style used by Lombok in the original Java implementation,
- *   so Java callers can continue using `cfg.globalConfig()` / `cfg.skillConfig()` etc.
- * - Still reads/writes Bukkit [YamlConfiguration].
+ * Loads and writes plugin configurations using Bukkit [YamlConfiguration].
  */
 class ConfigManager(
     private val plugin: JavaPlugin,
@@ -68,7 +63,14 @@ class ConfigManager(
             yml.save(p.toFile())
             true
         } catch (t: Throwable) {
-            logger.warn("[Config] Failed to write {} node={} value={}: {}", filename, node, value, t.message, t)
+            logger.warn(
+                "[Config] Failed to write {} node={} value={}: {}",
+                filename,
+                node,
+                value,
+                t.message,
+                t
+            )
             false
         }
     }
@@ -180,7 +182,10 @@ class ConfigManager(
         try {
             plugin.getResource(filename).use { input: InputStream? ->
                 if (input == null) {
-                    logger.warn("[Config] Default resource {} not found in jar, creating empty file.", filename)
+                    logger.warn(
+                        "[Config] Default resource {} not found in jar, creating empty file.",
+                        filename
+                    )
                     Files.writeString(dest, "# $filename\n")
                     return
                 }

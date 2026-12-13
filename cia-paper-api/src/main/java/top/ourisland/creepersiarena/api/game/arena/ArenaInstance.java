@@ -8,22 +8,32 @@ import top.ourisland.creepersiarena.api.region.Region2D;
 
 import java.util.*;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NonNull;
 
 public record ArenaInstance(
-        @lombok.NonNull ArenaId id,
-        @lombok.NonNull String nameKey,
-        @lombok.NonNull GameModeId type,
-        @lombok.NonNull Location anchor,
-        @lombok.NonNull Region2D region,
-        @lombok.NonNull List<Location> spawnpoints,
-        @lombok.NonNull Map<String, Location> teamSpawnpoints,
-        @lombok.NonNull Map<String, List<Location>> spawnGroups,
-        @lombok.NonNull IArenaConfigView config
+        @NonNull ArenaId id,
+        @NonNull String nameKey,
+        @NonNull GameModeId type,
+        @NonNull Location anchor,
+        @NonNull Region2D region,
+        @NonNull List<Location> spawnpoints,
+        @NonNull Map<String, Location> teamSpawnpoints,
+        @NonNull Map<String, List<Location>> spawnGroups,
+        @NonNull IArenaConfigView config
 ) {
 
     private static final Pattern VALID_GROUP = Pattern.compile("[a-z0-9][a-z0-9_-]*");
 
     public ArenaInstance {
+        Objects.requireNonNull(id, "id is marked non-null but is null");
+        Objects.requireNonNull(nameKey, "nameKey is marked non-null but is null");
+        Objects.requireNonNull(type, "type is marked non-null but is null");
+        Objects.requireNonNull(anchor, "anchor is marked non-null but is null");
+        Objects.requireNonNull(region, "region is marked non-null but is null");
+        Objects.requireNonNull(spawnpoints, "spawnpoints is marked non-null but is null");
+        Objects.requireNonNull(teamSpawnpoints, "teamSpawnpoints is marked non-null but is null");
+        Objects.requireNonNull(spawnGroups, "spawnGroups is marked non-null but is null");
+        Objects.requireNonNull(config, "config is marked non-null but is null");
         anchor = anchor.clone();
         spawnpoints = copyLocations(spawnpoints);
         teamSpawnpoints = copyTeamSpawnpoints(teamSpawnpoints);
@@ -40,13 +50,17 @@ public record ArenaInstance(
 
     public Location firstSpawnOrAnchor(String group) {
         var spawns = spawnGroup(group);
-        if (spawns.isEmpty()) return anchor();
+        if (spawns.isEmpty()) {
+            return anchor();
+        }
         return spawns.getFirst();
     }
 
     public List<Location> spawnGroup(String group) {
         var normalized = normalizeGroup(group);
-        if (normalized == null || !VALID_GROUP.matcher(normalized).matches()) return List.of();
+        if (normalized == null || !VALID_GROUP.matcher(normalized).matches()) {
+            return List.of();
+        }
         return copyLocations(spawnGroups.getOrDefault(normalized, List.of()));
     }
 
@@ -56,9 +70,13 @@ public record ArenaInstance(
     }
 
     private static String normalizeGroup(String group) {
-        if (group == null) return null;
+        if (group == null) {
+            return null;
+        }
         var normalized = group.trim().toLowerCase(Locale.ROOT);
-        return normalized.isEmpty() ? null : normalized;
+        return normalized.isEmpty()
+                ? null
+                : normalized;
     }
 
     private static List<Location> copyLocations(List<Location> source) {
@@ -86,7 +104,8 @@ public record ArenaInstance(
                     Objects.requireNonNull(location, "team spawn location").clone()
             );
             if (previous != null) {
-                throw new IllegalArgumentException("Duplicate team spawn group after normalization: " + group);
+                throw new IllegalArgumentException(
+                        "Duplicate team spawn group after normalization: " + group);
             }
         });
         return Collections.unmodifiableMap(copy);
@@ -117,7 +136,8 @@ public record ArenaInstance(
                     copyLocations(Objects.requireNonNull(locations, "spawn group locations"))
             );
             if (previous != null) {
-                throw new IllegalArgumentException("Duplicate spawn group after normalization: " + group);
+                throw new IllegalArgumentException(
+                        "Duplicate spawn group after normalization: " + group);
             }
         });
         return Collections.unmodifiableMap(copy);

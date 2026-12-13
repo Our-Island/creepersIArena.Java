@@ -8,7 +8,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.projectiles.ProjectileSource;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.game.death.DeathAttribution;
 import top.ourisland.creepersiarena.api.game.death.StandardDeathCauses;
@@ -17,8 +16,9 @@ import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
+import java.util.Objects;
 import java.util.Optional;
-import lombok.NonNull;
+import org.jspecify.annotations.NonNull;
 
 public final class ArenaDamageAttributionListener implements Listener {
 
@@ -37,6 +37,12 @@ public final class ArenaDamageAttributionListener implements Listener {
             @NonNull DeathStreakService streakService,
             @NonNull NamespaceRegistry namespaces
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(registry, "registry is marked non-null but is null");
+        Objects.requireNonNull(attributionStore, "attributionStore is marked non-null but is null");
+        Objects.requireNonNull(streakService, "streakService is marked non-null but is null");
+        Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
         this.log = log;
         this.store = store;
         this.registry = registry;

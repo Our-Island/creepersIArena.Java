@@ -1,15 +1,18 @@
 package top.ourisland.creepersiarena.core.game.lobby;
 
 import org.bukkit.Location;
+import top.ourisland.creepersiarena.api.region.Region2D;
+
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import top.ourisland.creepersiarena.api.region.Region2D;
 
 public final class LobbyService {
 
     private final LobbyManager lobbyManager;
 
-    public LobbyService(@lombok.NonNull LobbyManager lobbyManager) {
+    public LobbyService(@NonNull LobbyManager lobbyManager) {
+        Objects.requireNonNull(lobbyManager, "lobbyManager is marked non-null but is null");
         this.lobbyManager = lobbyManager;
     }
 

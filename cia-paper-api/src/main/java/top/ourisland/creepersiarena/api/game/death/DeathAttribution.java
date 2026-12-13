@@ -1,20 +1,27 @@
 package top.ourisland.creepersiarena.api.game.death;
 
 import org.bukkit.event.entity.EntityDamageEvent;
-import org.jspecify.annotations.Nullable;
 import top.ourisland.creepersiarena.api.skill.SkillId;
 
+import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public record DeathAttribution(
-        @lombok.NonNull DeathCauseId causeId,
+        @NonNull DeathCauseId causeId,
         @Nullable UUID attackerId,
         @Nullable UUID victimId,
         boolean selfInflicted,
         boolean friendlyFire,
         @Nullable SkillId sourceSkillId,
-        @lombok.NonNull EntityDamageEvent.DamageCause bukkitCause,
+        EntityDamageEvent.@NonNull DamageCause bukkitCause,
         long tick
 ) {
+
+    public DeathAttribution {
+        Objects.requireNonNull(causeId, "causeId is marked non-null but is null");
+        Objects.requireNonNull(bukkitCause, "bukkitCause is marked non-null but is null");
+    }
 
 }

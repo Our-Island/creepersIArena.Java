@@ -1,12 +1,14 @@
 package top.ourisland.creepersiarena.core.ability;
 
 import org.bukkit.entity.Player;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import top.ourisland.creepersiarena.api.ability.AbilityContext;
 import top.ourisland.creepersiarena.api.ability.AbilityId;
 import top.ourisland.creepersiarena.api.ability.IAbilityConfigView;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Default runtime ability gate backed by the ability service and the internal context factory.
@@ -17,9 +19,11 @@ public final class AbilityGate implements IAbilityGate {
     private final AbilityContextFactory contexts;
 
     public AbilityGate(
-            @lombok.NonNull AbilityService abilities,
-            @lombok.NonNull AbilityContextFactory contexts
+            @NonNull AbilityService abilities,
+            @NonNull AbilityContextFactory contexts
     ) {
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
+        Objects.requireNonNull(contexts, "contexts is marked non-null but is null");
         this.abilities = abilities;
         this.contexts = contexts;
     }

@@ -1,6 +1,7 @@
 package top.ourisland.creepersiarena.core.job.skill.ui;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -11,6 +12,7 @@ import top.ourisland.creepersiarena.core.utils.LangKeyResolver;
 
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 public final class SkillHotbarRenderer {
 
@@ -18,9 +20,11 @@ public final class SkillHotbarRenderer {
     private final ISkillStateStore store;
 
     public SkillHotbarRenderer(
-            @lombok.NonNull SkillItemCodec codec,
-            @lombok.NonNull ISkillStateStore store
+            @NonNull SkillItemCodec codec,
+            @NonNull ISkillStateStore store
     ) {
+        Objects.requireNonNull(codec, "codec is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
         this.codec = codec;
         this.store = store;
     }
@@ -30,7 +34,9 @@ public final class SkillHotbarRenderer {
             List<ISkillDefinition> skills,
             long nowTick
     ) {
-        if (p == null || skills == null) return;
+        if (p == null || skills == null) {
+            return;
+        }
 
         var inv = p.getInventory();
 
@@ -39,7 +45,9 @@ public final class SkillHotbarRenderer {
                 .filter(Objects::nonNull)
                 .forEach(def -> {
                     int slot = def.uiSlot();
-                    if (slot < 0 || slot > 8) return;
+                    if (slot < 0 || slot > 8) {
+                        return;
+                    }
                     desired[slot] = def;
                 });
 
@@ -98,11 +106,15 @@ public final class SkillHotbarRenderer {
                     label = I18n.langStrNP(nameKey);
                 } else {
                     var baseIcon = def.icon().buildIcon(p);
-                    var baseMeta = baseIcon == null ? null : baseIcon.getItemMeta();
-                    var display = baseMeta == null ? null : baseMeta.displayName();
+                    var baseMeta = baseIcon == null
+                            ? null
+                            : baseIcon.getItemMeta();
+                    var display = baseMeta == null
+                            ? null
+                            : baseMeta.displayName();
                     label = display == null
                             ? def.id().asString()
-                            : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                            : PlainTextComponentSerializer.plainText()
                                     .serialize(display);
                 }
                 meta.displayName(Component.text("[冷却中] " + label));
@@ -110,7 +122,9 @@ public final class SkillHotbarRenderer {
             }
         } else {
             base = safeClone(def.icon().buildIcon(p));
-            if (base.getAmount() <= 0) base.setAmount(1);
+            if (base.getAmount() <= 0) {
+                base.setAmount(1);
+            }
         }
 
         codec.markSkill(base, def.id(), def.uiSlot());
@@ -118,7 +132,9 @@ public final class SkillHotbarRenderer {
     }
 
     private static ItemStack safeClone(ItemStack it) {
-        if (it == null) return new ItemStack(Material.BARRIER);
+        if (it == null) {
+            return new ItemStack(Material.BARRIER);
+        }
         return it.clone();
     }
 

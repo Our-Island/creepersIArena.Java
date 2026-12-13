@@ -1,9 +1,10 @@
 package top.ourisland.creepersiarena.api.economy;
 
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 public record WalletChangeReason(
-        @lombok.NonNull WalletReasonId id,
+        @NonNull WalletReasonId id,
         String detail
 ) {
 
@@ -13,7 +14,10 @@ public record WalletChangeReason(
             UNKNOWN = WalletReasonId.parse("core:unknown");
 
     public WalletChangeReason {
-        detail = detail == null ? "" : detail;
+        Objects.requireNonNull(id, "id is marked non-null but is null");
+        detail = detail == null
+                ? ""
+                : detail;
     }
 
     public static @NonNull WalletChangeReason command(String detail) {

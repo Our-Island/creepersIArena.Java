@@ -7,8 +7,10 @@ import java.util.*
 
 internal class BattleScoring(
     private val session: GameSessionId,
-    private val config: BattleModeConfig,
+    config: BattleModeConfig,
 ) : GameSessionLogic<BattleScoring.State> {
+
+    private val reducer = BattleReducer(config)
 
     data class Join(val token: Participation, val team: TeamId?) : GameCommand
 
@@ -16,10 +18,10 @@ internal class BattleScoring(
 
     data class Kill(val victim: Participation) : GameCommand
 
-    data class Fighter(val token: Participation, val team: TeamId?)
+    data class Participant(val token: Participation, val team: TeamId?)
 
     data class State(
-        val fighters: Map<PlayerId, Fighter> = emptyMap(),
+        val fighters: Map<PlayerId, Participant> = emptyMap(),
         val score: BattleScore = BattleScore(),
     ) : GameState
 
@@ -40,7 +42,7 @@ internal class BattleScoring(
             is Join -> {
                 val player = command.token.player
                 if (token == null && player !in fighters) {
-                    val fighter = Fighter(command.token, command.team)
+                    val fighter = Participant(command.token, command.team)
                     state.copy(fighters = fighters + (player to fighter))
                 } else null
             }
@@ -63,11 +65,13 @@ internal class BattleScoring(
         val target = state.fighters[victim.player] ?: return null
         if (attacker.token != killer || target.token != victim) return null
 
-        val team = BattleScore.creditedTeam(attacker.team, target.team, config.maxTeam())
-            ?: return null
-        val points = config.killProgressForPopulation(state.fighters.size)
-
-        return state.copy(score = state.score.recordKill(team, points, config.mapProgressTarget()))
+        val command = BattleCommand.Kill(
+            Fighter(killer.player.value, attacker.team),
+            Fighter(victim.player.value, target.team),
+            state.fighters.size
+        )
+        val result = reducer.reduce(BattleState(state.score), command)
+        return if (result.accepted) state.copy(score = result.state.score) else null
     }
 
     override fun snapshot(state: State, revision: Long): View {

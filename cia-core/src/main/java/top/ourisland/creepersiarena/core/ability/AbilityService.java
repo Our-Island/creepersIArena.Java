@@ -35,11 +35,13 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     private volatile YamlConfiguration configSnapshot = new YamlConfiguration();
 
     public AbilityService(
-            @lombok.NonNull Logger logger,
-            @lombok.NonNull ConfigManager configManager,
+            @NonNull Logger logger,
+            @NonNull ConfigManager configManager,
             Supplier<GameManager> gameManager,
             NamespaceRegistry namespaces
     ) {
+        Objects.requireNonNull(logger, "logger is marked non-null but is null");
+        Objects.requireNonNull(configManager, "configManager is marked non-null but is null");
         this.logger = logger;
         this.configManager = configManager;
         this.gameManager = gameManager;
@@ -63,16 +65,19 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     @Override
     public void registerAbility(
             RegistrationOwner owner,
-            @lombok.NonNull IAbility ability
+            @NonNull IAbility ability
     ) {
+        Objects.requireNonNull(ability, "ability is marked non-null but is null");
         registerAbilities(owner, List.of(ability));
     }
 
     @Override
     public void registerPolicy(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull IAbilityPolicy policy
+            @NonNull RegistrationOwner owner,
+            @NonNull IAbilityPolicy policy
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(policy, "policy is marked non-null but is null");
         policies.add(new RegisteredAbilityPolicy(owner, policy));
         logger.info(
                 "[Ability] Registered policy {} by {}.",
@@ -114,9 +119,10 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
 
     @Override
     public void setAdminEnabled(
-            @lombok.NonNull AbilityId abilityId,
+            @NonNull AbilityId abilityId,
             boolean enabled
     ) {
+        Objects.requireNonNull(abilityId, "abilityId is marked non-null but is null");
         if (enabled) {
             adminOverrides.remove(abilityId);
         } else {
@@ -166,7 +172,8 @@ public final class AbilityService implements IAbilityRegistry, IAbilityAdmin {
     }
 
     @Override
-    public @NonNull IAbilityConfigView config(@lombok.NonNull AbilityId abilityId) {
+    public @NonNull IAbilityConfigView config(@NonNull AbilityId abilityId) {
+        Objects.requireNonNull(abilityId, "abilityId is marked non-null but is null");
         var path = "game.abilities." + CiaConfigPaths.section(abilityId);
         return new BukkitAbilityConfigView(
                 abilityId,

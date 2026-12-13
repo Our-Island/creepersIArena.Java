@@ -1,8 +1,5 @@
 package top.ourisland.creepersiarena.api.game;
 
-import lombok.Getter;
-import lombok.NonNull;
-import lombok.Setter;
 import top.ourisland.creepersiarena.api.game.arena.ArenaInstance;
 import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 
@@ -10,12 +7,13 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 public final class GameSession {
 
-    @Getter private final GameModeId mode;
+    private final GameModeId mode;
     private final Set<UUID> players = new HashSet<>();
-    @Getter @Setter private ArenaInstance arena;
+    private ArenaInstance arena;
 
     public GameSession(
             GameModeId mode,
@@ -35,6 +33,19 @@ public final class GameSession {
 
     public void removePlayer(UUID id) {
         players.remove(id);
+    }
+
+    public GameModeId mode() {
+        return mode;
+    }
+
+    public ArenaInstance arena() {
+        return arena;
+    }
+
+    public GameSession arena(ArenaInstance arena) {
+        this.arena = arena;
+        return this;
     }
 
 }

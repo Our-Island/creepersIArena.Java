@@ -1,31 +1,42 @@
 package top.ourisland.creepersiarena.api.extension;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.ExtensionId;
 
 import java.util.List;
+import org.jspecify.annotations.NonNull;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * Parsed metadata from a CIA extension jar's {@code cia-extension.yml} file.
  */
 public record CiaExtensionDescriptor(
-        @lombok.NonNull ExtensionId id,
-        @lombok.NonNull CiaNamespace namespace,
-        @lombok.NonNull String name,
-        @lombok.NonNull String version,
-        @lombok.NonNull String mainClass,
+        @NonNull ExtensionId id,
+        @NonNull CiaNamespace namespace,
+        @NonNull String name,
+        @NonNull String version,
+        @NonNull String mainClass,
         int apiVersion,
-        @lombok.NonNull String ciaVersion,
-        @lombok.NonNull List<String> authors,
-        @lombok.NonNull List<CiaExtensionDependency> dependencies,
-        @lombok.NonNull CiaExtensionLoadOrder loadOrder
+        @NonNull String ciaVersion,
+        @NonNull List<String> authors,
+        @NonNull List<CiaExtensionDependency> dependencies,
+        @NonNull CiaExtensionLoadOrder loadOrder
 ) {
 
     public static final String DESCRIPTOR_ENTRY = "cia-extension.yml";
     public static final int CURRENT_API_VERSION = 1;
 
     public CiaExtensionDescriptor {
+        requireNonNull(id, "id is marked non-null but is null");
+        requireNonNull(namespace, "namespace is marked non-null but is null");
+        requireNonNull(name, "name is marked non-null but is null");
+        requireNonNull(version, "version is marked non-null but is null");
+        requireNonNull(mainClass, "mainClass is marked non-null but is null");
+        requireNonNull(ciaVersion, "ciaVersion is marked non-null but is null");
+        requireNonNull(authors, "authors is marked non-null but is null");
+        requireNonNull(dependencies, "dependencies is marked non-null but is null");
+        requireNonNull(loadOrder, "loadOrder is marked non-null but is null");
         authors = List.copyOf(authors);
         dependencies = List.copyOf(dependencies);
     }

@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.java.JavaPlugin
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.ModeScenario
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.StealMiningListener
 import top.ourisland.creepersiarena.game.api.*
@@ -50,6 +51,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
     private val miner = UUID(0, 1)
     private val simulated = MiningRound(0).apply { join(miner, true) }
     private val live = MiningRound(3)
+    private lateinit var modes: ModeScenario
     private val quits = Channel<UUID>(2)
     private val submitted = ConcurrentLinkedQueue<Deferred<Receipt>>()
     private lateinit var lifecycle: LifecycleProbe
@@ -100,6 +102,8 @@ class OwnershipProbe : JavaPlugin(), Listener {
         PaperEventBridge.register(this, lifecycle.listener)
         PaperEventBridge.register(this, this)
         PaperEventBridge.register(this, MiningEvents())
+        modes = ModeScenario(scheduler)
+        modes.listeners.forEach { PaperEventBridge.register(this, it) }
         val world = server.worlds.first()
         val targets = listOf(0, 8192).map {
             Position(
@@ -181,6 +185,25 @@ class OwnershipProbe : JavaPlugin(), Listener {
 
         check(results.all { it == TaskResult.COMPLETED })
         check(live.score == 1)
+        check(live.finish())
+        val home = targets.first().copy(x = 0.5, z = 0.5)
+        check(effects.teleport(players.values.last(), home) == TaskResult.COMPLETED)
+        check(effects.player(blue) {
+            val participants = players.values.map { id -> checkNotNull(Bukkit.getPlayer(id)) }
+            check(participants.all { player -> Bukkit.isOwnedByCurrentRegion(player) })
+            check(Bukkit.getOnlinePlayers().size == participants.size)
+            modes.exercise(participants, home.resolve())
+            modes.beginRecovery()
+        } == TaskResult.COMPLETED)
+        var previous = 0L
+        for (elapsed in listOf(4L, 25L, 48L)) {
+            val task = scheduler.entity(blue, elapsed - previous) {
+                modes.checkRecovery(elapsed.toInt())
+            }
+            check(task.completion().await() == TaskResult.COMPLETED)
+            previous = elapsed
+        }
+        slF4JLogger.info("MODE MATRIX PASS")
         lifecycle.exercise(players.values, targets)
         val pending = players.values.map { id ->
             scheduler.entity(id, 400) { error("Disconnected player task ran") }
@@ -363,7 +386,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
 
         override fun activeGame(player: Player) = when {
             player.uniqueId == miner -> simulated
-            live.miner(player.uniqueId) != null -> live
+            !modes.running && live.miner(player.uniqueId) != null -> live
             else -> null
         }
 

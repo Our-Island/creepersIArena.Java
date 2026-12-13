@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Objects;
 import java.util.Properties;
+import org.jspecify.annotations.NonNull;
 
 public final class BundledExtensionExtractor {
 
@@ -23,9 +25,11 @@ public final class BundledExtensionExtractor {
     private final Path cacheFile;
 
     public BundledExtensionExtractor(
-            @lombok.NonNull JavaPlugin plugin,
-            @lombok.NonNull Logger log
+            @NonNull JavaPlugin plugin,
+            @NonNull Logger log
     ) {
+        Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
+        Objects.requireNonNull(log, "log is marked non-null but is null");
         this.plugin = plugin;
         this.log = log;
         var dataDir = plugin.getDataFolder().toPath();
@@ -62,7 +66,7 @@ public final class BundledExtensionExtractor {
                     return;
                 }
 
-                if (previousManagedSha256 == null || !previousManagedSha256.equals(existingSha256)) {
+                if (!existingSha256.equals(previousManagedSha256)) {
                     log.warn(
                             "[Extension] Bundled extension target {} already exists and is not managed by this runtime; "
                                     + "leaving it unchanged. Remove the file to restore the bundled copy.",
@@ -76,7 +80,10 @@ public final class BundledExtensionExtractor {
             updateCache(cache, cacheKey, bundledSha256);
             log.info("[Extension] Extracted bundled extension {}", destination.getFileName());
         } catch (IOException ex) {
-            throw new CiaExtensionLoadException("Failed to extract bundled extension " + fileName, ex);
+            throw new CiaExtensionLoadException(
+                    "Failed to extract bundled extension " + fileName,
+                    ex
+            );
         }
     }
 
@@ -91,7 +98,9 @@ public final class BundledExtensionExtractor {
 
     private Properties loadCache() throws IOException {
         var props = new Properties();
-        if (!Files.isRegularFile(cacheFile)) return props;
+        if (!Files.isRegularFile(cacheFile)) {
+            return props;
+        }
         try (InputStream input = Files.newInputStream(cacheFile)) {
             props.load(input);
         }

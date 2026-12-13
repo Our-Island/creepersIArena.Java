@@ -4,13 +4,16 @@ import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.metadata.BootstrapModuleMetadata;
 
 import java.util.*;
+import org.jspecify.annotations.NonNull;
 
 public final class ModuleOrderResolver {
 
-    public List<IBootstrapModule> sort(@lombok.NonNull List<IBootstrapModule> modules) {
+    public List<IBootstrapModule> sort(@NonNull List<IBootstrapModule> modules) {
+        Objects.requireNonNull(modules, "modules is marked non-null but is null");
         List<IBootstrapModule> ordered = new ArrayList<>(modules);
         ordered.sort(Comparator
-                .comparingInt((IBootstrapModule m) -> BootstrapModuleMetadata.of(m.getClass()).order())
+                .comparingInt((IBootstrapModule m) -> BootstrapModuleMetadata.of(m.getClass())
+                        .order())
                 .thenComparing(IBootstrapModule::name));
 
         Map<Class<?>, IBootstrapModule> byClass = new LinkedHashMap<>();
@@ -36,9 +39,12 @@ public final class ModuleOrderResolver {
             Set<Class<?>> visited,
             List<IBootstrapModule> out
     ) {
-        if (visited.contains(type)) return;
+        if (visited.contains(type)) {
+            return;
+        }
         if (!visiting.add(type)) {
-            throw new IllegalStateException("Circular bootstrap module dependency: " + type.getName());
+            throw new IllegalStateException(
+                    "Circular bootstrap module dependency: " + type.getName());
         }
 
         var meta = BootstrapModuleMetadata.of(type);

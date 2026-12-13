@@ -23,14 +23,19 @@ import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Module controlling game runtime and game flow related.
  *
  * @author Chiloven945
  */
-@CiaBootstrapModule(name = "game", order = 1000)
+@CiaBootstrapModule(
+        name = "game",
+        order = 1000
+)
 public final class GameModule implements IBootstrapModule {
 
     @Override
@@ -39,41 +44,48 @@ public final class GameModule implements IBootstrapModule {
     }
 
     @Override
-    public StageTask install(@lombok.NonNull BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var cfg = rt.requireService(ConfigManager.class);
-            var gcfg = cfg.globalConfig();
-            var catalog = rt.requireService(ComponentCatalog.class);
+    public StageTask install(@NonNull BootstrapRuntime rt) {
+        Objects.requireNonNull(rt, "rt is marked non-null but is null");
+        return StageTask.of(
+                () -> {
+                    var cfg = rt.requireService(ConfigManager.class);
+                    var gcfg = cfg.globalConfig();
+                    var catalog = rt.requireService(ComponentCatalog.class);
 
-            var store = rt.requireService(PlayerSessionStore.class);
-            var arenaManager = rt.requireService(ArenaManager.class);
-            var lobbyItems = rt.requireService(LobbyItemService.class);
-            var lobbyService = rt.requireService(LobbyService.class);
+                    var store = rt.requireService(PlayerSessionStore.class);
+                    var arenaManager = rt.requireService(ArenaManager.class);
+                    var lobbyItems = rt.requireService(LobbyItemService.class);
+                    var lobbyService = rt.requireService(LobbyService.class);
 
-            var gameManager = new GameManager(arenaManager, rt.log(), rt.requireService(NamespaceRegistry.class));
-            registerModes(gameManager, catalog, gcfg.game().disabledModes(), rt.log());
+                    var gameManager = new GameManager(
+                            arenaManager,
+                            rt.log(),
+                            rt.requireService(NamespaceRegistry.class)
+                    );
+                    registerModes(gameManager, catalog, gcfg.game().disabledModes(), rt.log());
 
-            var runtime = new GameRuntime(cfg::globalConfig, store, rt::getService);
-            gameManager.bindRuntime(runtime);
+                    var runtime = new GameRuntime(cfg::globalConfig, store, rt::getService);
+                    gameManager.bindRuntime(runtime);
 
-            var flow = new GameFlow(
-                    rt.plugin(),
-                    rt.log(),
-                    cfg::globalConfig,
-                    store,
-                    gameManager,
-                    lobbyItems,
-                    lobbyService,
-                    rt.requireService(IAbilityGate.class)
-            );
+                    var flow = new GameFlow(
+                            rt.plugin(),
+                            rt.log(),
+                            cfg::globalConfig,
+                            store,
+                            gameManager,
+                            lobbyItems,
+                            lobbyService,
+                            rt.requireService(IAbilityGate.class)
+                    );
 
-            rt.putService(ActiveGameView.class, gameManager);
-            rt.putAllServices(Map.of(
-                    GameManager.class, gameManager,
-                    GameRuntime.class, runtime,
-                    GameFlow.class, flow
-            ));
-        }, "Loading game runtime...", "Game runtime loaded.");
+                    rt.putService(ActiveGameView.class, gameManager);
+                    rt.putAllServices(Map.of(
+                            GameManager.class, gameManager,
+                            GameRuntime.class, runtime,
+                            GameFlow.class, flow
+                    ));
+                }, "Loading game runtime...", "Game runtime loaded."
+        );
     }
 
     private void registerModes(
@@ -83,7 +95,9 @@ public final class GameModule implements IBootstrapModule {
             Logger log
     ) {
         Set<GameModeId> disabled = new HashSet<>();
-        if (disabledModes != null) disabledModes.forEach(disabled::add);
+        if (disabledModes != null) {
+            disabledModes.forEach(disabled::add);
+        }
 
         for (RegisteredComponent<GameModeId, IGameMode> registered : catalog.registeredModes()) {
             var mode = registered.value();
@@ -101,32 +115,38 @@ public final class GameModule implements IBootstrapModule {
     }
 
     @Override
-    public StageTask stop(@lombok.NonNull BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var gm = rt.getService(GameManager.class);
-            if (gm != null) {
-                try {
-                    gm.endActive();
-                } catch (Throwable _) {
-                }
-            }
-        }, "Stopping game runtime...", "Game runtime stopped.");
+    public StageTask stop(@NonNull BootstrapRuntime rt) {
+        Objects.requireNonNull(rt, "rt is marked non-null but is null");
+        return StageTask.of(
+                () -> {
+                    var gm = rt.getService(GameManager.class);
+                    if (gm != null) {
+                        try {
+                            gm.endActive();
+                        } catch (Throwable _) {
+                        }
+                    }
+                }, "Stopping game runtime...", "Game runtime stopped."
+        );
     }
 
     @Override
-    public StageTask reload(@lombok.NonNull BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var cfg = rt.requireService(ConfigManager.class);
-            var catalog = rt.requireService(ComponentCatalog.class);
-            var gm = rt.requireService(GameManager.class);
-            gm.clearModes();
-            registerModes(gm, catalog, cfg.globalConfig().game().disabledModes(), rt.log());
+    public StageTask reload(@NonNull BootstrapRuntime rt) {
+        Objects.requireNonNull(rt, "rt is marked non-null but is null");
+        return StageTask.of(
+                () -> {
+                    var cfg = rt.requireService(ConfigManager.class);
+                    var catalog = rt.requireService(ComponentCatalog.class);
+                    var gm = rt.requireService(GameManager.class);
+                    gm.clearModes();
+                    registerModes(gm, catalog, cfg.globalConfig().game().disabledModes(), rt.log());
 
-            var flow = rt.getService(GameFlow.class);
-            if (flow != null) {
-                flow.onReloadFixOnlinePlayers();
-            }
-        }, "Fixing online players after reload...", "Online players fixed.");
+                    var flow = rt.getService(GameFlow.class);
+                    if (flow != null) {
+                        flow.onReloadFixOnlinePlayers();
+                    }
+                }, "Fixing online players after reload...", "Online players fixed."
+        );
     }
 
 }

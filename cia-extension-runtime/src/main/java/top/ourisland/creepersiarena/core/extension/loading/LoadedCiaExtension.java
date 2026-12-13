@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.core.extension.loading;
 
-import lombok.Getter;
 import top.ourisland.creepersiarena.api.ICiaExtensionContext;
 import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor;
 import top.ourisland.creepersiarena.api.extension.ICiaExtension;
@@ -9,7 +8,6 @@ import top.ourisland.creepersiarena.extension.runtime.CiaExtensionClassLoader;
 import java.nio.file.Path;
 import java.time.Instant;
 
-@Getter
 public final class LoadedCiaExtension {
 
     private final CiaExtensionDescriptor descriptor;
@@ -53,6 +51,30 @@ public final class LoadedCiaExtension {
 
     public ExtensionRegistrationSnapshot registrations() {
         return context.snapshot();
+    }
+
+    public CiaExtensionDescriptor descriptor() {
+        return descriptor;
+    }
+
+    public Path jarPath() {
+        return jarPath;
+    }
+
+    public CiaExtensionClassLoader classLoader() {
+        return classLoader;
+    }
+
+    public ICiaExtension extension() {
+        return extension;
+    }
+
+    public Instant loadedAt() {
+        return loadedAt;
+    }
+
+    public boolean enabled() {
+        return enabled;
     }
 
 }

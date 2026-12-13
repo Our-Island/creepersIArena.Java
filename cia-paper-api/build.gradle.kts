@@ -2,7 +2,6 @@ plugins {
     `java-library`
     `java-test-fixtures`
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.plugin.lombok)
 }
 
 base {
@@ -25,8 +24,6 @@ dependencies {
     compileOnlyApi(libs.slf4j.api)
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     add(processor.implementationConfigurationName, project(":cia-extension-api"))
     add(processor.compileOnlyConfigurationName, libs.ksp.api)
@@ -42,8 +39,4 @@ val javaVersionInt = libs.versions.java.get().toInt()
 
 kotlin {
     jvmToolchain(javaVersionInt)
-}
-
-kotlinLombok {
-    lombokConfigurationFile(rootProject.file("lombok.config"))
 }

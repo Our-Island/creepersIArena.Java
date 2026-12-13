@@ -30,6 +30,7 @@ import top.ourisland.creepersiarena.defaultcontent.job.listener.SkillImplementat
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils;
 import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 import top.ourisland.creepersiarena.paper.api.AttributionTicks;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 import top.ourisland.creepersiarena.paper.api.SkillTicks;
 
 import java.util.function.LongSupplier;
@@ -37,8 +38,9 @@ import java.util.function.LongSupplier;
 /**
  * Entry point for CreepersIArena's bundled gameplay content.
  * <p>
- * The default content is intentionally loaded through the same annotation path as external CIA extension jars. This
- * keeps built-in jobs, skills and modes on the same registration surface that third-party content uses.
+ * The default content is intentionally loaded through the same annotation path as external CIA
+ * extension jars. This keeps built-in jobs, skills and modes on the same registration surface that
+ * third-party content uses.
  */
 @CiaExtensionInfo(
         id = "cia-default-content",
@@ -80,13 +82,17 @@ public final class DefaultContentExtension implements ICiaExtension {
         registerEconomyStoreAndCosmetics(context);
 
         context.registerListener(
-                new SkillImplementationListener(sessions, skillState, tickTask, () -> context.getService(IAbilityGate.class)),
-                new BuiltinKillFeedbackService(gameManager),
-                new BattleGameplayListener(gameManager, sessions),
-                new BattleRespawnEffectsListener(
-                        context.plugin(),
-                        gameManager,
+                new SkillImplementationListener(
                         sessions,
+                        skillState,
+                        tickTask,
+                        () -> context.getService(IAbilityGate.class)
+                ),
+                new BuiltinKillFeedbackService(gameManager),
+                new BattleGameplayListener(gameManager),
+                new BattleRespawnEffectsListener(
+                        PaperTasks.of(context.plugin()),
+                        gameManager,
                         context.requireService(IAbilityGate.class)
                 ),
                 new StealGameplayListener(gameManager, sessions, restState),
@@ -145,7 +151,9 @@ public final class DefaultContentExtension implements ICiaExtension {
             ISkillStateStore skillState
     ) {
         var attributionStore = context.getService(AttributionTicks.class);
-        LongSupplier currentTick = attributionStore == null ? () -> 0L : attributionStore::currentTick;
+        LongSupplier currentTick = attributionStore == null
+                ? () -> 0L
+                : attributionStore::currentTick;
         var catalog = BuiltinDeathMessageCatalog.load(
                 context.plugin().getDataFolder().toPath().resolve("death-messages.yml"),
                 getClass().getClassLoader()

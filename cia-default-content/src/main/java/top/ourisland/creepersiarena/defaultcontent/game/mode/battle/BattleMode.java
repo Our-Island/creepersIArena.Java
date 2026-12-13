@@ -13,15 +13,9 @@ public final class BattleMode implements IGameMode {
     @Override
     public ModeLogic createLogic(GameSession session, GameRuntime runtime) {
         var config = BattleModeConfig.from(runtime.cfg());
-        var state = new BattleState(runtime, session, config);
-        var teams = new BattleTeamBalancer(config, runtime.sessionStore());
-        var bossBars = new BattleBossBars();
-
-        return new ModeLogic(
-                new BattleRules(state),
-                new BattleTimeline(state, bossBars),
-                new BattlePlayerFlow(runtime, state, teams)
-        );
+        var match = new BattleMatch(runtime, session, config);
+        var definition = new BattleDefinition(match);
+        return new ModeLogic(definition, definition, definition, match);
     }
 
 }

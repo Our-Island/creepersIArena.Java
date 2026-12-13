@@ -2,11 +2,19 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mini
 
 import java.util.*
 
-data class Ore(val world: UUID, val x: Int, val y: Int, val z: Int)
+data class Ore(
+    val world: UUID,
+    val x: Int,
+    val y: Int,
+    val z: Int
+)
 
 class MiningRound(private val cooldownSeconds: Int) {
 
-    class Miner internal constructor(val player: UUID, val blue: Boolean)
+    class Miner internal constructor(
+        val player: UUID,
+        val blue: Boolean
+    )
 
     sealed interface Decision
 
@@ -16,7 +24,10 @@ class MiningRound(private val cooldownSeconds: Int) {
 
     data class Cooling(val seconds: Int) : Decision
 
-    inner class Claim internal constructor(val ore: Ore, val score: Int) : Decision, AutoCloseable {
+    inner class Claim internal constructor(
+        val ore: Ore,
+        val score: Int
+    ) : Decision, AutoCloseable {
 
         fun failed() {
             synchronized(this@MiningRound) {
@@ -58,13 +69,21 @@ class MiningRound(private val cooldownSeconds: Int) {
 
     @Synchronized
     fun claim(miner: Miner?, ore: Ore): Decision {
-        if (closed || miner == null || miners[miner.player] !== miner) return Ineligible
-        if (!miner.blue) return Defending
+        if (closed || miner == null || miners[miner.player] !== miner)
+            return Ineligible
+        if (!miner.blue)
+            return Defending
 
-        cooldowns[miner.player]?.let { return Cooling(it) }
-        if (ore in pending || ore in failedWrites) return Ineligible
+        cooldowns[miner.player]?.let {
+            return Cooling(it)
+        }
 
-        if (cooldownSeconds > 0) cooldowns[miner.player] = cooldownSeconds
+        if (ore in pending || ore in failedWrites)
+            return Ineligible
+
+        if (cooldownSeconds > 0)
+            cooldowns[miner.player] = cooldownSeconds
+
         return Claim(ore, ++score).also { pending[ore] = it }
     }
 
@@ -72,6 +91,18 @@ class MiningRound(private val cooldownSeconds: Int) {
     fun tick() {
         cooldowns.entries.removeIf { it.value == 1 }
         cooldowns.replaceAll { _, seconds -> seconds - 1 }
+    }
+
+    data class Frame(
+        val score: Int,
+        val pending: Boolean
+    )
+
+    @Synchronized
+    fun advance(target: Int, ending: Boolean): Frame {
+        tick()
+        if (ending || score >= target) closed = true
+        return Frame(score, pending.isNotEmpty())
     }
 
     @Synchronized

@@ -1,16 +1,22 @@
 package top.ourisland.creepersiarena.api.economy.cosmetic;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Domain-specific globally namespaced resource identifier.
  */
 public record CosmeticId(
-        @lombok.NonNull CiaKey key
+        @NonNull CiaKey key
 ) implements CiaResourceId {
+
+    public CosmeticId {
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+    }
 
     public static @NonNull CosmeticId parse(String raw) {
         return new CosmeticId(CiaKey.parse(raw));

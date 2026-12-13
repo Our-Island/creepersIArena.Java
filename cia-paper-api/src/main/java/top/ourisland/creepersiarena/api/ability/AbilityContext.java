@@ -1,8 +1,6 @@
 package top.ourisland.creepersiarena.api.ability;
 
 import org.bukkit.entity.Player;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import top.ourisland.creepersiarena.api.game.GameSession;
 import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.api.game.mode.GameModeId;
@@ -11,6 +9,9 @@ import top.ourisland.creepersiarena.api.identity.ContextAttributeKey;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Runtime facts used when deciding whether an ability is active.
@@ -27,16 +28,21 @@ public record AbilityContext(
 ) {
 
     public AbilityContext {
-        attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+        attributes = attributes == null
+                ? Map.of()
+                : Map.copyOf(attributes);
     }
 
     public static @NonNull Builder builder() {
         return new Builder();
     }
 
-    public <T> @Nullable T attribute(@lombok.NonNull ContextAttributeKey<T> key) {
+    public <T> @Nullable T attribute(@NonNull ContextAttributeKey<T> key) {
+        Objects.requireNonNull(key, "key is marked non-null but is null");
         Object value = attributes.get(key);
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         if (!key.type().isInstance(value)) {
             throw new IllegalStateException("Ability context attribute %s contains %s, expected %s".formatted(
                     key.asString(),
@@ -67,7 +73,9 @@ public record AbilityContext(
             this.game = game;
             if (game != null) {
                 this.modeId = game.mode();
-                if (game.arena() != null) this.arenaId = game.arena().id();
+                if (game.arena() != null) {
+                    this.arenaId = game.arena().id();
+                }
             }
             return this;
         }
@@ -97,13 +105,17 @@ public record AbilityContext(
             return this;
         }
 
-        public <T> Builder attribute(@lombok.NonNull ContextAttributeKey<T> key, @Nullable T value) {
+        public <T> Builder attribute(@NonNull ContextAttributeKey<T> key, @Nullable T value) {
+            Objects.requireNonNull(key, "key is marked non-null but is null");
             if (value == null) {
                 attributes.remove(key);
             } else {
                 if (!key.type().isInstance(value)) {
                     throw new IllegalArgumentException(
-                            "Value for %s must be %s".formatted(key.asString(), key.type().getName())
+                            "Value for %s must be %s".formatted(
+                                    key.asString(),
+                                    key.type().getName()
+                            )
                     );
                 }
                 attributes.put(key, value);
@@ -112,12 +124,23 @@ public record AbilityContext(
         }
 
         public Builder attributes(@Nullable Map<ContextAttributeKey<?>, Object> values) {
-            if (values != null) attributes.putAll(values);
+            if (values != null) {
+                attributes.putAll(values);
+            }
             return this;
         }
 
         public AbilityContext build() {
-            return new AbilityContext(runtime, game, player, modeId, arenaId, phase, reason, attributes);
+            return new AbilityContext(
+                    runtime,
+                    game,
+                    player,
+                    modeId,
+                    arenaId,
+                    phase,
+                    reason,
+                    attributes
+            );
         }
 
     }

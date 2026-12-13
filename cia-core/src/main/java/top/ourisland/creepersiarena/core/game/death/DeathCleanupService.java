@@ -8,6 +8,9 @@ import top.ourisland.creepersiarena.api.ability.CoreAbilities;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+
 public final class DeathCleanupService {
 
     private static final double DEFAULT_MAX_HEALTH = 20.0D;
@@ -21,12 +24,17 @@ public final class DeathCleanupService {
     private final IAbilityGate abilities;
 
     public DeathCleanupService(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull DamageAttributionStore attributionStore,
-            @lombok.NonNull DeathResolutionRegistry registry,
-            @lombok.NonNull IAbilityGate abilities
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store,
+            @NonNull DamageAttributionStore attributionStore,
+            @NonNull DeathResolutionRegistry registry,
+            @NonNull IAbilityGate abilities
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(attributionStore, "attributionStore is marked non-null but is null");
+        Objects.requireNonNull(registry, "registry is marked non-null but is null");
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
         this.log = log;
         this.store = store;
         this.attributionStore = attributionStore;
@@ -34,17 +42,27 @@ public final class DeathCleanupService {
         this.abilities = abilities;
     }
 
-    public void cleanupAfterDeath(@lombok.NonNull Player player) {
+    public void cleanupAfterDeath(@NonNull Player player) {
+        Objects.requireNonNull(player, "player is marked non-null but is null");
         cleanupCore(player);
 
-        if (!abilities.isEnabled(CoreAbilities.DEATH_CLEANUP_PARTICIPANTS, player, "death_cleanup_participants"))
+        if (!abilities.isEnabled(
+                CoreAbilities.DEATH_CLEANUP_PARTICIPANTS,
+                player,
+                "death_cleanup_participants"
+        )) {
             return;
+        }
 
         for (var registered : registry.cleanupParticipants()) {
             try {
                 var participantAbility = registered.value().abilityId();
                 if (participantAbility != null
-                        && !abilities.isEnabled(participantAbility, player, "death_cleanup_participant")) {
+                        && !abilities.isEnabled(
+                        participantAbility,
+                        player,
+                        "death_cleanup_participant"
+                )) {
                     continue;
                 }
                 registered.value().cleanupAfterDeath(player);
@@ -62,7 +80,8 @@ public final class DeathCleanupService {
 
     private void cleanupCore(Player player) {
         player.getInventory().clear();
-        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        player.getActivePotionEffects()
+                .forEach(effect -> player.removePotionEffect(effect.getType()));
         player.setExp(0.0F);
         player.setLevel(0);
         player.setFoodLevel(20);
@@ -89,10 +108,14 @@ public final class DeathCleanupService {
             double value
     ) {
         var attribute = Registry.ATTRIBUTE.get(NamespacedKey.minecraft(attributePath));
-        if (attribute == null) return;
+        if (attribute == null) {
+            return;
+        }
 
         var instance = player.getAttribute(attribute);
-        if (instance == null) return;
+        if (instance == null) {
+            return;
+        }
 
         instance.setBaseValue(value);
     }

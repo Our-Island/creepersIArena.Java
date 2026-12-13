@@ -1,33 +1,41 @@
 package top.ourisland.creepersiarena.api.identity;
 
-import lombok.Getter;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Typed key issued by one {@link ExtensionContextAttributes} scope.
  * <p>
- * Equality includes the scope's opaque token, so creating another scope from the same runtime-issued owner cannot
- * collide with another extension context's attributes.
+ * Equality includes the scope's opaque token, so creating another scope from the same
+ * runtime-issued owner cannot collide with another extension context's attributes.
  */
 public final class ContextAttributeKey<T> implements CiaResourceId {
 
     private final Object scopeToken;
-    @Getter private final RegistrationOwner owner;
-    @Getter(onMethod_ = {@Override}) private final CiaKey key;
-    @Getter private final Class<T> type;
+    private final RegistrationOwner owner;
+    private final CiaKey key;
+    private final Class<T> type;
 
     ContextAttributeKey(
-            @lombok.NonNull ExtensionContextAttributes scope,
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull CiaKey key,
-            @lombok.NonNull Class<T> type
+            @NonNull ExtensionContextAttributes scope,
+            @NonNull RegistrationOwner owner,
+            @NonNull CiaKey key,
+            @NonNull Class<T> type
     ) {
+        Objects.requireNonNull(scope, "scope is marked non-null but is null");
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+        Objects.requireNonNull(type, "type is marked non-null but is null");
         this.scopeToken = scope.token();
         this.owner = owner;
         this.key = key;
         this.type = type;
         if (!owner.namespace().equals(key.namespace())) {
             throw new IllegalArgumentException(
-                    "Context attribute key namespace %s is not owned by %s".formatted(key.namespace(), owner)
+                    "Context attribute key namespace %s is not owned by %s".formatted(
+                            key.namespace(),
+                            owner
+                    )
             );
         }
     }
@@ -42,14 +50,29 @@ public final class ContextAttributeKey<T> implements CiaResourceId {
 
     @Override
     public boolean equals(Object other) {
-        if (this == other) return true;
-        if (!(other instanceof ContextAttributeKey<?> that)) return false;
-        return scopeToken == that.scopeToken && key.equals(that.key) && type.equals(that.type);
+        if (this == other) {
+            return true;
+        }
+        return other instanceof ContextAttributeKey<?> that && scopeToken == that.scopeToken
+                && key.equals(that.key) && type.equals(that.type);
     }
 
     @Override
     public String toString() {
         return key.asString() + "<" + type.getName() + ">";
+    }
+
+    public RegistrationOwner owner() {
+        return owner;
+    }
+
+    @Override
+    public CiaKey key() {
+        return key;
+    }
+
+    public Class<T> type() {
+        return type;
     }
 
 }

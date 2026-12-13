@@ -17,13 +17,12 @@ public final class StealLogicFactory {
     public static ModeLogic create(GameSession session, GameRuntime runtime) {
         var modeConfig = StealModeConfig.from(runtime.cfg());
         var arenaConfig = StealArenaConfig.from(session.arena());
-        var state = new StealState(modeConfig, arenaConfig);
-        var readyController = new StealReadyController(runtime, state);
-        var lobbyUi = new StealLobbyUi(state, readyController);
+        var match = new StealMatch(runtime, session, modeConfig, arenaConfig);
         return new ModeLogic(
-                new StealRules(runtime, session, state),
-                new StealTimeline(runtime, session, state, lobbyUi),
-                new StealPlayerFlow(runtime, state, lobbyUi)
+                new StealRules(runtime, session, match),
+                new StealDefinition(match),
+                new StealPlayerFlow(runtime, match, match.getLobby()),
+                match
         );
     }
 

@@ -3,8 +3,6 @@ package top.ourisland.creepersiarena.core.game.arena;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.api.game.arena.ArenaInstance;
@@ -17,6 +15,8 @@ import top.ourisland.creepersiarena.paper.api.BukkitArenaConfigView;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public final class ArenaManager {
 
@@ -27,14 +27,17 @@ public final class ArenaManager {
     private final SpawnpointSelector spawnpointSelector = new SpawnpointSelector();
 
     public ArenaManager(
-            @lombok.NonNull World world,
-            @lombok.NonNull Logger logger
+            @NonNull World world,
+            @NonNull Logger logger
     ) {
+        Objects.requireNonNull(world, "world is marked non-null but is null");
+        Objects.requireNonNull(logger, "logger is marked non-null but is null");
         this.world = world;
         this.logger = logger;
     }
 
-    public void reload(@lombok.NonNull ArenaConfig arenaConfig) {
+    public void reload(@NonNull ArenaConfig arenaConfig) {
+        Objects.requireNonNull(arenaConfig, "arenaConfig is marked non-null but is null");
         logger.info("[Arena] Starting to (re)load arenas...");
         arenas.clear();
 
@@ -48,7 +51,8 @@ public final class ArenaManager {
                         throw new IllegalArgumentException("Duplicate arena id: " + inst.id());
                     }
                     counts.merge(inst.type(), 1, Integer::sum);
-                    logger.info("[Arena] Arena loaded: id={} type={} nameKey={} anchor=({}, {}, {}) spawnGroups={}",
+                    logger.info(
+                            "[Arena] Arena loaded: id={} type={} nameKey={} anchor=({}, {}, {}) spawnGroups={}",
                             inst.id(),
                             inst.type(),
                             inst.nameKey(),
@@ -59,7 +63,11 @@ public final class ArenaManager {
                     );
                 });
 
-        logger.info("[Arena] Finished (re)loading arenas (arenas={} byType={})", arenas.size(), counts);
+        logger.info(
+                "[Arena] Finished (re)loading arenas (arenas={} byType={})",
+                arenas.size(),
+                counts
+        );
     }
 
     private ArenaInstance toInstance(ArenaConfig.ArenaDef def) {
@@ -119,9 +127,11 @@ public final class ArenaManager {
     }
 
     public @NonNull Location anySpawnForModeOrFallback(
-            @lombok.NonNull GameModeId type,
-            @lombok.NonNull Location fallback
+            @NonNull GameModeId type,
+            @NonNull Location fallback
     ) {
+        Objects.requireNonNull(type, "type is marked non-null but is null");
+        Objects.requireNonNull(fallback, "fallback is marked non-null but is null");
         List<ArenaInstance> candidates = arenasOf(type);
         if (candidates.isEmpty()) {
             return fallback.clone();
@@ -137,14 +147,21 @@ public final class ArenaManager {
                 .collect(Collectors.toList());
     }
 
-    public @NonNull Location gameSpawn(@lombok.NonNull ArenaInstance arena) {
+    public @NonNull Location gameSpawn(@NonNull ArenaInstance arena) {
+        Objects.requireNonNull(arena, "arena is marked non-null but is null");
         var spawns = arena.spawnGroup("default");
         if (spawns.isEmpty()) {
             return arena.anchor().clone();
         }
 
-        Location picked = spawnpointSelector.pickLeastCrowded(spawns, Bukkit.getOnlinePlayers(), 10);
-        return picked == null ? arena.anchor().clone() : picked;
+        Location picked = spawnpointSelector.pickLeastCrowded(
+                spawns,
+                Bukkit.getOnlinePlayers(),
+                10
+        );
+        return picked == null
+                ? arena.anchor().clone()
+                : picked;
     }
 
 }

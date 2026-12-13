@@ -1079,28 +1079,17 @@ int maxPlayers = 16;
 
 unless the value is a true constant of the game mode and is documented as such.
 
-## Lombok and Nullability
+## Accessors and Nullability
 
-The project uses Lombok. Use Lombok to remove boilerplate when it makes the code easier to maintain,
-not to hide important behavior.
-
-Respect the repository Lombok configuration. Accessors are fluent, so generated methods should
-follow the existing style:
+Write Java accessors explicitly and keep the existing fluent naming style:
 
 ```java
 arenaConfig.name();
 arenaConfig.enabled();
 ```
 
-not:
-
-```java
-arenaConfig.getName();
-arenaConfig.isEnabled();
-```
-
-Where nullability matters, make it explicit with JSpecify annotations, Kotlin nullable types, or
-clear API design. Do not rely on comments to describe whether a value may be `null`.
+Use JSpecify annotations in Java and nullable types in Kotlin. Use `Objects.requireNonNull`
+where a Java API must reject null arguments at runtime.
 
 Prefer returning empty collections over `null` collections.
 
@@ -1221,8 +1210,9 @@ try {
 }
 ```
 
-Use clear log messages that identify the arena, player, config file, or component involved. Avoid noisy logs inside
-high-frequency events such as movement, damage, or interaction handlers unless debugging is explicitly enabled.
+Use clear log messages that identify the arena, player, config file, or component involved. Avoid
+noisy logs inside high-frequency events such as movement, damage, or interaction handlers unless
+debugging is explicitly enabled.
 
 ## Testing and Manual Verification
 
@@ -1363,7 +1353,7 @@ Before opening a pull request, check the following:
 - Feature code uses shared project utilities and services instead of duplicating infrastructure
   logic.
 - Player state changed by arena code is restored on leave, stop, reload, disable, and error paths.
-- Lombok fluent accessors and nullability expectations are respected.
+- Fluent accessors and nullability contracts are preserved.
 - `./gradlew build` passes.
 - Gameplay changes were tested on a Paper server when relevant.
 

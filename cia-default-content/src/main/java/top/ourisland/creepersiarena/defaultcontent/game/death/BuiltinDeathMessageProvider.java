@@ -7,21 +7,26 @@ import top.ourisland.creepersiarena.api.game.death.IDeathMessageProvider;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import org.jspecify.annotations.NonNull;
 
 public final class BuiltinDeathMessageProvider implements IDeathMessageProvider {
 
     private final BuiltinDeathMessageCatalog catalog;
 
-    public BuiltinDeathMessageProvider(@lombok.NonNull BuiltinDeathMessageCatalog catalog) {
+    public BuiltinDeathMessageProvider(@NonNull BuiltinDeathMessageCatalog catalog) {
+        Objects.requireNonNull(catalog, "catalog is marked non-null but is null");
         this.catalog = catalog;
     }
 
     @Override
     public Optional<Component> buildMessage(DeathResult result) {
         List<String> templates = catalog.templates(result.causeId(), result.hasKiller());
-        if (templates.isEmpty()) return Optional.empty();
+        if (templates.isEmpty()) {
+            return Optional.empty();
+        }
 
         String template = templates.get(ThreadLocalRandom.current().nextInt(templates.size()));
         return Optional.of(render(template, result));
@@ -33,22 +38,33 @@ public final class BuiltinDeathMessageProvider implements IDeathMessageProvider 
         var suicideComponent = labelComponent(catalog.namedLabel("suicide", "自杀"));
         var friendlyFireComponent = labelComponent(catalog.namedLabel("friendly_fire", "误杀"));
         var victim = result.victim().displayName();
-        var killer = result.killer() == null ? Component.empty() : result.killer().displayName();
+        var killer = result.killer() == null
+                ? Component.empty()
+                : result.killer().displayName();
 
         var rendered = Component.empty();
         int cursor = 0;
         while (cursor < template.length()) {
             int next = template.indexOf('{', cursor);
             if (next < 0) {
-                return rendered.append(Component.text(template.substring(cursor), NamedTextColor.WHITE));
+                return rendered.append(Component.text(
+                        template.substring(cursor),
+                        NamedTextColor.WHITE
+                ));
             }
             if (next > cursor) {
-                rendered = rendered.append(Component.text(template.substring(cursor, next), NamedTextColor.WHITE));
+                rendered = rendered.append(Component.text(
+                        template.substring(cursor, next),
+                        NamedTextColor.WHITE
+                ));
             }
 
             int end = template.indexOf('}', next);
             if (end < 0) {
-                return rendered.append(Component.text(template.substring(next), NamedTextColor.WHITE));
+                return rendered.append(Component.text(
+                        template.substring(next),
+                        NamedTextColor.WHITE
+                ));
             }
 
             String token = template.substring(next + 1, end);
@@ -91,7 +107,9 @@ public final class BuiltinDeathMessageProvider implements IDeathMessageProvider 
     }
 
     private NamedTextColor color(String raw) {
-        if (raw == null) return NamedTextColor.GRAY;
+        if (raw == null) {
+            return NamedTextColor.GRAY;
+        }
 
         return switch (raw.toLowerCase(Locale.ROOT)) {
             case "black" -> NamedTextColor.BLACK;

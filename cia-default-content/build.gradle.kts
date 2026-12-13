@@ -1,7 +1,6 @@
 plugins {
     `java-library`
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.plugin.lombok)
 }
 
 base {
@@ -11,15 +10,18 @@ base {
 dependencies {
     compileOnly(project(":cia-paper-api"))
 
-    annotationProcessor(project(mapOf("path" to ":cia-paper-api", "configuration" to "metadataProcessor")))
+    annotationProcessor(
+        project(
+            mapOf(
+                "path" to ":cia-paper-api",
+                "configuration" to "metadataProcessor"
+            )
+        )
+    )
 
     compileOnly(libs.paper.api)
 
     compileOnly(libs.jspecify)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
-    testCompileOnly(libs.lombok)
-    testAnnotationProcessor(libs.lombok)
 
     testImplementation(project(":cia-paper-api"))
     testImplementation(project(":cia-game-runtime"))
@@ -42,8 +44,4 @@ val javaVersionInt = libs.versions.java.get().toInt()
 
 kotlin {
     jvmToolchain(javaVersionInt)
-}
-
-kotlinLombok {
-    lombokConfigurationFile(rootProject.file("lombok.config"))
 }

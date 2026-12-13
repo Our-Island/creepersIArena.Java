@@ -6,9 +6,11 @@ import top.ourisland.creepersiarena.api.skill.ISkillDefinition;
 
 import java.util.Objects;
 import java.util.function.Function;
+import org.jspecify.annotations.NonNull;
 
 /**
- * Canonical runtime validation for the namespace and job ownership relationship of a skill registration.
+ * Canonical runtime validation for the namespace and job ownership relationship of a skill
+ * registration.
  */
 public final class SkillRegistrationValidator {
 
@@ -16,10 +18,13 @@ public final class SkillRegistrationValidator {
     }
 
     public static void validate(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull ISkillDefinition skill,
-            @lombok.NonNull Function<JobId, RegistrationOwner> jobOwnerLookup
+            @NonNull RegistrationOwner owner,
+            @NonNull ISkillDefinition skill,
+            @NonNull Function<JobId, RegistrationOwner> jobOwnerLookup
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(skill, "skill is marked non-null but is null");
+        Objects.requireNonNull(jobOwnerLookup, "jobOwnerLookup is marked non-null but is null");
         var skillId = Objects.requireNonNull(skill.id(), "skill.id()");
         var jobId = Objects.requireNonNull(skill.jobId(), "skill.jobId()");
 
@@ -43,7 +48,8 @@ public final class SkillRegistrationValidator {
 
         var expectedPrefix = jobId.path().value() + "/";
         var skillPath = skillId.path().value();
-        if (!skillPath.startsWith(expectedPrefix) || skillPath.length() == expectedPrefix.length()) {
+        if (!skillPath.startsWith(expectedPrefix)
+                || skillPath.length() == expectedPrefix.length()) {
             throw new IllegalArgumentException(
                     "Skill %s must be a child path of job %s (expected %s<skill>)".formatted(
                             skillId,

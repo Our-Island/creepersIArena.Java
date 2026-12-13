@@ -9,7 +9,9 @@ import top.ourisland.creepersiarena.api.game.death.DeathResult;
 import top.ourisland.creepersiarena.core.game.GameManager;
 import top.ourisland.creepersiarena.paper.api.Msg;
 
+import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.NonNull;
 
 public final class DeathMessageService {
 
@@ -19,25 +21,36 @@ public final class DeathMessageService {
     private final IAbilityGate abilities;
 
     public DeathMessageService(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull DeathResolutionRegistry registry,
-            @lombok.NonNull GameManager gameManager,
-            @lombok.NonNull IAbilityGate abilities
+            @NonNull Logger log,
+            @NonNull DeathResolutionRegistry registry,
+            @NonNull GameManager gameManager,
+            @NonNull IAbilityGate abilities
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(registry, "registry is marked non-null but is null");
+        Objects.requireNonNull(gameManager, "gameManager is marked non-null but is null");
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
         this.log = log;
         this.registry = registry;
         this.gameManager = gameManager;
         this.abilities = abilities;
     }
 
-    public void broadcast(@lombok.NonNull DeathResult result) {
-        if (!abilities.isEnabled(CoreAbilities.DEATH_MESSAGES, result.victim(), "death_message")) return;
+    public void broadcast(@NonNull DeathResult result) {
+        Objects.requireNonNull(result, "result is marked non-null but is null");
+        if (!abilities.isEnabled(CoreAbilities.DEATH_MESSAGES, result.victim(), "death_message")) {
+            return;
+        }
 
         Optional<Component> message = buildMessage(result);
-        if (message.isEmpty()) return;
+        if (message.isEmpty()) {
+            return;
+        }
 
         var game = gameManager.active();
-        if (game == null) return;
+        if (game == null) {
+            return;
+        }
 
         game.players().stream()
                 .map(Bukkit::getPlayer)
@@ -49,7 +62,9 @@ public final class DeathMessageService {
         for (var registered : registry.messageProviders()) {
             try {
                 Optional<Component> message = registered.value().buildMessage(result);
-                if (message.isPresent()) return message;
+                if (message.isPresent()) {
+                    return message;
+                }
             } catch (Throwable throwable) {
                 log.warn(
                         "[Death] message provider failed: owner={} err={}",

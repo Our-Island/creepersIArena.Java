@@ -15,13 +15,15 @@ import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 import top.ourisland.creepersiarena.paper.api.Msg;
 
+import java.util.Objects;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Internal component: only generic player stage transitions.
  * <p>
- * This class must not know built-in modes such as battle or steal. Mode-specific spawn/loadout/UI behaviour is
- * delegated to {@link IModePlayerFlow}.
+ * This class must not know built-in modes such as battle or steal. Mode-specific spawn/loadout/UI
+ * behaviour is delegated to {@link IModePlayerFlow}.
  */
 final class PlayerStageTransitions {
 
@@ -34,13 +36,19 @@ final class PlayerStageTransitions {
     private final PlayerModeLobbyHooks lobbyHooks;
 
     PlayerStageTransitions(
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionFacade sessions,
-            @lombok.NonNull LobbyItemService lobbyItemService,
-            @lombok.NonNull LobbyService lobbyService,
-            @lombok.NonNull Supplier<GlobalConfig> cfg,
-            @lombok.NonNull PlayerModeLobbyHooks lobbyHooks
+            @NonNull Logger log,
+            @NonNull PlayerSessionFacade sessions,
+            @NonNull LobbyItemService lobbyItemService,
+            @NonNull LobbyService lobbyService,
+            @NonNull Supplier<GlobalConfig> cfg,
+            @NonNull PlayerModeLobbyHooks lobbyHooks
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(sessions, "sessions is marked non-null but is null");
+        Objects.requireNonNull(lobbyItemService, "lobbyItemService is marked non-null but is null");
+        Objects.requireNonNull(lobbyService, "lobbyService is marked non-null but is null");
+        Objects.requireNonNull(cfg, "cfg is marked non-null but is null");
+        Objects.requireNonNull(lobbyHooks, "lobbyHooks is marked non-null but is null");
         this.log = log;
         this.sessions = sessions;
         this.lobbyItemService = lobbyItemService;
@@ -69,9 +77,12 @@ final class PlayerStageTransitions {
         );
         lobbyHooks.decorateLobbyInventory(p, session, p.getInventory());
 
-        log.debug("[Transitions] {} -> HUB (job={}, team={}, page={})",
+        log.debug(
+                "[Transitions] {} -> HUB (job={}, team={}, page={})",
                 p.getName(),
-                session.selectedJob() == null ? "null" : session.selectedJob().asString(),
+                session.selectedJob() == null
+                        ? "null"
+                        : session.selectedJob().asString(),
                 session.selectedTeam(),
                 session.lobbyJobPage()
         );
@@ -86,15 +97,28 @@ final class PlayerStageTransitions {
             Location to,
             String reason
     ) {
-        if (p == null || to == null) return;
+        if (p == null || to == null) {
+            return;
+        }
 
         var f = p.teleportAsync(to);
         f.thenAccept(success -> {
             if (!success) {
-                log.warn("[Transitions] teleportAsync failed: player={} reason={} to={}", p.getName(), reason, to);
+                log.warn(
+                        "[Transitions] teleportAsync failed: player={} reason={} to={}",
+                        p.getName(),
+                        reason,
+                        to
+                );
             }
         }).exceptionally(t -> {
-            log.warn("[Transitions] teleportAsync error: player={} reason={} to={}", p.getName(), reason, to, t);
+            log.warn(
+                    "[Transitions] teleportAsync error: player={} reason={} to={}",
+                    p.getName(),
+                    reason,
+                    to,
+                    t
+            );
             return null;
         });
     }
@@ -110,7 +134,12 @@ final class PlayerStageTransitions {
         var to = deathAnchor();
         teleportAsync(p, to, "RESPAWN");
 
-        lobbyItemService.applyDeathKit(p, session, cfg.get(), lobbyHooks.showJobSelector(p, session));
+        lobbyItemService.applyDeathKit(
+                p,
+                session,
+                cfg.get(),
+                lobbyHooks.showJobSelector(p, session)
+        );
         lobbyHooks.decorateLobbyInventory(p, session, p.getInventory());
 
         log.debug("[Transitions] {} -> RESPAWN ({}s)", p.getName(), seconds);
@@ -148,29 +177,49 @@ final class PlayerStageTransitions {
         session.state(PlayerState.IN_GAME);
         session.respawnSecondsRemaining(0);
 
-        var flow = playerFlow == null ? IModePlayerFlow.DEFAULT : playerFlow;
+        var flow = playerFlow == null
+                ? IModePlayerFlow.DEFAULT
+                : playerFlow;
         var fallback = hubAnchor();
         var ctx = new ModePlayerContext(runtime, g, p, session, fallback);
 
         var loc = flow.spawnLocation(ctx);
-        if (loc == null) loc = fallback;
-        teleportAsync(p, loc, "ENTER_GAME(mode=" + (g == null ? "null" : g.mode()) + ")");
+        if (loc == null) {
+            loc = fallback;
+        }
+        teleportAsync(
+                p,
+                loc,
+                "ENTER_GAME(mode=" + (
+                        g == null
+                                ? "null"
+                                : g.mode()
+                ) + ")"
+        );
 
         try {
             flow.onEnterGame(ctx);
         } catch (Throwable t) {
-            log.warn("[Transitions] mode player-flow failed: player={} mode={} err={}",
+            log.warn(
+                    "[Transitions] mode player-flow failed: player={} mode={} err={}",
                     p.getName(),
-                    g == null ? "null" : g.mode(),
+                    g == null
+                            ? "null"
+                            : g.mode(),
                     t.getMessage(),
                     t
             );
         }
 
-        log.debug("[Transitions] {} -> IN_GAME (mode={} arena={})",
+        log.debug(
+                "[Transitions] {} -> IN_GAME (mode={} arena={})",
                 p.getName(),
-                g == null ? "null" : g.mode(),
-                g == null || g.arena() == null ? "null" : g.arena().id()
+                g == null
+                        ? "null"
+                        : g.mode(),
+                g == null || g.arena() == null
+                        ? "null"
+                        : g.arena().id()
         );
     }
 
@@ -180,14 +229,20 @@ final class PlayerStageTransitions {
             IModePlayerFlow playerFlow,
             Player p
     ) {
-        if (g == null || p == null) return hubAnchor();
+        if (g == null || p == null) {
+            return hubAnchor();
+        }
 
         var session = sessions.ensureSession(p);
-        var flow = playerFlow == null ? IModePlayerFlow.DEFAULT : playerFlow;
+        var flow = playerFlow == null
+                ? IModePlayerFlow.DEFAULT
+                : playerFlow;
         var ctx = new ModePlayerContext(runtime, g, p, session, hubAnchor());
         var loc = flow.spawnLocation(ctx);
 
-        return loc == null ? hubAnchor() : loc;
+        return loc == null
+                ? hubAnchor()
+                : loc;
     }
 
 }

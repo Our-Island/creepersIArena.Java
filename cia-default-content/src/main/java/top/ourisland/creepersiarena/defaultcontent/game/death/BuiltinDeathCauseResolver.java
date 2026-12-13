@@ -19,9 +19,11 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultContentIds;
 import top.ourisland.creepersiarena.defaultcontent.DefaultJobIds;
 import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import org.jspecify.annotations.NonNull;
 
 public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
 
@@ -29,9 +31,14 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
     private final LongSupplier currentTickSupplier;
 
     public BuiltinDeathCauseResolver(
-            @lombok.NonNull PlayerSessionStore sessions,
-            @lombok.NonNull LongSupplier currentTickSupplier
+            @NonNull PlayerSessionStore sessions,
+            @NonNull LongSupplier currentTickSupplier
     ) {
+        Objects.requireNonNull(sessions, "sessions is marked non-null but is null");
+        Objects.requireNonNull(
+                currentTickSupplier,
+                "currentTickSupplier is marked non-null but is null"
+        );
         this.sessions = sessions;
         this.currentTickSupplier = currentTickSupplier;
     }
@@ -50,7 +57,9 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
                         marked.sourceSkillId(),
                         event.getCause()
                 ));
-        if (nextDamage.isPresent()) return nextDamage;
+        if (nextDamage.isPresent()) {
+            return nextDamage;
+        }
 
         if (event instanceof EntityDamageByEntityEvent byEntityEvent) {
             return resolveByEntityDamage(byEntityEvent, victim);
@@ -68,11 +77,17 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
         if (lastAttribution == null || !isDefaultContentCause(lastAttribution.causeId())) {
             return Optional.empty();
         }
-        return Optional.of(adjustCauseForVictim(lastAttribution.causeId(), lastAttribution.attackerId(), victim));
+        return Optional.of(adjustCauseForVictim(
+                lastAttribution.causeId(),
+                lastAttribution.attackerId(),
+                victim
+        ));
     }
 
     private boolean isDefaultContentCause(DeathCauseId causeId) {
-        if (causeId == null || !DefaultContentIds.NAMESPACE.equals(causeId.namespace())) return false;
+        if (causeId == null || !DefaultContentIds.NAMESPACE.equals(causeId.namespace())) {
+            return false;
+        }
 
         var value = causeId.path().value();
         return value.startsWith("skill/creeper/")
@@ -89,23 +104,37 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
             UUID attackerId,
             Player victim
     ) {
-        if (!DefaultContentDeathCauses.isCreeperExplosion(causeId)) return causeId;
+        if (!DefaultContentDeathCauses.isCreeperExplosion(causeId)) {
+            return causeId;
+        }
 
-        if (attackerId == null) return DefaultContentDeathCauses.creeperExplosionEnemy();
-        if (attackerId.equals(victim.getUniqueId())) return DefaultContentDeathCauses.creeperExplosionSelf();
-        if (isFriendly(attackerId, victim)) return DefaultContentDeathCauses.creeperExplosionFriendly();
+        if (attackerId == null) {
+            return DefaultContentDeathCauses.creeperExplosionEnemy();
+        }
+        if (attackerId.equals(victim.getUniqueId())) {
+            return DefaultContentDeathCauses.creeperExplosionSelf();
+        }
+        if (isFriendly(attackerId, victim)) {
+            return DefaultContentDeathCauses.creeperExplosionFriendly();
+        }
         return DefaultContentDeathCauses.creeperExplosionEnemy();
     }
 
     private boolean isFriendly(UUID attackerId, Player victim) {
         var attacker = Bukkit.getPlayer(attackerId);
-        if (attacker == null) return false;
+        if (attacker == null) {
+            return false;
+        }
 
         var attackerSession = sessions.get(attacker);
         var victimSession = sessions.get(victim);
-        if (attackerSession == null || victimSession == null) return false;
-        if (attackerSession.state() != PlayerState.IN_GAME || victimSession.state() != PlayerState.IN_GAME)
+        if (attackerSession == null || victimSession == null) {
             return false;
+        }
+        if (attackerSession.state() != PlayerState.IN_GAME
+                || victimSession.state() != PlayerState.IN_GAME) {
+            return false;
+        }
 
         var attackerTeam = attackerSession.selectedTeam();
         var victimTeam = victimSession.selectedTeam();
@@ -118,7 +147,8 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
     ) {
         var damager = event.getDamager();
 
-        if (damager instanceof Player attacker && selectedJobId(attacker).filter(DefaultJobIds.AVENGER::equals)
+        if (damager instanceof Player attacker
+                && selectedJobId(attacker).filter(DefaultJobIds.AVENGER::equals)
                 .isPresent()) {
             return Optional.of(attribution(
                     directAvengerCauseFor(attacker),
@@ -138,18 +168,21 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
                         source.sourceSkillId(),
                         event.getCause()
                 ));
-        if (marked.isPresent()) return marked;
+        if (marked.isPresent()) {
+            return marked;
+        }
 
         return switch (damager) {
             case Firework firework -> resolveFirework(firework, victim, event.getCause());
             case Projectile projectile -> resolveProjectile(projectile, victim, event.getCause());
-            case EvokerFangs fangs when fangs.getOwner() instanceof Player owner -> Optional.of(attribution(
-                    DefaultContentDeathCauses.golemFangs(),
-                    owner.getUniqueId(),
-                    victim,
-                    DefaultSkillIds.GOLEM_RIFT_FANGS,
-                    event.getCause()
-            ));
+            case EvokerFangs fangs when fangs.getOwner() instanceof Player owner ->
+                    Optional.of(attribution(
+                            DefaultContentDeathCauses.golemFangs(),
+                            owner.getUniqueId(),
+                            victim,
+                            DefaultSkillIds.GOLEM_RIFT_FANGS,
+                            event.getCause()
+                    ));
             default -> Optional.empty();
         };
     }
@@ -159,8 +192,12 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
             Player victim,
             EntityDamageEvent.DamageCause damageCause
     ) {
-        if (!(firework.getShooter() instanceof Player shooter)) return Optional.empty();
-        if (selectedJobId(shooter).filter(DefaultJobIds.CREEPER::equals).isEmpty()) return Optional.empty();
+        if (!(firework.getShooter() instanceof Player shooter)) {
+            return Optional.empty();
+        }
+        if (selectedJobId(shooter).filter(DefaultJobIds.CREEPER::equals).isEmpty()) {
+            return Optional.empty();
+        }
 
         return Optional.of(attribution(
                 DefaultContentDeathCauses.creeperFireworkCrossbow(),
@@ -177,7 +214,9 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
             EntityDamageEvent.DamageCause damageCause
     ) {
         var shooter = projectile.getShooter();
-        if (!(shooter instanceof Player owner)) return Optional.empty();
+        if (!(shooter instanceof Player owner)) {
+            return Optional.empty();
+        }
 
         var causeId = selectedJobId(owner)
                 .flatMap(jobId -> {
@@ -226,7 +265,9 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
 
     private Optional<JobId> selectedJobId(Player player) {
         var session = sessions.get(player);
-        if (session == null || session.selectedJob() == null) return Optional.empty();
+        if (session == null || session.selectedJob() == null) {
+            return Optional.empty();
+        }
         return Optional.of(session.selectedJob());
     }
 

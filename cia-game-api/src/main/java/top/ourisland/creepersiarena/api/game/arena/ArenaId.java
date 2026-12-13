@@ -1,19 +1,21 @@
 package top.ourisland.creepersiarena.api.game.arena;
 
+import java.util.Objects;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.NonNull;
 
-import java.util.regex.Pattern;
-
 /**
- * Local arena identifier. Arenas are scoped by server configuration and are not global extension resources.
+ * Local arena identifier. Arenas are scoped by server configuration and are not global extension
+ * resources.
  */
 public record ArenaId(
-        @lombok.NonNull String value
+        @NonNull String value
 ) {
 
     private static final Pattern VALID = Pattern.compile("[a-z0-9][a-z0-9_-]*");
 
     public ArenaId {
+        Objects.requireNonNull(value, "value is marked non-null but is null");
         if (!VALID.matcher(value).matches()) {
             throw new IllegalArgumentException("Invalid arena id: " + value);
         }

@@ -10,6 +10,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+
 public final class PlayerConnectionListener implements Listener {
 
     private final JavaPlugin plugin;
@@ -17,10 +20,13 @@ public final class PlayerConnectionListener implements Listener {
     private final GameFlow flow;
 
     public PlayerConnectionListener(
-            @lombok.NonNull JavaPlugin plugin,
-            @lombok.NonNull Logger log,
-            @lombok.NonNull GameFlow flow
+            @NonNull JavaPlugin plugin,
+            @NonNull Logger log,
+            @NonNull GameFlow flow
     ) {
+        Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(flow, "flow is marked non-null but is null");
         this.plugin = plugin;
         this.log = log;
         this.flow = flow;
@@ -29,14 +35,20 @@ public final class PlayerConnectionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         var p = e.getPlayer();
-        PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
-            try {
-                log.info("[player] join: name={} uuid={}", onlinePlayer.getName(), onlinePlayer.getUniqueId());
-                flow.onPlayerJoinServer(onlinePlayer);
-            } catch (Throwable t) {
-                log.warn("[player] join failed: name={}", onlinePlayer.getName(), t);
-            }
-        }, null, 1L);
+        PaperTasks.of(plugin).later(
+                p, (onlinePlayer, _) -> {
+                    try {
+                        log.info(
+                                "[player] join: name={} uuid={}",
+                                onlinePlayer.getName(),
+                                onlinePlayer.getUniqueId()
+                        );
+                        flow.onPlayerJoinServer(onlinePlayer);
+                    } catch (Throwable t) {
+                        log.warn("[player] join failed: name={}", onlinePlayer.getName(), t);
+                    }
+                }, null, 1L
+        );
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

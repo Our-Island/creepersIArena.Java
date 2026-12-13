@@ -1,25 +1,28 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
-import lombok.Getter;
 import org.bukkit.event.Listener;
 import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 
 import java.util.Objects;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NonNull;
 
 /**
- * Helper for registering Bukkit {@link Listener}s with consistent error handling and optional verbosity.
+ * Helper for registering Bukkit {@link Listener}s with consistent error handling and optional
+ * verbosity.
  *
- * <p>Designed to be used during bootstrap when modules declare their listeners. By default, it does not
+ * <p>Designed to be used during bootstrap when modules declare their listeners. By default, it does
+ * not
  * spam per-listener logs; you can enable verbose logging via {@link #verbose(boolean)}.</p>
  *
  * <h2>Failure behavior</h2>
- * <p>If listener creation or registration fails, this binder logs the error and returns {@code false}
- * without throwing. This allows bootstrap to continue registering other listeners (if desired).</p>
+ * <p>If listener creation or registration fails, this binder logs the error and returns
+ * {@code false}
+ * without throwing. This allows bootstrap to continue registering other listeners (if
+ * desired).</p>
  */
 public final class ListenerBinder {
 
-    @Getter
     private final BootstrapRuntime rt;
 
     private boolean verbose = false;
@@ -32,7 +35,8 @@ public final class ListenerBinder {
      *
      * @throws NullPointerException if rt is null
      */
-    public ListenerBinder(@lombok.NonNull BootstrapRuntime rt) {
+    public ListenerBinder(@NonNull BootstrapRuntime rt) {
+        Objects.requireNonNull(rt, "rt is marked non-null but is null");
         this.rt = rt;
     }
 
@@ -66,14 +70,14 @@ public final class ListenerBinder {
      */
     @Deprecated
     public boolean register(Listener listener) {
-        if (listener == null) return false;
-        return register(listener.getClass().getSimpleName(), () -> listener);
+        return listener != null && register(listener.getClass().getSimpleName(), () -> listener);
     }
 
     /**
      * Registers a listener using a factory (supplier).
      *
-     * <p>This is useful when listener construction depends on services in {@link BootstrapRuntime}.</p>
+     * <p>This is useful when listener construction depends on services in
+     * {@link BootstrapRuntime}.</p>
      *
      * @param name    human-readable name for logs; if blank, "&lt;unnamed&gt;" will be used
      * @param factory listener supplier; must not return null
@@ -81,18 +85,29 @@ public final class ListenerBinder {
      * @return true if registered successfully; false otherwise
      */
     public boolean register(String name, Supplier<? extends Listener> factory) {
-        String safeName = (name == null || name.isBlank()) ? "<unnamed>" : name;
+        String safeName = (name == null || name.isBlank())
+                ? "<unnamed>"
+                : name;
 
         try {
-            Listener listener = Objects.requireNonNull(factory.get(), "listener factory returned null");
+            Listener listener = Objects.requireNonNull(
+                    factory.get(),
+                    "listener factory returned null"
+            );
             PaperEventBridge.register(rt.plugin(), listener);
             registered++;
-            if (verbose) rt.log().info("[Listener] registered: {}", safeName);
+            if (verbose) {
+                rt.log().info("[Listener] registered: {}", safeName);
+            }
             return true;
         } catch (Throwable t) {
             rt.log().error("[Listener] failed: {} err={}", safeName, t.getMessage(), t);
             return false;
         }
+    }
+
+    public BootstrapRuntime rt() {
+        return rt;
     }
 
 }

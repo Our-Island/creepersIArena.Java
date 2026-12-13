@@ -10,11 +10,13 @@ import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 import top.ourisland.creepersiarena.paper.api.CiaIdPdcCodec;
 
+import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.NonNull;
 
 /**
- * Internal helper that owns: - PlayerSession creation/lookup - Selected job persistence (PDC + session) + default job
- * fallback
+ * Internal helper that owns: - PlayerSession creation/lookup - Selected job persistence (PDC +
+ * session) + default job fallback
  *
  * <p>Package-private: only used inside {@link GameFlow}.</p>
  */
@@ -27,11 +29,15 @@ final class PlayerSessionFacade {
     private final NamespacedKey selectedJobKey;
 
     PlayerSessionFacade(
-            @lombok.NonNull Plugin plugin,
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull LobbyItemService lobbyItemService
+            @NonNull Plugin plugin,
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store,
+            @NonNull LobbyItemService lobbyItemService
     ) {
+        Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(lobbyItemService, "lobbyItemService is marked non-null but is null");
         this.log = log;
         this.store = store;
         this.lobbyItemService = lobbyItemService;
@@ -61,7 +67,11 @@ final class PlayerSessionFacade {
         Optional.ofNullable(session.selectedJob())
 
                 .or(() -> Optional.ofNullable(
-                        CiaIdPdcCodec.read(player.getPersistentDataContainer(), selectedJobKey, JobId::of)
+                        CiaIdPdcCodec.read(
+                                player.getPersistentDataContainer(),
+                                selectedJobKey,
+                                JobId::of
+                        )
                 ).filter(lobbyItemService::hasJobId))
 
                 .or(() -> Optional.ofNullable(lobbyItemService.firstJobIdOrNull())
@@ -74,12 +84,17 @@ final class PlayerSessionFacade {
 
                 .ifPresentOrElse(
                         session::selectedJob,
-                        () -> log.warn("[Lobby] No available job to select for {}", player.getName())
+                        () -> log.warn(
+                                "[Lobby] No available job to select for {}",
+                                player.getName()
+                        )
                 );
     }
 
     void persistSelectedJob(Player p, JobId jobId) {
-        if (jobId == null) return;
+        if (jobId == null) {
+            return;
+        }
         CiaIdPdcCodec.write(p.getPersistentDataContainer(), selectedJobKey, jobId);
     }
 

@@ -1,11 +1,9 @@
 package top.ourisland.creepersiarena.core.game.mutation;
 
-import lombok.Getter;
 import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.game.mutation.MutationId;
 
-@Getter
 final class MutationState {
 
     private MutationId activeType = MutationId.NONE;
@@ -24,7 +22,9 @@ final class MutationState {
     }
 
     public void addIdleTicks(int ticks) {
-        if (ticks > 0) idleCounterTicks += ticks;
+        if (ticks > 0) {
+            idleCounterTicks += ticks;
+        }
     }
 
     public void remainingTicks(int remainingTicks) {
@@ -32,7 +32,9 @@ final class MutationState {
     }
 
     public void subtractRemainingTicks(int ticks) {
-        if (ticks > 0) remainingTicks = Math.max(0, remainingTicks - ticks);
+        if (ticks > 0) {
+            remainingTicks = Math.max(0, remainingTicks - ticks);
+        }
     }
 
     public void sessionMarker(GameSessionMarker sessionMarker) {
@@ -47,6 +49,22 @@ final class MutationState {
         activeType = MutationId.NONE;
         idleCounterTicks = 0;
         remainingTicks = 0;
+    }
+
+    public MutationId activeType() {
+        return activeType;
+    }
+
+    public int idleCounterTicks() {
+        return idleCounterTicks;
+    }
+
+    public int remainingTicks() {
+        return remainingTicks;
+    }
+
+    public GameSessionMarker sessionMarker() {
+        return sessionMarker;
     }
 
     record GameSessionMarker(

@@ -1,8 +1,6 @@
 package top.ourisland.creepersiarena.core.database;
 
-import lombok.Getter;
 import org.bukkit.plugin.Plugin;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.database.DatabaseType;
 import top.ourisland.creepersiarena.api.database.IDatabaseService;
@@ -10,6 +8,7 @@ import top.ourisland.creepersiarena.api.database.IDatabaseWork;
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
 import top.ourisland.creepersiarena.paper.adapter.DatabaseWorkers;
 
+import javax.sql.DataSource;
 import java.io.PrintWriter;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -25,14 +24,14 @@ import java.util.Properties;
 import java.util.StringJoiner;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.sql.DataSource;
+import org.jspecify.annotations.NonNull;
 
 public final class JdbcDatabaseService implements IDatabaseService {
 
     private final Plugin plugin;
     private final Logger logger;
     private final GlobalConfig.Database config;
-    @Getter private final DatabaseNames names;
+    private final DatabaseNames names;
     private final ThreadPoolExecutor executor;
     private final String jdbcUrl;
     private final Properties properties;
@@ -46,9 +45,14 @@ public final class JdbcDatabaseService implements IDatabaseService {
     ) {
         this.plugin = plugin;
         this.logger = logger;
-        this.config = config == null ? GlobalConfig.Database.Companion.defaults() : config;
+        this.config = config == null
+                ? GlobalConfig.Database.Companion.defaults()
+                : config;
         this.names = new DatabaseNames(this.config.tablePrefix());
-        this.executor = DatabaseWorkers.create(this.config.executorThreads(), this.config.executorQueueSize());
+        this.executor = DatabaseWorkers.create(
+                this.config.executorThreads(),
+                this.config.executorQueueSize()
+        );
         this.jdbcUrl = buildJdbcUrl();
         this.properties = buildProperties();
         loadDriver();
@@ -57,10 +61,11 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     private String buildJdbcUrl() {
         return switch (config.type()) {
-            case MYSQL ->
-                    "jdbc:mysql://" + config.host() + ":" + config.port() + "/" + encodePath(config.database()) + query(config.parameters());
+            case MYSQL -> "jdbc:mysql://" + config.host() + ":" + config.port() + "/" + encodePath(
+                    config.database()) + query(config.parameters());
             case POSTGRESQL ->
-                    "jdbc:postgresql://" + config.host() + ":" + config.port() + "/" + encodePath(config.database()) + query(config.parameters());
+                    "jdbc:postgresql://" + config.host() + ":" + config.port() + "/" + encodePath(
+                            config.database()) + query(config.parameters());
             case SQLITE -> {
                 var path = resolveFile(config.file());
                 ensureParent(path);
@@ -77,8 +82,12 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
     private Properties buildProperties() {
         var out = new Properties();
-        if (!config.username().isBlank()) out.setProperty("user", config.username());
-        if (!config.password().isBlank()) out.setProperty("password", config.password());
+        if (!config.username().isBlank()) {
+            out.setProperty("user", config.username());
+        }
+        if (!config.password().isBlank()) {
+            out.setProperty("password", config.password());
+        }
         return out;
     }
 
@@ -93,7 +102,10 @@ public final class JdbcDatabaseService implements IDatabaseService {
         try {
             Class.forName(driver);
         } catch (ClassNotFoundException e) {
-            logger.warn("[Database] JDBC driver {} is not available yet. Paper's plugin loader should download it before runtime class loading completes.", driver);
+            logger.warn(
+                    "[Database] JDBC driver {} is not available yet. Paper's plugin loader should download it before runtime class loading completes.",
+                    driver
+            );
         }
     }
 
@@ -102,17 +114,39 @@ public final class JdbcDatabaseService implements IDatabaseService {
             Class<?> configClass = Class.forName("com.zaxxer.hikari.HikariConfig");
             Object hikariConfig = configClass.getConstructor().newInstance();
 
-            int poolSize = config.type() == DatabaseType.SQLITE ? 1 : Math.max(1, config.poolSize());
+            int poolSize = config.type() == DatabaseType.SQLITE
+                    ? 1
+                    : Math.max(1, config.poolSize());
 
-            invoke(configClass, hikariConfig, "setPoolName", String.class, "CreepersIArena-" + config.type());
+            invoke(
+                    configClass,
+                    hikariConfig,
+                    "setPoolName",
+                    String.class,
+                    "CreepersIArena-" + config.type()
+            );
             invoke(configClass, hikariConfig, "setJdbcUrl", String.class, jdbcUrl);
             invoke(configClass, hikariConfig, "setMaximumPoolSize", int.class, poolSize);
             invoke(configClass, hikariConfig, "setMinimumIdle", int.class, poolSize);
-            invoke(configClass, hikariConfig, "setConnectionTimeout", long.class, Math.max(1000L, config.connectionTimeoutMs()));
+            invoke(
+                    configClass,
+                    hikariConfig,
+                    "setConnectionTimeout",
+                    long.class,
+                    Math.max(1000L, config.connectionTimeoutMs())
+            );
             invoke(configClass, hikariConfig, "setAutoCommit", boolean.class, true);
 
             for (String key : properties.stringPropertyNames()) {
-                invoke(configClass, hikariConfig, "addDataSourceProperty", String.class, Object.class, key, properties.getProperty(key));
+                invoke(
+                        configClass,
+                        hikariConfig,
+                        "addDataSourceProperty",
+                        String.class,
+                        Object.class,
+                        key,
+                        properties.getProperty(key)
+                );
             }
 
             Class<?> dsClass = Class.forName("com.zaxxer.hikari.HikariDataSource");
@@ -120,17 +154,24 @@ public final class JdbcDatabaseService implements IDatabaseService {
 
             return (DataSource) ctor.newInstance(hikariConfig);
         } catch (Throwable t) {
-            logger.warn("[Database] HikariCP is unavailable; falling back to direct DriverManager connections. This is intended only for tests/dev runs. Cause: {}", t.getMessage());
+            logger.warn(
+                    "[Database] HikariCP is unavailable; falling back to direct DriverManager connections. This is intended only for tests/dev runs. Cause: {}",
+                    t.getMessage()
+            );
             return new DriverManagerDataSource(jdbcUrl, properties);
         }
     }
 
     private String encodePath(String raw) {
-        return raw == null ? "" : raw.trim();
+        return raw == null
+                ? ""
+                : raw.trim();
     }
 
     private String query(Map<String, String> parameters) {
-        if (parameters == null || parameters.isEmpty()) return "";
+        if (parameters == null || parameters.isEmpty()) {
+            return "";
+        }
 
         var joiner = new StringJoiner("&", "?", "");
         parameters.forEach((key, value) -> joiner.add(urlEncode(key) + "=" + urlEncode(value)));
@@ -138,10 +179,14 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     private Path resolveFile(String raw) {
-        String file = raw == null || raw.isBlank() ? "database/creepersiarena.db" : raw.trim();
+        String file = raw == null || raw.isBlank()
+                ? "database/creepersiarena.db"
+                : raw.trim();
 
         var path = Path.of(file);
-        if (path.isAbsolute()) return path;
+        if (path.isAbsolute()) {
+            return path;
+        }
 
         return plugin.getDataFolder().toPath().resolve(path);
     }
@@ -149,14 +194,23 @@ public final class JdbcDatabaseService implements IDatabaseService {
     private void ensureParent(Path path) {
         try {
             var parent = path.getParent();
-            if (parent != null) Files.createDirectories(parent);
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
         } catch (Exception e) {
-            logger.warn("[Database] Failed to create database folder for {}: {}", path, e.getMessage(), e);
+            logger.warn(
+                    "[Database] Failed to create database folder for {}: {}",
+                    path,
+                    e.getMessage(),
+                    e
+            );
         }
     }
 
     private String semicolonParameters(Map<String, String> parameters) {
-        if (parameters == null || parameters.isEmpty()) return "";
+        if (parameters == null || parameters.isEmpty()) {
+            return "";
+        }
 
         var out = new StringBuilder();
         parameters.forEach((key, value) -> out.append(';').append(key).append('=').append(value));
@@ -188,7 +242,11 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     private String urlEncode(String raw) {
-        return URLEncoder.encode(raw == null ? "" : raw, StandardCharsets.UTF_8);
+        return URLEncoder.encode(
+                raw == null
+                        ? ""
+                        : raw, StandardCharsets.UTF_8
+        );
     }
 
     @Override
@@ -260,13 +318,19 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     private void configureConnection(Connection connection) throws SQLException {
-        if (config.type() != DatabaseType.SQLITE) return;
+        if (config.type() != DatabaseType.SQLITE) {
+            return;
+        }
 
         try (var st = connection.createStatement()) {
             st.execute("PRAGMA foreign_keys = ON");
             st.execute("PRAGMA busy_timeout = " + Math.max(1, config.busyTimeoutMs()));
-            if (!config.journalMode().isBlank()) st.execute("PRAGMA journal_mode = " + config.journalMode());
-            if (!config.synchronous().isBlank()) st.execute("PRAGMA synchronous = " + config.synchronous());
+            if (!config.journalMode().isBlank()) {
+                st.execute("PRAGMA journal_mode = " + config.journalMode());
+            }
+            if (!config.synchronous().isBlank()) {
+                st.execute("PRAGMA synchronous = " + config.synchronous());
+            }
         }
     }
 
@@ -335,6 +399,10 @@ public final class JdbcDatabaseService implements IDatabaseService {
         }
     }
 
+    public DatabaseNames names() {
+        return names;
+    }
+
     private record DriverManagerDataSource(
             String jdbcUrl,
             Properties properties
@@ -350,8 +418,12 @@ public final class JdbcDatabaseService implements IDatabaseService {
             var props = new Properties();
             props.putAll(properties);
 
-            if (username != null) props.setProperty("user", username);
-            if (password != null) props.setProperty("password", password);
+            if (username != null) {
+                props.setProperty("user", username);
+            }
+            if (password != null) {
+                props.setProperty("password", password);
+            }
 
             return DriverManager.getConnection(jdbcUrl, props);
         }

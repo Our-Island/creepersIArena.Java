@@ -10,8 +10,6 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     compileOnlyApi(libs.slf4j.api)
     compileOnly(libs.jspecify)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     testCompileOnly(libs.jspecify)
     testImplementation(libs.kotlinx.coroutines.test)

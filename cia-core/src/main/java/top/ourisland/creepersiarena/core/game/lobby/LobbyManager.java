@@ -2,7 +2,6 @@ package top.ourisland.creepersiarena.core.game.lobby;
 
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.region.Bounds2D;
 import top.ourisland.creepersiarena.api.region.Region2D;
@@ -10,6 +9,9 @@ import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public final class LobbyManager {
 
@@ -19,14 +21,17 @@ public final class LobbyManager {
     private final Map<String, LobbyInstance> lobbies = new LinkedHashMap<>();
 
     public LobbyManager(
-            @lombok.NonNull World world,
-            @lombok.NonNull Logger logger
+            @NonNull World world,
+            @NonNull Logger logger
     ) {
+        Objects.requireNonNull(world, "world is marked non-null but is null");
+        Objects.requireNonNull(logger, "logger is marked non-null but is null");
         this.world = world;
         this.logger = logger;
     }
 
-    public void reload(@lombok.NonNull GlobalConfig globalConfig) {
+    public void reload(@NonNull GlobalConfig globalConfig) {
+        Objects.requireNonNull(globalConfig, "globalConfig is marked non-null but is null");
         logger.info("[Lobby] Starting to (re)load lobbies...");
         lobbies.clear();
 
@@ -55,7 +60,8 @@ public final class LobbyManager {
                         entry.fromX(), entry.fromY(), entry.fromZ(),
                         entry.toX(), entry.toY(), entry.toZ()
                 );
-                logger.info("[Lobby] Lobby entry loaded: id={} timeMs={} box=[({}, {}, {}) -> ({}, {}, {})]",
+                logger.info(
+                        "[Lobby] Lobby entry loaded: id={} timeMs={} box=[({}, {}, {}) -> ({}, {}, {})]",
                         lobbyId,
                         entryZone.timeMs(),
                         entryZone.minX(), entryZone.minY(), entryZone.minZ(),
@@ -65,7 +71,8 @@ public final class LobbyManager {
 
             lobbies.put(lobbyId, new LobbyInstance(lobbyId, anchor, region, entryZone));
 
-            logger.info("[Lobby] Lobby loaded: id={} anchor=({}, {}, {}) bounds=[({}, {}) -> ({}, {})]",
+            logger.info(
+                    "[Lobby] Lobby loaded: id={} anchor=({}, {}, {}) bounds=[({}, {}) -> ({}, {})]",
                     lobbyId,
                     (int) anchor.getX(), (int) anchor.getY(), (int) anchor.getZ(),
                     b.minX(), b.minZ(), b.maxX(), b.maxZ()
@@ -88,17 +95,23 @@ public final class LobbyManager {
 
     public Location anchorOrSpawn(String id) {
         var l = lobbies.get(id);
-        return (l == null) ? world.getSpawnLocation() : l.anchor().clone();
+        return (l == null)
+                ? world.getSpawnLocation()
+                : l.anchor().clone();
     }
 
     public @Nullable Region2D region(String id) {
         var l = lobbies.get(id);
-        return (l == null) ? null : l.region();
+        return (l == null)
+                ? null
+                : l.region();
     }
 
     public @Nullable EntryZone entryZone(String id) {
         var l = lobbies.get(id);
-        return (l == null) ? null : l.entryZone();
+        return (l == null)
+                ? null
+                : l.entryZone();
     }
 
 }

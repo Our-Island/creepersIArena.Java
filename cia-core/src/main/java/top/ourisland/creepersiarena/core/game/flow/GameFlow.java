@@ -5,7 +5,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.ability.CoreAbilities;
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
@@ -30,11 +29,13 @@ import top.ourisland.creepersiarena.paper.api.PaperTasks;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Application Layer: all external inputs MUST enter here.
  *
- * <p>Rules/decisions are produced by mode hooks, and executed via internal generic transitions.</p>
+ * <p>Rules/decisions are produced by mode hooks, and executed via internal generic
+ * transitions.</p>
  */
 public final class GameFlow {
 
@@ -52,15 +53,23 @@ public final class GameFlow {
     private final Map<UUID, PendingLeave> pendingLeaveToHub = new HashMap<>();
 
     public GameFlow(
-            @lombok.NonNull Plugin plugin,
-            @lombok.NonNull Logger log,
-            @lombok.NonNull Supplier<GlobalConfig> cfg,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull GameManager gameManager,
-            @lombok.NonNull LobbyItemService lobbyItemService,
-            @lombok.NonNull LobbyService lobbyService,
-            @lombok.NonNull IAbilityGate abilities
+            @NonNull Plugin plugin,
+            @NonNull Logger log,
+            @NonNull Supplier<GlobalConfig> cfg,
+            @NonNull PlayerSessionStore store,
+            @NonNull GameManager gameManager,
+            @NonNull LobbyItemService lobbyItemService,
+            @NonNull LobbyService lobbyService,
+            @NonNull IAbilityGate abilities
     ) {
+        Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(cfg, "cfg is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(gameManager, "gameManager is marked non-null but is null");
+        Objects.requireNonNull(lobbyItemService, "lobbyItemService is marked non-null but is null");
+        Objects.requireNonNull(lobbyService, "lobbyService is marked non-null but is null");
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
         this.plugin = plugin;
         this.log = log;
         this.cfg = cfg;
@@ -84,11 +93,17 @@ public final class GameFlow {
     }
 
     private void onRespawnCountdownFinished(Player p) {
-        if (p == null || !p.isOnline()) return;
+        if (p == null || !p.isOnline()) {
+            return;
+        }
 
         var s = store.get(p);
-        if (s == null) return;
-        if (s.state() != PlayerState.RESPAWN) return;
+        if (s == null) {
+            return;
+        }
+        if (s.state() != PlayerState.RESPAWN) {
+            return;
+        }
 
         var g = gameManager.active();
         if (g == null) {
@@ -103,7 +118,9 @@ public final class GameFlow {
      * Called by PlayerJoinEvent.
      */
     public void onPlayerJoinServer(Player p) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         cancelPendingLeave(p);
         respawns.cancel(p);
@@ -114,7 +131,8 @@ public final class GameFlow {
         var rules = gameManager.rules();
 
         if (g != null) {
-            log.info("[Flow] player joined while game is active: name={} mode={} arena={}",
+            log.info(
+                    "[Flow] player joined while game is active: name={} mode={} arena={}",
                     p.getName(), g.mode(), g.arena().id()
             );
 
@@ -131,7 +149,9 @@ public final class GameFlow {
     }
 
     private void cancelPendingLeave(Player p) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
         pendingLeaveToHub.remove(p.getUniqueId());
     }
 
@@ -140,7 +160,9 @@ public final class GameFlow {
             GameSession g,
             JoinDecision decision
     ) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         respawns.cancel(p);
         cancelPendingLeave(p);
@@ -168,18 +190,27 @@ public final class GameFlow {
                 attachToActiveGame(p, g);
                 var loc = (where != null)
                         ? where
-                        : (g != null ? g.arena().anchor().clone().add(0, 8, 0) : transitions.hubAnchor());
+                        : (
+                                g != null
+                                        ? g.arena().anchor().clone().add(0, 8, 0)
+                                        : transitions.hubAnchor()
+                        );
                 transitions.toSpectate(p, loc);
             }
         }
     }
 
     private void attachToActiveGame(Player p, GameSession g) {
-        if (p == null || g == null) return;
+        if (p == null || g == null) {
+            return;
+        }
         var id = p.getUniqueId();
-        if (g.players().contains(id)) return;
+        if (g.players().contains(id)) {
+            return;
+        }
         g.addPlayer(id);
-        log.info("[Flow] player attached to gameSession: name={} mode={} arena={}",
+        log.info(
+                "[Flow] player attached to gameSession: name={} mode={} arena={}",
                 p.getName(), g.mode(), g.arena().id()
         );
     }
@@ -192,7 +223,9 @@ public final class GameFlow {
      * Called by PlayerQuitEvent / PlayerKickEvent.
      */
     public void onPlayerQuitServer(Player p, LeaveReason reason) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         cancelPendingLeave(p);
         respawns.cancel(p);
@@ -231,7 +264,8 @@ public final class GameFlow {
         if (attached) {
             g.removePlayer(p.getUniqueId());
 
-            log.info("[Flow] player detached from gameSession: name={} mode={} arena={} reason={}",
+            log.info(
+                    "[Flow] player detached from gameSession: name={} mode={} arena={} reason={}",
                     p.getName(), g.mode(), g.arena().id(), reason
             );
 
@@ -258,14 +292,21 @@ public final class GameFlow {
             Integer jobPage,
             JobId jobId
     ) {
-        if (p == null || action == null) return;
+        if (p == null || action == null) {
+            return;
+        }
 
         var s = store.get(p);
-        if (s == null) return;
+        if (s == null) {
+            return;
+        }
 
-        if (!transitions.acceptsLobbyUiInput(p)) return;
+        if (!transitions.acceptsLobbyUiInput(p)) {
+            return;
+        }
 
-        log.debug("[Flow] lobbyAction: name={} state={} action={} page={} jobId={}",
+        log.debug(
+                "[Flow] lobbyAction: name={} state={} action={} page={} jobId={}",
                 p.getName(), s.state(), action, jobPage, jobId
         );
 
@@ -277,13 +318,17 @@ public final class GameFlow {
     }
 
     private void leaveToHubNow(Player p, LeaveReason reason) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
 
         cancelPendingLeave(p);
         respawns.cancel(p);
 
         var s = store.get(p);
-        if (s == null) return;
+        if (s == null) {
+            return;
+        }
 
         detachFromActiveGame(p, s, reason);
 
@@ -301,64 +346,82 @@ public final class GameFlow {
      * Commands: select a job when the active mode allows core job selection.
      */
     public boolean lobbySelectJob(Player p, JobId jobId) {
-        if (p == null) return false;
+        if (p == null) {
+            return false;
+        }
         var s = store.get(p);
-        if (s == null || !transitions.allowJobSelection(p)) return false;
+        if (s == null || !transitions.allowJobSelection(p)) {
+            return false;
+        }
 
         transitions.selectJob(p, jobId);
         return true;
     }
 
     /**
-     * Returns whether the current player state or active mode accepts core lobby/job-selector UI input.
+     * Returns whether the current player state or active mode accepts core lobby/job-selector UI
+     * input.
      */
     public boolean acceptsLobbyUiInput(Player p) {
-        if (p == null) return false;
-        return transitions.acceptsLobbyUiInput(p);
+        return p != null && transitions.acceptsLobbyUiInput(p);
     }
 
     /**
      * Commands: select a team in HUB.
      */
     public boolean lobbySelectTeam(Player p, TeamId teamId) {
-        if (p == null) return false;
+        if (p == null) {
+            return false;
+        }
         var s = store.get(p);
-        if (s == null || s.state() != PlayerState.HUB) return false;
+        return s != null && s.state() == PlayerState.HUB && transitions.selectTeam(p, teamId);
 
-        return transitions.selectTeam(p, teamId);
     }
 
     /**
      * Commands: open/refresh lobby kit in HUB/RESPAWN.
      */
     public boolean refreshLobbyKit(Player p) {
-        if (p == null) return false;
+        if (p == null) {
+            return false;
+        }
         var s = store.get(p);
-        if (s == null || !transitions.acceptsLobbyUiInput(p)) return false;
+        if (s == null || !transitions.acceptsLobbyUiInput(p)) {
+            return false;
+        }
 
         transitions.refreshLobbyKit(p);
         return true;
     }
 
     public void requestJoinFromHubEntrance(Player p) {
-        if (!allowsHubEntrance(p)) return;
+        if (!allowsHubEntrance(p)) {
+            return;
+        }
         requestJoinFromHub(p, JoinSource.HUB_ENTRANCE);
     }
 
     public boolean allowsHubEntrance(Player p) {
-        if (p == null) return false;
+        if (p == null) {
+            return false;
+        }
         var session = store.get(p);
-        if (session == null || session.state() != PlayerState.HUB) return false;
+        if (session == null || session.state() != PlayerState.HUB) {
+            return false;
+        }
 
         var active = gameManager.active();
         var runtime = gameManager.runtime();
         var playerFlow = gameManager.playerFlow();
-        if (active == null || runtime == null || playerFlow == null) return false;
+        if (active == null || runtime == null || playerFlow == null) {
+            return false;
+        }
 
         try {
             return playerFlow.allowHubEntrance(new ModeLobbyContext(runtime, p, session));
         } catch (Throwable t) {
-            log.warn("[Flow] mode entrance hook failed: player={} mode={} err={}",
+            log.warn(
+                    "[Flow] mode entrance hook failed: player={} mode={} err={}",
                     p.getName(), active.mode(), t.getMessage(), t
             );
             return false;
@@ -366,10 +429,14 @@ public final class GameFlow {
     }
 
     private JoinFromHubPlan requestJoinFromHub(Player p, JoinSource source) {
-        if (p == null) return new JoinFromHubPlan.NotPlayer();
+        if (p == null) {
+            return new JoinFromHubPlan.NotPlayer();
+        }
 
         var s = store.get(p);
-        if (s == null) s = transitions.ensureSession(p);
+        if (s == null) {
+            s = transitions.ensureSession(p);
+        }
 
         if (s.state() != PlayerState.HUB) {
             return new JoinFromHubPlan.NotInHub(s.state());
@@ -400,17 +467,23 @@ public final class GameFlow {
     }
 
     public void onPlayerDeath(Player p) {
-        if (p == null) return;
+        if (p == null) {
+            return;
+        }
         log.debug("[Flow] player death observed: name={}", p.getName());
     }
 
     public void onPlayerRespawnEvent(Player p, RespawnEventHandle handle) {
-        if (p == null || handle == null) return;
+        if (p == null || handle == null) {
+            return;
+        }
 
         cancelPendingLeave(p);
 
         var s = store.get(p);
-        if (s == null) return;
+        if (s == null) {
+            return;
+        }
 
         var g = gameManager.active();
         var rules = gameManager.rules();
@@ -432,7 +505,9 @@ public final class GameFlow {
             RespawnEventHandle handle,
             RespawnDecision decision
     ) {
-        if (p == null || handle == null) return;
+        if (p == null || handle == null) {
+            return;
+        }
 
         cancelPendingLeave(p);
 
@@ -464,9 +539,13 @@ public final class GameFlow {
                         respawns.cancel(p);
                         var loc = g.arena().anchor().clone().add(0, 8, 0);
                         handle.setRespawnLocation(loc);
-                        PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
-                            if (onlinePlayer.isOnline()) transitions.toSpectate(onlinePlayer, loc);
-                        }, null, 1L);
+                        PaperTasks.of(plugin).later(
+                                p, (onlinePlayer, _) -> {
+                                    if (onlinePlayer.isOnline()) {
+                                        transitions.toSpectate(onlinePlayer, loc);
+                                    }
+                                }, null, 1L
+                        );
                         return;
                     }
                     wait = 0;
@@ -475,20 +554,34 @@ public final class GameFlow {
                 if (wait == 0) {
                     respawns.cancel(p);
 
-                    var spawn = transitions.gameSpawn(g, gameManager.runtime(), gameManager.playerFlow(), p);
+                    var spawn = transitions.gameSpawn(
+                            g,
+                            gameManager.runtime(),
+                            gameManager.playerFlow(),
+                            p
+                    );
                     handle.setRespawnLocation(spawn);
 
-                    PaperTasks.of(plugin).later(p, (onlinePlayer, _) -> {
-                        if (!onlinePlayer.isOnline()) return;
+                    PaperTasks.of(plugin).later(
+                            p, (onlinePlayer, _) -> {
+                                if (!onlinePlayer.isOnline()) {
+                                    return;
+                                }
 
-                        var active = gameManager.active();
-                        if (active == null) {
-                            transitions.toHub(onlinePlayer);
-                            return;
-                        }
+                                var active = gameManager.active();
+                                if (active == null) {
+                                    transitions.toHub(onlinePlayer);
+                                    return;
+                                }
 
-                        transitions.enterGame(onlinePlayer, active, gameManager.runtime(), gameManager.playerFlow());
-                    }, null, 1L);
+                                transitions.enterGame(
+                                        onlinePlayer,
+                                        active,
+                                        gameManager.runtime(),
+                                        gameManager.playerFlow()
+                                );
+                            }, null, 1L
+                    );
 
                     return;
                 }
@@ -501,7 +594,9 @@ public final class GameFlow {
             case RespawnDecision.Spectate(var where) -> {
                 respawns.cancel(p);
 
-                var loc = (where != null) ? where : transitions.deathAnchor();
+                var loc = (where != null)
+                        ? where
+                        : transitions.deathAnchor();
                 transitions.toSpectate(p, loc);
                 handle.setRespawnLocation(loc);
             }
@@ -511,7 +606,9 @@ public final class GameFlow {
     private RespawnCountdownDisabledFallback respawnCountdownDisabledFallback() {
         var raw = abilities.config(CoreAbilities.RESPAWN_COUNTDOWN)
                 .getString("settings.disabled-fallback", "IMMEDIATE_RESPAWN");
-        if (raw == null) return RespawnCountdownDisabledFallback.IMMEDIATE_RESPAWN;
+        if (raw == null) {
+            return RespawnCountdownDisabledFallback.IMMEDIATE_RESPAWN;
+        }
         if (raw.isBlank()) {
             throw new IllegalArgumentException(
                     "abilities.core.respawn_countdown.settings.disabled-fallback must not be blank"
@@ -521,21 +618,26 @@ public final class GameFlow {
             return RespawnCountdownDisabledFallback.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
-                    "Invalid value at abilities.core.respawn_countdown.settings.disabled-fallback: " + raw,
+                    "Invalid value at abilities.core.respawn_countdown.settings.disabled-fallback: "
+                            + raw,
                     exception
             );
         }
     }
 
     /**
-     * /cia leave semantics: - IN_GAME -> delayed leave to HUB (seconds from config) - RESPAWN -> immediate leave to
-     * HUB
+     * /cia leave semantics: - IN_GAME -> delayed leave to HUB (seconds from config) - RESPAWN ->
+     * immediate leave to HUB
      */
     public @NonNull LeavePlan requestLeaveToHub(Player p, LeaveReason reason) {
-        if (p == null) return new LeavePlan.NotPlayer();
+        if (p == null) {
+            return new LeavePlan.NotPlayer();
+        }
 
         var s = store.get(p);
-        if (s == null) return new LeavePlan.NotInSession();
+        if (s == null) {
+            return new LeavePlan.NotInSession();
+        }
 
         switch (s.state()) {
             case HUB -> {
@@ -566,19 +668,24 @@ public final class GameFlow {
     /**
      * Unified helper: end current active game session (if any) and send its players back to HUB.
      *
-     * <p>This is the same behavior used by timelines (via {@link GameAction.EndGameAndBackToHub}).</p>
+     * <p>This is the same behavior used by timelines (via
+     * {@link GameAction.EndGameAndBackToHub}).</p>
      */
     public void endGameAndBackToHub(String reason) {
         applyGameAction(new GameAction.EndGameAndBackToHub(reason));
     }
 
     private void applyGameAction(GameAction action) {
-        if (action == null) return;
+        if (action == null) {
+            return;
+        }
 
         switch (action) {
             case GameAction.Broadcast(var message) -> {
                 var g = gameManager.active();
-                if (g == null || message == null) return;
+                if (g == null || message == null) {
+                    return;
+                }
 
                 g.players().stream()
                         .map(Bukkit::getPlayer)
@@ -586,12 +693,14 @@ public final class GameFlow {
                         .forEach(p -> Msg.send(p, message));
             }
 
-            case GameAction.ToHub(var players) -> forEachOnline(players, p -> {
-                cancelPendingLeave(p);
-                respawns.cancel(p);
-                detachFromActiveGame(p, store.get(p), LeaveReason.SYSTEM);
-                transitions.toHub(p);
-            });
+            case GameAction.ToHub(var players) -> forEachOnline(
+                    players, p -> {
+                        cancelPendingLeave(p);
+                        respawns.cancel(p);
+                        detachFromActiveGame(p, store.get(p), LeaveReason.SYSTEM);
+                        transitions.toHub(p);
+                    }
+            );
 
             case GameAction.EnterGame(var players) -> {
                 var g = gameManager.active();
@@ -600,33 +709,48 @@ public final class GameFlow {
                     return;
                 }
 
-                forEachOnline(players, p -> {
-                    cancelPendingLeave(p);
-                    respawns.cancel(p);
-                    attachToActiveGame(p, g);
-                    transitions.enterGame(p, g, gameManager.runtime(), gameManager.playerFlow());
-                });
+                forEachOnline(
+                        players, p -> {
+                            cancelPendingLeave(p);
+                            respawns.cancel(p);
+                            attachToActiveGame(p, g);
+                            transitions.enterGame(
+                                    p,
+                                    g,
+                                    gameManager.runtime(),
+                                    gameManager.playerFlow()
+                            );
+                        }
+                );
             }
 
             case GameAction.ToSpectate(var players, var where) -> {
-                var loc = (where != null) ? where : transitions.deathAnchor();
-                forEachOnline(players, p -> {
-                    cancelPendingLeave(p);
-                    respawns.cancel(p);
-                    attachToActiveGame(p, gameManager.active());
-                    transitions.toSpectate(p, loc);
-                });
+                var loc = (where != null)
+                        ? where
+                        : transitions.deathAnchor();
+                forEachOnline(
+                        players, p -> {
+                            cancelPendingLeave(p);
+                            respawns.cancel(p);
+                            attachToActiveGame(p, gameManager.active());
+                            transitions.toSpectate(p, loc);
+                        }
+                );
             }
 
             case GameAction.EndGame(var reason) -> {
                 var ended = gameManager.active();
-                Set<UUID> players = ended == null ? Set.of() : Set.copyOf(ended.players());
+                Set<UUID> players = ended == null
+                        ? Set.of()
+                        : Set.copyOf(ended.players());
 
-                forEachOnline(players, p -> {
-                    cancelPendingLeave(p);
-                    respawns.cancel(p);
-                    detachFromGame(ended, p, store.get(p), LeaveReason.SYSTEM);
-                });
+                forEachOnline(
+                        players, p -> {
+                            cancelPendingLeave(p);
+                            respawns.cancel(p);
+                            detachFromGame(ended, p, store.get(p), LeaveReason.SYSTEM);
+                        }
+                );
 
                 gameManager.endActive();
                 log.info("[Flow] end game: reason={} players={}", reason, players.size());
@@ -640,16 +764,26 @@ public final class GameFlow {
             case GameAction.EndGameAndBackToHub(var requestedPlayers, var reason) -> {
                 var ended = gameManager.active();
                 Set<UUID> players = requestedPlayers == null || requestedPlayers.isEmpty()
-                        ? ((ended == null) ? Set.of() : Set.copyOf(ended.players()))
+                        ? (
+                        (ended == null)
+                                ? Set.of()
+                                : Set.copyOf(ended.players())
+                )
                         : Set.copyOf(requestedPlayers);
 
-                log.info("[Flow] end game and back to hub: reason={} players={}", reason, players.size());
+                log.info(
+                        "[Flow] end game and back to hub: reason={} players={}",
+                        reason,
+                        players.size()
+                );
 
-                forEachOnline(players, p -> {
-                    cancelPendingLeave(p);
-                    respawns.cancel(p);
-                    detachFromGame(ended, p, store.get(p), LeaveReason.SYSTEM);
-                });
+                forEachOnline(
+                        players, p -> {
+                            cancelPendingLeave(p);
+                            respawns.cancel(p);
+                            detachFromGame(ended, p, store.get(p), LeaveReason.SYSTEM);
+                        }
+                );
 
                 gameManager.endActive();
 
@@ -659,7 +793,9 @@ public final class GameFlow {
     }
 
     private void forEachOnline(Set<UUID> uuids, Consumer<Player> fn) {
-        if (uuids == null || uuids.isEmpty()) return;
+        if (uuids == null || uuids.isEmpty()) {
+            return;
+        }
         uuids.stream()
                 .map(Bukkit::getPlayer)
                 .filter(p -> p != null && p.isOnline())
@@ -667,7 +803,12 @@ public final class GameFlow {
                     try {
                         fn.accept(p);
                     } catch (Throwable t) {
-                        log.warn("[Flow] action apply failed: name={} err={}", p.getName(), t.getMessage(), t);
+                        log.warn(
+                                "[Flow] action apply failed: name={} err={}",
+                                p.getName(),
+                                t.getMessage(),
+                                t
+                        );
                     }
                 });
     }
@@ -684,14 +825,18 @@ public final class GameFlow {
     }
 
     private void tickPendingLeaveToHub() {
-        if (pendingLeaveToHub.isEmpty()) return;
+        if (pendingLeaveToHub.isEmpty()) {
+            return;
+        }
 
         var uuids = pendingLeaveToHub.keySet()
                 .toArray(UUID[]::new);
 
         for (var uuid : uuids) {
             var plan = pendingLeaveToHub.get(uuid);
-            if (plan == null) continue;
+            if (plan == null) {
+                continue;
+            }
 
             var p = Bukkit.getPlayer(uuid);
             if (p == null || !p.isOnline()) {
@@ -800,7 +945,6 @@ public final class GameFlow {
         record NoActiveGame() implements JoinFromHubPlan {
 
         }
-
 
         record Joined() implements JoinFromHubPlan {
 

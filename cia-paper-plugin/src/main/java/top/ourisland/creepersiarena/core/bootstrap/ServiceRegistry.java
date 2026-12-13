@@ -1,8 +1,9 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
-
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Minimal type-keyed service registry for bootstrap wiring.
@@ -36,7 +37,8 @@ public final class ServiceRegistry {
      *
      * @throws NullPointerException if the service is missing
      */
-    <T> T require(@lombok.NonNull Class<T> type) {
+    <T> T require(@NonNull Class<T> type) {
+        Objects.requireNonNull(type, "type is marked non-null but is null");
         return get(type);
     }
 

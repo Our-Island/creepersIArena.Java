@@ -3,11 +3,8 @@ package top.ourisland.creepersiarena.core.game.death;
 import top.ourisland.creepersiarena.api.game.death.DeathAttribution;
 import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import lombok.NonNull;
+import java.util.*;
+import org.jspecify.annotations.NonNull;
 
 public final class DamageAttributionStore {
 
@@ -33,6 +30,8 @@ public final class DamageAttributionStore {
             @NonNull UUID victimId,
             @NonNull DeathAttribution attribution
     ) {
+        Objects.requireNonNull(victimId, "victimId is marked non-null but is null");
+        Objects.requireNonNull(attribution, "attribution is marked non-null but is null");
         attributions.put(victimId, attribution);
     }
 
@@ -40,6 +39,8 @@ public final class DamageAttributionStore {
             @NonNull UUID victimId,
             @NonNull DeathAttribution attribution
     ) {
+        Objects.requireNonNull(victimId, "victimId is marked non-null but is null");
+        Objects.requireNonNull(attribution, "attribution is marked non-null but is null");
         var effective = attribution;
         if (shouldCarryRecentAttacker(victimId, attribution)) {
             var recent = findRecent(victimId, attribution.tick()).orElse(null);

@@ -41,13 +41,14 @@ on the event thread.
 ## Production integration gate
 
 Gradle checks production bytecode for direct scheduler dependencies in core, Default Content,
-paper-api, extension-runtime and paper-plugin.
-This covers scheduler entry points only. Before enabling Folia in the production descriptor:
+paper-api, extension-runtime and paper-plugin. This covers scheduler entry points only. Before
+enabling Folia in the production descriptor:
 
 1. Replace global reads of live players in skill, regeneration, particle and mutation loops with
    owner-local operations and published data. Compare eligibility, clock ordering, hotbar updates
    and viewer selection against Paper.
-2. Port Battle and Steal decisions with the same priorities and cancellation rules. Verify
-   concurrent claims, projectile ownership, scoring, spawn selection, phase changes and reconnects.
+2. Extend the [single-owner mode scenarios](mode-parity.md) to production matches spanning regions.
+   Replace direct audience, spawn and arena reads with published snapshots and owned effects. Verify
+   concurrent claims, projectile ownership, scoring, phase changes and reconnects.
 3. Exercise the complete plugin on both servers with loaded and unloaded chunks, multiple regions,
    failed transfers, reload and shutdown. Require equivalent gameplay and zero ownership violations.

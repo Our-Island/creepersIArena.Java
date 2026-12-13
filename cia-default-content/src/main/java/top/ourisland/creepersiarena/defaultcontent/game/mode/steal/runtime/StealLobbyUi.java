@@ -11,21 +11,17 @@ import top.ourisland.creepersiarena.api.game.player.PlayerState;
 /**
  * Steal-owned lobby presentation.
  * <p>
- * The ready button itself is rendered and updated by {@link StealReadyController}; this class only decides when that
- * waiting UI belongs in a player's inventory.
+ * The ready button itself is rendered and updated by {@link StealReadyController}; this class only
+ * decides when that waiting UI belongs in a player's inventory.
  */
 final class StealLobbyUi {
 
-    private final StealState state;
+    private final StealMatch match;
     private final StealReadyController readyController;
 
-    StealLobbyUi(StealState state, StealReadyController readyController) {
-        this.state = state;
+    StealLobbyUi(StealMatch match, StealReadyController readyController) {
+        this.match = match;
         this.readyController = readyController;
-    }
-
-    void refreshWaiting(Player player, PlayerSession session) {
-        readyController.refreshWaiting(player, session);
     }
 
     void refreshWaiting(
@@ -54,24 +50,29 @@ final class StealLobbyUi {
     }
 
     void decorate(ModeLobbyContext ctx, PlayerInventory inventory) {
-        if (ctx == null || inventory == null) return;
-        PlayerSession session = ctx.session();
-        if (session == null || session.state() != PlayerState.HUB) return;
-        if (!isWaitingPhase()) return;
+        if (ctx == null || inventory == null) {
+            return;
+        }
+        var session = ctx.session();
+        if (session == null || session.state() != PlayerState.HUB || !isWaitingPhase()) {
+            return;
+        }
 
         readyController.decorateWaitingInventory(session, inventory);
     }
 
     private boolean isWaitingPhase() {
-        return state.phase == StealPhase.LOBBY || state.phase == StealPhase.START_COUNTDOWN;
+        return match.getState().getWaiting();
     }
 
     boolean acceptsInput(PlayerSession session) {
-        if (session == null) return false;
-        if (session.state() == PlayerState.HUB && isWaitingPhase()) return true;
-        return session.state() == PlayerState.IN_GAME
-                && state.phase == StealPhase.CHOOSE_JOB
-                && StealPlayerState.participant(session);
+        return session != null
+                && (
+                session.state() == PlayerState.HUB && isWaitingPhase()
+                        || session.state() == PlayerState.IN_GAME
+                        && match.getState().getPhase() == StealPhase.CHOOSE_JOB
+                        && StealPlayerState.participant(session)
+        );
     }
 
 }

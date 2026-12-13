@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
-import lombok.Getter;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.paper.api.Task;
@@ -23,7 +22,6 @@ import java.util.Map;
  * <p>This class is <b>not</b> thread-safe. It is intended to be used on the Bukkit main thread
  * during plugin enable/disable/reload flows.</p>
  */
-@Getter
 public final class BootstrapRuntime {
 
     private final JavaPlugin plugin;
@@ -51,8 +49,10 @@ public final class BootstrapRuntime {
     public BootstrapRuntime(JavaPlugin plugin, Runnable reloadAction) {
         this.plugin = plugin;
         this.log = plugin.getSLF4JLogger();
-        this.reloadAction = reloadAction == null ? () -> {
-        } : reloadAction;
+        this.reloadAction = reloadAction == null
+                ? () -> {
+        }
+                : reloadAction;
     }
 
     /**
@@ -104,7 +104,9 @@ public final class BootstrapRuntime {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void putAllServices(Map<Class<?>, Object> providedServices) {
-        if (providedServices == null) return;
+        if (providedServices == null) {
+            return;
+        }
 
         providedServices.forEach(
                 (clazz, instance) -> this.services.put((Class) clazz, instance)
@@ -117,13 +119,16 @@ public final class BootstrapRuntime {
      * @param task task to track; null is ignored
      */
     public void trackTask(Task task) {
-        if (task != null) tasks.add(task);
+        if (task != null) {
+            tasks.add(task);
+        }
     }
 
     /**
      * Cancels all tracked tasks and clears the tracked list.
      *
-     * <p>This method suppresses and ignores cancellation errors to avoid breaking shutdown flows.</p>
+     * <p>This method suppresses and ignores cancellation errors to avoid breaking shutdown
+     * flows.</p>
      */
     public void cancelTrackedTasks() {
         for (Task task : tasks) {
@@ -133,6 +138,26 @@ public final class BootstrapRuntime {
             }
         }
         tasks.clear();
+    }
+
+    public JavaPlugin plugin() {
+        return plugin;
+    }
+
+    public Logger log() {
+        return log;
+    }
+
+    public Runnable reloadAction() {
+        return reloadAction;
+    }
+
+    public ServiceRegistry services() {
+        return services;
+    }
+
+    public List<Task> tasks() {
+        return tasks;
     }
 
 }

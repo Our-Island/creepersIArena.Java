@@ -6,8 +6,6 @@ plugins {
 dependencies {
     api(project(":cia-game-api"))
     compileOnly(libs.jspecify)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

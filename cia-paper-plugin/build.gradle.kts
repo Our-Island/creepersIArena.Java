@@ -4,7 +4,6 @@ import java.util.zip.ZipFile
 plugins {
     java
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.plugin.lombok)
     alias(libs.plugins.run.paper)
 }
 
@@ -21,20 +20,12 @@ dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)
     compileOnly(libs.luckperms.api)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)
-    testCompileOnly(libs.lombok)
-    testAnnotationProcessor(libs.lombok)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
-}
-
-kotlinLombok {
-    lombokConfigurationFile(rootProject.file("lombok.config"))
 }
 
 val bundledModulePaths = listOf(

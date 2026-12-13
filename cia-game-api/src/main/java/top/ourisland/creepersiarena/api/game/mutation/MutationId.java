@@ -1,18 +1,24 @@
 package top.ourisland.creepersiarena.api.game.mutation;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Domain-specific globally namespaced resource identifier.
  */
 public record MutationId(
-        @lombok.NonNull CiaKey key
+        @NonNull CiaKey key
 ) implements CiaResourceId {
 
     public static final MutationId NONE = parse("core:none");
+
+    public MutationId {
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+    }
 
     public static @NonNull MutationId parse(String raw) {
         return new MutationId(CiaKey.parse(raw));

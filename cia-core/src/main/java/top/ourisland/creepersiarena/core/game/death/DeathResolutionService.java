@@ -13,7 +13,8 @@ import top.ourisland.creepersiarena.core.game.flow.GameFlow;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper;
 
-import lombok.NonNull;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 public final class DeathResolutionService {
 
@@ -42,6 +43,17 @@ public final class DeathResolutionService {
             @NonNull IAbilityGate abilities,
             @NonNull NamespaceRegistry namespaces
     ) {
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(registry, "registry is marked non-null but is null");
+        Objects.requireNonNull(attributionStore, "attributionStore is marked non-null but is null");
+        Objects.requireNonNull(cleanupService, "cleanupService is marked non-null but is null");
+        Objects.requireNonNull(statsService, "statsService is marked non-null but is null");
+        Objects.requireNonNull(streakService, "streakService is marked non-null but is null");
+        Objects.requireNonNull(messageService, "messageService is marked non-null but is null");
+        Objects.requireNonNull(flow, "flow is marked non-null but is null");
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
+        Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
         this.log = log;
         this.store = store;
         this.registry = registry;
@@ -56,6 +68,7 @@ public final class DeathResolutionService {
     }
 
     public void handleDeath(@NonNull PlayerDeathEvent event) {
+        Objects.requireNonNull(event, "event is marked non-null but is null");
         var victim = event.getEntity();
         var session = store.get(victim);
         if (session == null || session.state() != PlayerState.IN_GAME) {

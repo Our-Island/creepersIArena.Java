@@ -27,8 +27,9 @@ serializer. The Java main and legacy source sets select it through annotationPro
 example selects it through ksp. The plugin JAR check rejects both processor service entries and the
 processor classes.
 
-The isolated adapter probe compiles against Default Content and includes only its mining package.
-This dependency belongs to the probe source set.
+The adapter probe uses the Default Content mode classes, its identity and loadout helpers, the
+ModeScenario test fixture and Paper API test fixtures. Only the probe source set has these
+dependencies. Neither the fixture nor the probe descriptor ships in the plugin.
 
 ## Phase 5.5 boundaries
 

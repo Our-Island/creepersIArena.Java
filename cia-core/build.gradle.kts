@@ -1,7 +1,6 @@
 plugins {
     `java-library`
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.plugin.lombok)
 }
 
 base {
@@ -17,10 +16,6 @@ dependencies {
     compileOnly(libs.paper.api)
 
     compileOnly(libs.jspecify)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
-    testCompileOnly(libs.lombok)
-    testAnnotationProcessor(libs.lombok)
 
     testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)
@@ -32,8 +27,4 @@ val javaVersionInt = libs.versions.java.get().toInt()
 
 kotlin {
     jvmToolchain(javaVersionInt)
-}
-
-kotlinLombok {
-    lombokConfigurationFile(rootProject.file("lombok.config"))
 }

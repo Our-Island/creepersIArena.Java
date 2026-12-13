@@ -5,7 +5,9 @@ import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 public final class DeathStreakService {
 
@@ -23,10 +25,11 @@ public final class DeathStreakService {
     }
 
     public StreakOutcome apply(
-            @lombok.NonNull Player victim,
+            @NonNull Player victim,
             Player killer,
             long currentTick
     ) {
+        Objects.requireNonNull(victim, "victim is marked non-null but is null");
         int victimStreakBeforeDeath = currentStreak(victim.getUniqueId(), currentTick);
         streaks.remove(victim.getUniqueId());
 
@@ -43,10 +46,14 @@ public final class DeathStreakService {
     }
 
     public int currentStreak(UUID playerId, long currentTick) {
-        if (playerId == null) return 0;
+        if (playerId == null) {
+            return 0;
+        }
 
         var streak = streaks.get(playerId);
-        if (streak == null) return 0;
+        if (streak == null) {
+            return 0;
+        }
 
         if (streak.isExpired(currentTick)) {
             streaks.remove(playerId);
@@ -74,7 +81,9 @@ public final class DeathStreakService {
     }
 
     public void clear(UUID playerId) {
-        if (playerId == null) return;
+        if (playerId == null) {
+            return;
+        }
         streaks.remove(playerId);
     }
 
@@ -93,7 +102,13 @@ public final class DeathStreakService {
     ) {
 
         public static StreakOutcome none(boolean hasKiller) {
-            return new StreakOutcome(0, 0, hasKiller ? DeathMessageLabel.KILL : DeathMessageLabel.SUICIDE);
+            return new StreakOutcome(
+                    0,
+                    0,
+                    hasKiller
+                            ? DeathMessageLabel.KILL
+                            : DeathMessageLabel.SUICIDE
+            );
         }
 
     }

@@ -6,13 +6,17 @@ import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.game.death.DeathResult;
 import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.identity.ExtensionSessionData;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.api.identity.SessionDataKey;
 import top.ourisland.creepersiarena.core.game.GameManager;
+import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 public final class DeathStatsService {
 
-    private static final ExtensionSessionData CORE_SESSION_DATA = new ExtensionSessionData(RegistrationOwnerAuthority.core());
+    private static final ExtensionSessionData CORE_SESSION_DATA = new ExtensionSessionData(
+            RegistrationOwnerAuthority.core());
 
     public static final SessionDataKey<Integer>
             KILLS = key("kills"),
@@ -25,11 +29,15 @@ public final class DeathStatsService {
     private final PersistentStatsRepository persistentStats;
 
     public DeathStatsService(
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull IAbilityGate abilities,
-            @lombok.NonNull GameManager gameManager,
-            @lombok.NonNull PersistentStatsRepository persistentStats
+            @NonNull PlayerSessionStore store,
+            @NonNull IAbilityGate abilities,
+            @NonNull GameManager gameManager,
+            @NonNull PersistentStatsRepository persistentStats
     ) {
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(abilities, "abilities is marked non-null but is null");
+        Objects.requireNonNull(gameManager, "gameManager is marked non-null but is null");
+        Objects.requireNonNull(persistentStats, "persistentStats is marked non-null but is null");
         this.store = store;
         this.abilities = abilities;
         this.gameManager = gameManager;
@@ -40,15 +48,22 @@ public final class DeathStatsService {
         return CORE_SESSION_DATA.key("death/stats/" + path, Integer.class);
     }
 
-    public void record(@lombok.NonNull DeathResult result) {
-        if (!abilities.isEnabled(CoreAbilities.DEATH_STATS, result.victim(), "death_stats")) return;
+    public void record(@NonNull DeathResult result) {
+        Objects.requireNonNull(result, "result is marked non-null but is null");
+        if (!abilities.isEnabled(CoreAbilities.DEATH_STATS, result.victim(), "death_stats")) {
+            return;
+        }
         persistentStats.recordDeath(gameManager.active(), result);
         increment(result.victim(), DEATHS);
 
-        if (!result.hasKiller()) return;
+        if (!result.hasKiller()) {
+            return;
+        }
 
         var killer = result.killer();
-        if (killer == null) return;
+        if (killer == null) {
+            return;
+        }
 
         increment(killer, KILLS);
         increment(killer, KILL_SCORE);
@@ -56,13 +71,19 @@ public final class DeathStatsService {
 
     private void increment(Player player, SessionDataKey<Integer> key) {
         var session = store.get(player);
-        if (session != null) session.set(key, session.getOrDefault(key, 0) + 1);
+        if (session != null) {
+            session.set(key, session.getOrDefault(key, 0) + 1);
+        }
     }
 
     public int value(Player player, SessionDataKey<Integer> key) {
-        if (player == null || key == null) return 0;
+        if (player == null || key == null) {
+            return 0;
+        }
         var session = store.get(player);
-        return session == null ? 0 : session.getOrDefault(key, 0);
+        return session == null
+                ? 0
+                : session.getOrDefault(key, 0);
     }
 
 }

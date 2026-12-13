@@ -13,10 +13,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.ServiceLoader;
+import java.util.*;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.NonNull;
 
@@ -35,14 +32,33 @@ public final class CiaExtensionManager {
     private final List<CiaExtensionLoadFailure> loadFailures = new ArrayList<>();
 
     public CiaExtensionManager(
-            @lombok.NonNull Path extensionsDirectory,
-            @lombok.NonNull Path extensionDataDirectory,
-            @lombok.NonNull ClassLoader parentClassLoader,
-            @lombok.NonNull Logger log,
-            @lombok.NonNull String runtimeCiaVersion,
-            @lombok.NonNull NamespaceRegistry namespaces,
-            @lombok.NonNull ManagedExtensionContext.Factory contexts
+            @NonNull Path extensionsDirectory,
+            @NonNull Path extensionDataDirectory,
+            @NonNull ClassLoader parentClassLoader,
+            @NonNull Logger log,
+            @NonNull String runtimeCiaVersion,
+            @NonNull NamespaceRegistry namespaces,
+            ManagedExtensionContext.@NonNull Factory contexts
     ) {
+        Objects.requireNonNull(
+                extensionsDirectory,
+                "extensionsDirectory is marked non-null but is null"
+        );
+        Objects.requireNonNull(
+                extensionDataDirectory,
+                "extensionDataDirectory is marked non-null but is null"
+        );
+        Objects.requireNonNull(
+                parentClassLoader,
+                "parentClassLoader is marked non-null but is null"
+        );
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(
+                runtimeCiaVersion,
+                "runtimeCiaVersion is marked non-null but is null"
+        );
+        Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
+        Objects.requireNonNull(contexts, "contexts is marked non-null but is null");
         this.extensionsDirectory = extensionsDirectory;
         this.extensionDataDirectory = extensionDataDirectory;
         this.parentClassLoader = parentClassLoader;

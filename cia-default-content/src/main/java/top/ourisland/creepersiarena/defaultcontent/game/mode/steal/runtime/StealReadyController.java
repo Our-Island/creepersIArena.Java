@@ -24,25 +24,21 @@ import java.util.List;
 final class StealReadyController {
 
     private final GameRuntime runtime;
-    private final StealState state;
+    private final StealMatch match;
     private final LobbyKits lobbyItems;
     private final StealReadyItemCodec readyItems = new StealReadyItemCodec();
 
     StealReadyController(
             GameRuntime runtime,
-            StealState state
+            StealMatch match
     ) {
         this.runtime = runtime;
-        this.state = state;
+        this.match = match;
         this.lobbyItems = runtime.requireService(LobbyKits.class);
     }
 
     boolean isReadyButton(ItemStack item) {
         return readyItems.isReadyButton(item);
-    }
-
-    void refreshWaiting(Player player, PlayerSession session) {
-        refreshWaiting(player, session, countReadyOnline(), requiredReadyPlayers());
     }
 
     void refreshWaiting(
@@ -51,34 +47,23 @@ final class StealReadyController {
             int ready,
             int required
     ) {
-        if (player == null || session == null || session.state() != PlayerState.HUB) return;
-        if (!isWaitingPhase()) return;
+        if (player == null || session == null || session.state() != PlayerState.HUB) {
+            return;
+        }
 
         var inventory = player.getInventory();
         var desired = readyItems.readyButton(StealPlayerState.ready(session), ready, required);
         if (!readyItems.isReadyButton(inventory.getItem(0))) {
-            lobbyItems.applyHubKit(player, session, List.of(StealTeam.RED.id(), StealTeam.BLUE.id()), false);
+            lobbyItems.applyHubKit(
+                    player,
+                    session,
+                    List.of(StealTeam.RED.id(), StealTeam.BLUE.id()),
+                    false
+            );
         }
         if (!desired.isSimilar(inventory.getItem(0))) {
             inventory.setItem(0, desired);
         }
-    }
-
-    int countReadyOnline() {
-        int count = 0;
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            PlayerSession session = runtime.sessionStore().get(player);
-            if (StealPlayerState.ready(session)) count++;
-        }
-        return count;
-    }
-
-    int requiredReadyPlayers() {
-        return state.modeConfig().requiredReadyPlayers(Bukkit.getOnlinePlayers().size());
-    }
-
-    private boolean isWaitingPhase() {
-        return state.phase == StealPhase.LOBBY || state.phase == StealPhase.START_COUNTDOWN;
     }
 
     void decorateWaitingInventory(PlayerSession session, PlayerInventory inventory) {
@@ -91,19 +76,45 @@ final class StealReadyController {
             int ready,
             int required
     ) {
-        if (session == null || inventory == null || !isWaitingPhase()) return;
-        inventory.setItem(0, readyItems.readyButton(StealPlayerState.ready(session), ready, required));
+        if (session == null || inventory == null || !isWaitingPhase()) {
+            return;
+        }
+        inventory.setItem(
+                0,
+                readyItems.readyButton(StealPlayerState.ready(session), ready, required)
+        );
+    }
+
+    int countReadyOnline() {
+        var count = 0;
+        for (var player : Bukkit.getOnlinePlayers()) {
+            var session = runtime.sessionStore().get(player);
+            if (StealPlayerState.ready(session)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    int requiredReadyPlayers() {
+        return match.getConfig().requiredReadyPlayers(Bukkit.getOnlinePlayers().size());
+    }
+
+    private boolean isWaitingPhase() {
+        return match.getState().getWaiting();
     }
 
     boolean toggleReady(Player player, GameSession game) {
-        if (player == null || game == null) return false;
+        if (player == null || game == null) {
+            return false;
+        }
         var session = runtime.sessionStore().getOrCreate(player);
         if (!canToggleReady(session)) {
             Msg.actionBar(player, Component.text("当前阶段不能切换准备", NamedTextColor.RED));
             return false;
         }
 
-        boolean next = !StealPlayerState.ready(session);
+        var next = !StealPlayerState.ready(session);
         StealPlayerState.ready(session, next);
         StealPlayerState.participant(session, false);
         StealPlayerState.alive(session, false);
@@ -115,13 +126,28 @@ final class StealReadyController {
             game.removePlayer(player.getUniqueId());
         }
 
-        decorateWaitingInventory(session, player.getInventory(), countReadyOnline(), requiredReadyPlayers());
-        player.playSound(player, next
-                ? Sound.BLOCK_NOTE_BLOCK_PLING
-                : Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, SoundCategory.PLAYERS, 1.0f, next ? 2.0f : 1.0f);
-        Msg.actionBar(player, next
-                ? Component.text("✪ 你已准备加入偷窃模式", NamedTextColor.GREEN)
-                : Component.text("✪ 你取消了准备", NamedTextColor.GRAY));
+        decorateWaitingInventory(
+                session,
+                player.getInventory(),
+                countReadyOnline(),
+                requiredReadyPlayers()
+        );
+        player.playSound(
+                player,
+                next
+                        ? Sound.BLOCK_NOTE_BLOCK_PLING
+                        : Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO,
+                SoundCategory.PLAYERS,
+                1.0f,
+                next
+                        ? 2.0f
+                        : 1.0f
+        );
+        Msg.actionBar(
+                player, next
+                        ? Component.text("✪ 你已准备加入偷窃模式", NamedTextColor.GREEN)
+                        : Component.text("✪ 你取消了准备", NamedTextColor.GRAY)
+        );
         return true;
     }
 

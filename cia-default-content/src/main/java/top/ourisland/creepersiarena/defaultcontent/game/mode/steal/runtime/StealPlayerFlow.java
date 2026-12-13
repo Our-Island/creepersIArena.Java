@@ -17,12 +17,7 @@ import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.defaultcontent.DefaultLoadoutService;
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam;
-import top.ourisland.creepersiarena.paper.api.JobLookup;
-import top.ourisland.creepersiarena.paper.api.LobbyKits;
-import top.ourisland.creepersiarena.paper.api.Msg;
-import top.ourisland.creepersiarena.paper.api.PlayerSkills;
-import top.ourisland.creepersiarena.paper.api.SkillHotbar;
-import top.ourisland.creepersiarena.paper.api.SkillTicks;
+import top.ourisland.creepersiarena.paper.api.*;
 
 import java.util.List;
 
@@ -33,11 +28,11 @@ final class StealPlayerFlow implements IModePlayerFlow {
 
     private final DefaultLoadoutService kit;
     private final StealLobbyUi lobbyUi;
-    private final StealState state;
+    private final StealMatch match;
 
     StealPlayerFlow(
             GameRuntime runtime,
-            StealState state,
+            StealMatch match,
             StealLobbyUi lobbyUi
     ) {
         this.kit = new DefaultLoadoutService(
@@ -47,13 +42,13 @@ final class StealPlayerFlow implements IModePlayerFlow {
                 runtime.requireService(SkillTicks.class)::nowTick
         );
         this.lobbyUi = lobbyUi;
-        this.state = state;
+        this.match = match;
     }
 
     @Override
     public Location spawnLocation(ModePlayerContext ctx) {
         var arena = ctx.game().arena();
-        var team = state.team(ctx.player().getUniqueId());
+        var team = match.team(ctx.player().getUniqueId());
         var teamKey = team == null || ctx.session().selectedTeam() == null
                 ? null
                 : ctx.session().selectedTeam().value();
@@ -74,20 +69,19 @@ final class StealPlayerFlow implements IModePlayerFlow {
 
     @Override
     public boolean showJobSelector(ModeLobbyContext ctx) {
-        if (ctx == null || ctx.session() == null) return false;
-        return switch (state.phase) {
+        return ctx != null && ctx.session() != null && switch (match.getState().getPhase()) {
             case CHOOSE_JOB -> StealPlayerState.participant(ctx.session())
                     && ctx.session().state() == PlayerState.IN_GAME;
             case LOBBY, START_COUNTDOWN -> false;
             case SPECTATOR_TOUR, ROUND_PLAYING, ROUND_CELEBRATION, GAME_END_CELEBRATION ->
-                    state.modeConfig().allowRespawnJobSelection()
+                    match.getConfig().allowRespawnJobSelection()
                             && ctx.session().state() == PlayerState.RESPAWN;
         };
     }
 
     @Override
     public List<TeamId> selectableTeams(ModeLobbyContext ctx) {
-        if (state.phase == StealPhase.LOBBY || state.phase == StealPhase.START_COUNTDOWN) {
+        if (match.getState().getWaiting()) {
             return List.of(StealTeam.RED.id(), StealTeam.BLUE.id());
         }
         return List.of();
@@ -105,17 +99,17 @@ final class StealPlayerFlow implements IModePlayerFlow {
 
     @Override
     public boolean allowGameplaySkillRuntime(ModePlayerContext ctx) {
-        if (ctx == null || ctx.session() == null || ctx.player() == null) return false;
-        return state.phase == StealPhase.ROUND_PLAYING
+        return ctx != null && ctx.session() != null && ctx.player() != null
+                && match.getState().getPhase() == StealPhase.ROUND_PLAYING
                 && StealPlayerState.participant(ctx.session())
-                && state.isAlive(ctx.player().getUniqueId());
+                && match.isAlive(ctx.player().getUniqueId());
     }
 
     @Override
     public void onEnterGame(ModePlayerContext ctx) {
         var player = ctx.player();
 
-        if (state.phase == StealPhase.CHOOSE_JOB) {
+        if (match.getState().getPhase() == StealPhase.CHOOSE_JOB) {
             player.setGameMode(GameMode.ADVENTURE);
             player.getInventory().clear();
             player.getInventory().setArmorContents(null);
@@ -125,7 +119,7 @@ final class StealPlayerFlow implements IModePlayerFlow {
             return;
         }
 
-        if (state.phase != StealPhase.ROUND_PLAYING) {
+        if (match.getState().getPhase() != StealPhase.ROUND_PLAYING) {
             player.setGameMode(GameMode.ADVENTURE);
             player.getInventory().clear();
             player.getInventory().setArmorContents(null);
@@ -137,9 +131,9 @@ final class StealPlayerFlow implements IModePlayerFlow {
         player.setGameMode(GameMode.ADVENTURE);
         kit.apply(player, ctx.session());
 
-        var team = state.team(player.getUniqueId());
+        var team = match.team(player.getUniqueId());
         if (team == StealTeam.BLUE) {
-            player.getInventory().setItem(6, bluePickaxe(state.modeConfig().mineCooldownSeconds()));
+            player.getInventory().setItem(6, bluePickaxe(match.getConfig().mineCooldownSeconds()));
         }
 
         if (team == null) {
@@ -147,8 +141,10 @@ final class StealPlayerFlow implements IModePlayerFlow {
             return;
         }
 
-        Msg.actionBar(player, Component.text("你是", NamedTextColor.WHITE)
-                .append(Component.text(team.displayNameZh(), team.color())));
+        Msg.actionBar(
+                player, Component.text("你是", NamedTextColor.WHITE)
+                        .append(Component.text(team.displayNameZh(), team.color()))
+        );
     }
 
     private void runtimeApplyJobSelectionKit(Player player, ModePlayerContext ctx) {

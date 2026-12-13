@@ -1,8 +1,6 @@
 package top.ourisland.creepersiarena.core.bootstrap;
 
-import lombok.Getter;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.AnnotationComponentScanner;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog;
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ModuleOrderResolver;
@@ -15,6 +13,7 @@ import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Main plugin bootstrap class.
@@ -23,7 +22,7 @@ import java.util.stream.IntStream;
  */
 public final class PluginBootstrap {
 
-    @Getter private final List<IBootstrapModule> bootstrapModules = new ArrayList<>();
+    private final List<IBootstrapModule> bootstrapModules = new ArrayList<>();
     private BootstrapRuntime rt;
 
     /**
@@ -37,7 +36,11 @@ public final class PluginBootstrap {
         var namespaces = new NamespaceRegistry();
         rt.putService(NamespaceRegistry.class, namespaces);
         var catalog = new ComponentCatalog(namespaces);
-        new AnnotationComponentScanner().scanInto(plugin, plugin.getClass().getPackageName(), catalog);
+        new AnnotationComponentScanner().scanInto(
+                plugin,
+                plugin.getClass().getPackageName(),
+                catalog
+        );
         rt.putService(ComponentCatalog.class, catalog);
 
         new BundledExtensionExtractor(plugin, rt.log()).extractAll();
@@ -78,12 +81,18 @@ public final class PluginBootstrap {
         int usedModules = 0;
         for (IBootstrapModule m : bootstrapModules) {
             try {
-                if (m.registerListeners(binder)) usedModules++;
+                if (m.registerListeners(binder)) {
+                    usedModules++;
+                }
             } catch (Throwable t) {
                 log.warn("[Bootstrap-Listener] [{}] failed: {}", m.name(), t.getMessage(), t);
             }
         }
-        log.info("[Bootstrap-Listener] done (modules={} listeners={})", usedModules, binder.registeredCount());
+        log.info(
+                "[Bootstrap-Listener] done (modules={} listeners={})",
+                usedModules,
+                binder.registeredCount()
+        );
 
         log.info("[Bootstrap] Starting {} modules...", total);
         IntStream.range(0, total)
@@ -103,7 +112,9 @@ public final class PluginBootstrap {
      * Plugin hot-reload method. Call to hot-reload the plugin.
      */
     public void reload() {
-        if (rt == null) return;
+        if (rt == null) {
+            return;
+        }
 
         var log = rt.log();
         long t0 = System.nanoTime();
@@ -127,7 +138,9 @@ public final class PluginBootstrap {
      * Method should be called on plugin {@code onDisable()} method.
      */
     public void disable() {
-        if (rt == null) return;
+        if (rt == null) {
+            return;
+        }
 
         var log = rt.log();
         long t0 = System.nanoTime();
@@ -180,7 +193,9 @@ public final class PluginBootstrap {
                 case RELOAD -> m.reload(rt);
             };
 
-            if (task == null) return;
+            if (task == null) {
+                return;
+            }
 
             logIfPresent(logPrefix, task.beginMessage());
             task.action().run();
@@ -196,6 +211,10 @@ public final class PluginBootstrap {
         if (message != null && !message.isBlank()) {
             rt.log().info("{} {}", prefix, message);
         }
+    }
+
+    public List<IBootstrapModule> bootstrapModules() {
+        return bootstrapModules;
     }
 
 }

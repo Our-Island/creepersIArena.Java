@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.game;
 
-import lombok.Getter;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import top.ourisland.creepersiarena.api.game.GameSession;
 import top.ourisland.creepersiarena.api.game.arena.ArenaId;
@@ -16,13 +14,11 @@ import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
-@Getter
 public final class GameManager implements ActiveGameView {
 
     private final ArenaManager arenaManager;
@@ -36,6 +32,7 @@ public final class GameManager implements ActiveGameView {
     private @Nullable IModeRules rules;
     private @Nullable IModeTimeline timeline;
     private @Nullable IModePlayerFlow playerFlow;
+    private volatile ModeLogic.@Nullable Events endpoint;
 
     public GameManager(
             ArenaManager arenaManager,
@@ -45,10 +42,12 @@ public final class GameManager implements ActiveGameView {
     }
 
     public GameManager(
-            @lombok.NonNull ArenaManager arenaManager,
-            @lombok.NonNull Logger logger,
+            @NonNull ArenaManager arenaManager,
+            @NonNull Logger logger,
             NamespaceRegistry namespaces
     ) {
+        Objects.requireNonNull(arenaManager, "arenaManager is marked non-null but is null");
+        Objects.requireNonNull(logger, "logger is marked non-null but is null");
         this.arenaManager = arenaManager;
         this.logger = logger;
         this.modes = new OwnedRegistry<>(namespaces);
@@ -76,11 +75,15 @@ public final class GameManager implements ActiveGameView {
 
     public RegistrationOwner ownerOf(GameModeId type) {
         var registered = modes.get(type);
-        return registered == null ? null : registered.owner();
+        return registered == null
+                ? null
+                : registered.owner();
     }
 
     public void endActive() {
-        if (active == null) return;
+        if (active == null) {
+            return;
+        }
         logger.info("[Game] endActive: mode={} arena={}", active.mode(), active.arena().id());
         stopActiveTimeline("end active game");
         active = null;
@@ -90,12 +93,17 @@ public final class GameManager implements ActiveGameView {
     }
 
     private void stopActiveTimeline(String reason) {
-        if (active == null || timeline == null || runtime == null) return;
+        endpoint = null;
+        if (active == null || timeline == null || runtime == null) {
+            return;
+        }
         try {
             timeline.onStop(new TickContext(runtime, active));
         } catch (Throwable throwable) {
-            logger.warn("[Game] timeline stop failed: mode={} arena={} reason={}",
-                    active.mode(), active.arena().id(), reason, throwable);
+            logger.warn(
+                    "[Game] timeline stop failed: mode={} arena={} reason={}",
+                    active.mode(), active.arena().id(), reason, throwable
+            );
         }
     }
 
@@ -108,20 +116,26 @@ public final class GameManager implements ActiveGameView {
             IGameMode mode
     ) {
         modes.register(owner, mode.mode(), mode);
-        logger.info("[Game] Mode {} registered by {}: {}",
-                mode.mode(), owner, mode.getClass().getSimpleName());
+        logger.info(
+                "[Game] Mode {} registered by {}: {}",
+                mode.mode(), owner, mode.getClass().getSimpleName()
+        );
     }
 
-    public void validateModes(RegistrationOwner owner, java.util.Collection<IGameMode> values) {
-        modes.validateAll(owner, values.stream()
-                .map(mode -> new OwnedRegistry.Registration<>(mode.mode(), mode))
-                .toList());
+    public void validateModes(RegistrationOwner owner, Collection<IGameMode> values) {
+        modes.validateAll(
+                owner, values.stream()
+                        .map(mode -> new OwnedRegistry.Registration<>(mode.mode(), mode))
+                        .toList()
+        );
     }
 
-    public void registerModes(RegistrationOwner owner, java.util.Collection<IGameMode> values) {
-        modes.registerAll(owner, values.stream()
-                .map(mode -> new OwnedRegistry.Registration<>(mode.mode(), mode))
-                .toList());
+    public void registerModes(RegistrationOwner owner, Collection<IGameMode> values) {
+        modes.registerAll(
+                owner, values.stream()
+                        .map(mode -> new OwnedRegistry.Registration<>(mode.mode(), mode))
+                        .toList()
+        );
         values.forEach(mode -> logger.info(
                 "[Game] Mode {} registered by {}: {}",
                 mode.mode(),
@@ -135,8 +149,12 @@ public final class GameManager implements ActiveGameView {
             ArenaId arenaId
     ) {
         var arena = arenaManager.getArena(arenaId);
-        if (arena == null) throw new IllegalArgumentException("Arena not found: " + arenaId);
-        if (!arena.type().equals(type)) throw new IllegalArgumentException("Arena type mismatch: " + arenaId);
+        if (arena == null) {
+            throw new IllegalArgumentException("Arena not found: " + arenaId);
+        }
+        if (!arena.type().equals(type)) {
+            throw new IllegalArgumentException("Arena type mismatch: " + arenaId);
+        }
         startWithArena(type, arena);
     }
 
@@ -146,7 +164,9 @@ public final class GameManager implements ActiveGameView {
     ) {
         var currentRuntime = runtime();
         var registered = modes.get(type);
-        if (registered == null) throw new IllegalArgumentException("Mode not registered: " + type);
+        if (registered == null) {
+            throw new IllegalArgumentException("Mode not registered: " + type);
+        }
         var mode = registered.value();
 
         stopActiveTimeline("replace active game");
@@ -158,27 +178,42 @@ public final class GameManager implements ActiveGameView {
         this.rules = logic.rules();
         this.timeline = logic.timeline();
         this.playerFlow = logic.playerFlow();
+        this.endpoint = logic.events();
         this.lastAutoArenaId.put(type, arena.id());
 
-        logger.info("[Game] Started: mode={} arena={} rules={} timeline={}",
+        logger.info(
+                "[Game] Started: mode={} arena={} rules={} timeline={}",
                 type,
                 arena.id(),
-                rules == null ? "null" : rules.getClass().getSimpleName(),
-                timeline == null ? "null" : timeline.getClass().getSimpleName()
+                rules == null
+                        ? "null"
+                        : rules.getClass().getSimpleName(),
+                timeline == null
+                        ? "null"
+                        : timeline.getClass().getSimpleName()
         );
     }
 
     public boolean rotateActive(String reason) {
-        if (active == null) return false;
+        if (active == null) {
+            return false;
+        }
         var type = active.mode();
-        logger.info("[Game] rotateActive: mode={} arena={} reason={}", type, active.arena().id(), reason);
+        logger.info(
+                "[Game] rotateActive: mode={} arena={} reason={}",
+                type,
+                active.arena().id(),
+                reason
+        );
         startAuto(type);
         return true;
     }
 
     public void startAuto(GameModeId type) {
         var candidates = arenaManager.arenasOf(type);
-        if (candidates.isEmpty()) throw new IllegalStateException("No arena for mode: " + type);
+        if (candidates.isEmpty()) {
+            throw new IllegalStateException("No arena for mode: " + type);
+        }
 
         int size = candidates.size();
         int index = autoIndex.getOrDefault(type, 0) % size;
@@ -194,7 +229,9 @@ public final class GameManager implements ActiveGameView {
     }
 
     public List<GameAction> tick1s() {
-        if (active == null || timeline == null) return List.of();
+        if (active == null || timeline == null) {
+            return List.of();
+        }
         try {
             return timeline.tick(new TickContext(runtime(), active));
         } catch (Throwable throwable) {
@@ -215,6 +252,50 @@ public final class GameManager implements ActiveGameView {
 
     public List<RegisteredComponent<GameModeId, IGameMode>> registeredModes() {
         return modes.entries();
+    }
+
+    public ArenaManager arenaManager() {
+        return arenaManager;
+    }
+
+    public Logger logger() {
+        return logger;
+    }
+
+    public Map<GameModeId, Integer> autoIndex() {
+        return autoIndex;
+    }
+
+    public Map<GameModeId, ArenaId> lastAutoArenaId() {
+        return lastAutoArenaId;
+    }
+
+    public @Nullable GameSession active() {
+        return active;
+    }
+
+    public @Nullable GameRuntime runtime() {
+        return runtime;
+    }
+
+    @Override
+    public <T extends ModeLogic.Events> @Nullable T events(Class<T> type) {
+        var current = endpoint;
+        return type.isInstance(current)
+                ? type.cast(current)
+                : null;
+    }
+
+    public @Nullable IModeRules rules() {
+        return rules;
+    }
+
+    public @Nullable IModeTimeline timeline() {
+        return timeline;
+    }
+
+    public @Nullable IModePlayerFlow playerFlow() {
+        return playerFlow;
     }
 
 }

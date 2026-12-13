@@ -6,6 +6,8 @@ import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Canonical JDBC codec for CIA resource ids stored as namespace/path column pairs.
@@ -16,11 +18,12 @@ public final class CiaKeySql {
     }
 
     public static void bindNullable(
-            @lombok.NonNull PreparedStatement statement,
+            @NonNull PreparedStatement statement,
             int namespaceIndex,
             int pathIndex,
             CiaKey key
     ) throws SQLException {
+        Objects.requireNonNull(statement, "statement is marked non-null but is null");
         if (key == null) {
             statement.setString(namespaceIndex, null);
             statement.setString(pathIndex, null);
@@ -30,20 +33,23 @@ public final class CiaKeySql {
     }
 
     public static void bind(
-            @lombok.NonNull PreparedStatement statement,
+            @NonNull PreparedStatement statement,
             int namespaceIndex,
             int pathIndex,
-            @lombok.NonNull CiaKey key
+            @NonNull CiaKey key
     ) throws SQLException {
+        Objects.requireNonNull(statement, "statement is marked non-null but is null");
+        Objects.requireNonNull(key, "key is marked non-null but is null");
         statement.setString(namespaceIndex, key.namespace().value());
         statement.setString(pathIndex, key.path().value());
     }
 
     public static CiaKey read(
-            @lombok.NonNull ResultSet result,
+            @NonNull ResultSet result,
             String namespaceColumn,
             String pathColumn
     ) throws SQLException {
+        Objects.requireNonNull(result, "result is marked non-null but is null");
         return read(result.getString(namespaceColumn), result.getString(pathColumn));
     }
 
@@ -55,17 +61,21 @@ public final class CiaKeySql {
     }
 
     public static CiaKey read(
-            @lombok.NonNull ResultSet result,
+            @NonNull ResultSet result,
             int namespaceIndex,
             int pathIndex
     ) throws SQLException {
+        Objects.requireNonNull(result, "result is marked non-null but is null");
         return read(result.getString(namespaceIndex), result.getString(pathIndex));
     }
 
     public static CiaKey readNullable(String namespace, String path) {
-        if (namespace == null && path == null) return null;
+        if (namespace == null && path == null) {
+            return null;
+        }
         if (namespace == null || path == null) {
-            throw new IllegalArgumentException("CIA id namespace/path columns must either both be null or both be set");
+            throw new IllegalArgumentException(
+                    "CIA id namespace/path columns must either both be null or both be set");
         }
         return read(namespace, path);
     }

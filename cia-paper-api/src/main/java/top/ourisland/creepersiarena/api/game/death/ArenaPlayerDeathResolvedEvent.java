@@ -3,6 +3,8 @@ package top.ourisland.creepersiarena.api.game.death;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
+
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -15,10 +17,12 @@ public final class ArenaPlayerDeathResolvedEvent extends Event {
     private final DeathResult result;
 
     public ArenaPlayerDeathResolvedEvent(
-            @lombok.NonNull Player victim,
+            @NonNull Player victim,
             @Nullable Player killer,
-            @lombok.NonNull DeathResult result
+            @NonNull DeathResult result
     ) {
+        Objects.requireNonNull(victim, "victim is marked non-null but is null");
+        Objects.requireNonNull(result, "result is marked non-null but is null");
         this.victim = victim;
         this.killer = killer;
         this.result = result;

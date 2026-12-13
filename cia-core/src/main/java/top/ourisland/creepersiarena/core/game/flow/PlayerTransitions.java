@@ -15,12 +15,15 @@ import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
 import top.ourisland.creepersiarena.core.game.lobby.item.LobbyItemService;
 
+import java.util.Objects;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Package-private facade for internal player transitions.
  *
- * <p>IMPORTANT: Do NOT register this as a service. External callers must go through {@link GameFlow}.</p>
+ * <p>IMPORTANT: Do NOT register this as a service. External callers must go through
+ * {@link GameFlow}.</p>
  */
 final class PlayerTransitions {
 
@@ -29,18 +32,33 @@ final class PlayerTransitions {
     private final PlayerLobbyTransitions lobby;
 
     PlayerTransitions(
-            @lombok.NonNull Plugin plugin,
-            @lombok.NonNull Logger log,
-            @lombok.NonNull PlayerSessionStore store,
-            @lombok.NonNull LobbyItemService lobbyItemService,
-            @lombok.NonNull LobbyService lobbyService,
-            @lombok.NonNull Supplier<GlobalConfig> cfg,
-            @lombok.NonNull Supplier<GameRuntime> runtime,
-            @lombok.NonNull Supplier<IModePlayerFlow> playerFlow
+            @NonNull Plugin plugin,
+            @NonNull Logger log,
+            @NonNull PlayerSessionStore store,
+            @NonNull LobbyItemService lobbyItemService,
+            @NonNull LobbyService lobbyService,
+            @NonNull Supplier<GlobalConfig> cfg,
+            @NonNull Supplier<GameRuntime> runtime,
+            @NonNull Supplier<IModePlayerFlow> playerFlow
     ) {
+        Objects.requireNonNull(plugin, "plugin is marked non-null but is null");
+        Objects.requireNonNull(log, "log is marked non-null but is null");
+        Objects.requireNonNull(store, "store is marked non-null but is null");
+        Objects.requireNonNull(lobbyItemService, "lobbyItemService is marked non-null but is null");
+        Objects.requireNonNull(lobbyService, "lobbyService is marked non-null but is null");
+        Objects.requireNonNull(cfg, "cfg is marked non-null but is null");
+        Objects.requireNonNull(runtime, "runtime is marked non-null but is null");
+        Objects.requireNonNull(playerFlow, "playerFlow is marked non-null but is null");
         this.sessions = new PlayerSessionFacade(plugin, log, store, lobbyItemService);
         var lobbyHooks = new PlayerModeLobbyHooks(log, runtime, playerFlow);
-        this.stage = new PlayerStageTransitions(log, sessions, lobbyItemService, lobbyService, cfg, lobbyHooks);
+        this.stage = new PlayerStageTransitions(
+                log,
+                sessions,
+                lobbyItemService,
+                lobbyService,
+                cfg,
+                lobbyHooks
+        );
         this.lobby = new PlayerLobbyTransitions(log, sessions, lobbyItemService, cfg, lobbyHooks);
     }
 

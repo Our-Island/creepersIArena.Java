@@ -1,12 +1,8 @@
 package top.ourisland.creepersiarena.core.command;
 
-import lombok.Getter;
-import lombok.Setter;
 import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 
-@Getter
-@Setter
 public final class AdminRuntimeState {
 
     private volatile boolean entranceAllowed = true;
@@ -22,6 +18,51 @@ public final class AdminRuntimeState {
         regenerationFactor = 1.0;
         forcedNextMode = null;
         forcedNextArenaId = null;
+    }
+
+    public boolean entranceAllowed() {
+        return entranceAllowed;
+    }
+
+    public double cooldownFactor() {
+        return cooldownFactor;
+    }
+
+    public double regenerationFactor() {
+        return regenerationFactor;
+    }
+
+    public GameModeId forcedNextMode() {
+        return forcedNextMode;
+    }
+
+    public ArenaId forcedNextArenaId() {
+        return forcedNextArenaId;
+    }
+
+    public AdminRuntimeState entranceAllowed(boolean entranceAllowed) {
+        this.entranceAllowed = entranceAllowed;
+        return this;
+    }
+
+    public AdminRuntimeState cooldownFactor(double cooldownFactor) {
+        this.cooldownFactor = cooldownFactor;
+        return this;
+    }
+
+    public AdminRuntimeState regenerationFactor(double regenerationFactor) {
+        this.regenerationFactor = regenerationFactor;
+        return this;
+    }
+
+    public AdminRuntimeState forcedNextMode(GameModeId forcedNextMode) {
+        this.forcedNextMode = forcedNextMode;
+        return this;
+    }
+
+    public AdminRuntimeState forcedNextArenaId(ArenaId forcedNextArenaId) {
+        this.forcedNextArenaId = forcedNextArenaId;
+        return this;
     }
 
 }

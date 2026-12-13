@@ -5,6 +5,8 @@ import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Runtime authority for exclusive extension namespace claims.
@@ -23,7 +25,8 @@ public final class NamespaceRegistry {
         return coreOwner;
     }
 
-    public synchronized void claim(@lombok.NonNull RegistrationOwner owner) {
+    public synchronized void claim(@NonNull RegistrationOwner owner) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
         RegistrationOwnerAuthority.requireRuntimeIssued(owner);
         var namespace = owner.namespace();
         if ("minecraft".equals(namespace.value())) {
@@ -45,9 +48,12 @@ public final class NamespaceRegistry {
         }
     }
 
-    public synchronized void release(@lombok.NonNull RegistrationOwner owner) {
+    public synchronized void release(@NonNull RegistrationOwner owner) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
         RegistrationOwnerAuthority.requireRuntimeIssued(owner);
-        if (owner == coreOwner) return;
+        if (owner == coreOwner) {
+            return;
+        }
         var registered = owners.get(owner.namespace());
         if (registered == owner) {
             owners.remove(owner.namespace());
@@ -55,14 +61,19 @@ public final class NamespaceRegistry {
     }
 
     public synchronized void requireOwnership(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull CiaNamespace namespace
+            @NonNull RegistrationOwner owner,
+            @NonNull CiaNamespace namespace
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(namespace, "namespace is marked non-null but is null");
         RegistrationOwnerAuthority.requireRuntimeIssued(owner);
         var registered = owners.get(namespace);
         if (registered != owner) {
             throw new IllegalArgumentException(
-                    "Registration owner %s does not own namespace %s".formatted(owner, namespace.value())
+                    "Registration owner %s does not own namespace %s".formatted(
+                            owner,
+                            namespace.value()
+                    )
             );
         }
     }

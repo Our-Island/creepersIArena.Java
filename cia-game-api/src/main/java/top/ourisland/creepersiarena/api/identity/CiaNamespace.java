@@ -1,17 +1,19 @@
 package top.ourisland.creepersiarena.api.identity;
 
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /**
  * Strict namespace used by globally registered CreepersIArena resources.
  */
 public record CiaNamespace(
-        @lombok.NonNull String value
+        @NonNull String value
 ) {
 
     public static final CiaNamespace CORE = new CiaNamespace("core");
 
     public CiaNamespace {
+        Objects.requireNonNull(value, "value is marked non-null but is null");
         CiaKeySyntax.requireNamespace(value);
     }
 

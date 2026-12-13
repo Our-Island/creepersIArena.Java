@@ -1,16 +1,22 @@
 package top.ourisland.creepersiarena.api.job;
 
-import org.jspecify.annotations.NonNull;
 import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Domain-specific globally namespaced resource identifier.
  */
 public record JobId(
-        @lombok.NonNull CiaKey key
+        @NonNull CiaKey key
 ) implements CiaResourceId {
+
+    public JobId {
+        Objects.requireNonNull(key, "key is marked non-null but is null");
+    }
 
     public static @NonNull JobId parse(String raw) {
         return new JobId(CiaKey.parse(raw));

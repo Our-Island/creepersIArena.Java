@@ -1,6 +1,5 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model;
 
-import lombok.Getter;
 import net.kyori.adventure.text.format.NamedTextColor;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
 
@@ -9,8 +8,8 @@ public enum StealTeam {
     RED(TeamId.parse("red"), NamedTextColor.RED),
     BLUE(TeamId.parse("blue"), NamedTextColor.BLUE);
 
-    @Getter private final TeamId id;
-    @Getter private final NamedTextColor color;
+    private final TeamId id;
+    private final NamedTextColor color;
 
     StealTeam(TeamId id, NamedTextColor color) {
         this.id = id;
@@ -18,9 +17,15 @@ public enum StealTeam {
     }
 
     public static StealTeam fromId(TeamId id) {
-        if (id == null) return null;
-        if (RED.id.equals(id)) return RED;
-        if (BLUE.id.equals(id)) return BLUE;
+        if (id == null) {
+            return null;
+        }
+        if (RED.id.equals(id)) {
+            return RED;
+        }
+        if (BLUE.id.equals(id)) {
+            return BLUE;
+        }
         return null;
     }
 
@@ -29,11 +34,23 @@ public enum StealTeam {
     }
 
     public String displayNameZh() {
-        return this == RED ? "红队" : "蓝队";
+        return this == RED
+                ? "红队"
+                : "蓝队";
     }
 
     public StealTeam opposite() {
-        return this == RED ? BLUE : RED;
+        return this == RED
+                ? BLUE
+                : RED;
+    }
+
+    public TeamId id() {
+        return id;
+    }
+
+    public NamedTextColor color() {
+        return color;
     }
 
 }

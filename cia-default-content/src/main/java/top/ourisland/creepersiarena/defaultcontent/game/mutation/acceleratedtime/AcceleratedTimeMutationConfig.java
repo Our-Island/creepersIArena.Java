@@ -4,6 +4,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import top.ourisland.creepersiarena.api.config.StrictConfig;
 import top.ourisland.creepersiarena.api.game.mutation.MutationTargetScope;
 
+import java.util.Objects;
+import org.jspecify.annotations.NonNull;
+
 public record AcceleratedTimeMutationConfig(
         boolean enabled,
         int weight,
@@ -13,22 +16,31 @@ public record AcceleratedTimeMutationConfig(
         boolean serverGlobalTickRateEnabled,
         double movementSpeedAdd,
         long timeAddPerTargetPerTick,
-        @lombok.NonNull MutationTargetScope timeTargetScope,
+        @NonNull MutationTargetScope timeTargetScope,
         boolean startDaylightCycle,
         boolean resetDaylightCycle,
         boolean resetTimeEnabled,
         long resetTime,
-        @lombok.NonNull MutationTargetScope speedTargetScope,
-        @lombok.NonNull AcceleratedTimeSoundConfig startSound,
-        @lombok.NonNull AcceleratedTimeSoundConfig endSound,
-        @lombok.NonNull AcceleratedTimeMessageSet messages
+        @NonNull MutationTargetScope speedTargetScope,
+        @NonNull AcceleratedTimeSoundConfig startSound,
+        @NonNull AcceleratedTimeSoundConfig endSound,
+        @NonNull AcceleratedTimeMessageSet messages
 ) {
 
     private static final String PATH = "game.mutations.cia.accelerated_time";
 
     public AcceleratedTimeMutationConfig {
-        if (weight < 0) throw invalid("weight", "must be >= 0", weight);
-        if (durationTicks <= 0) throw invalid("duration-ticks", "must be > 0", durationTicks);
+        Objects.requireNonNull(timeTargetScope, "timeTargetScope is marked non-null but is null");
+        Objects.requireNonNull(speedTargetScope, "speedTargetScope is marked non-null but is null");
+        Objects.requireNonNull(startSound, "startSound is marked non-null but is null");
+        Objects.requireNonNull(endSound, "endSound is marked non-null but is null");
+        Objects.requireNonNull(messages, "messages is marked non-null but is null");
+        if (weight < 0) {
+            throw invalid("weight", "must be >= 0", weight);
+        }
+        if (durationTicks <= 0) {
+            throw invalid("duration-ticks", "must be > 0", durationTicks);
+        }
         if (!Double.isFinite(tickRateMin) || tickRateMin < 20.0D) {
             throw invalid("tick-rate-min", "must be finite and >= 20", tickRateMin);
         }
@@ -48,11 +60,14 @@ public record AcceleratedTimeMutationConfig(
             String requirement,
             Object value
     ) {
-        return new IllegalArgumentException(PATH + "." + key + " " + requirement + ", got " + value);
+        return new IllegalArgumentException(
+                PATH + "." + key + " " + requirement + ", got " + value);
     }
 
     public static AcceleratedTimeMutationConfig fromSection(ConfigurationSection section) {
-        if (section == null) return defaults();
+        if (section == null) {
+            return defaults();
+        }
         var startDefaults = AcceleratedTimeSoundConfig.startDefault();
         var endDefaults = AcceleratedTimeSoundConfig.endDefault();
         var startSection = StrictConfig.section(section, "start-sound", PATH + ".start-sound");
@@ -69,7 +84,12 @@ public record AcceleratedTimeMutationConfig(
                         true,
                         PATH + ".server-global-tick-rate-enabled"
                 ),
-                StrictConfig.decimal(section, "movement-speed-add", 0.1D, PATH + ".movement-speed-add"),
+                StrictConfig.decimal(
+                        section,
+                        "movement-speed-add",
+                        0.1D,
+                        PATH + ".movement-speed-add"
+                ),
                 StrictConfig.longValue(
                         section,
                         "time-add-per-target-per-tick",
@@ -84,9 +104,24 @@ public record AcceleratedTimeMutationConfig(
                                 PATH + ".time-target-scope"
                         )
                 ),
-                StrictConfig.bool(section, "start-daylight-cycle", true, PATH + ".start-daylight-cycle"),
-                StrictConfig.bool(section, "reset-daylight-cycle", false, PATH + ".reset-daylight-cycle"),
-                StrictConfig.bool(section, "reset-time-enabled", true, PATH + ".reset-time-enabled"),
+                StrictConfig.bool(
+                        section,
+                        "start-daylight-cycle",
+                        true,
+                        PATH + ".start-daylight-cycle"
+                ),
+                StrictConfig.bool(
+                        section,
+                        "reset-daylight-cycle",
+                        false,
+                        PATH + ".reset-daylight-cycle"
+                ),
+                StrictConfig.bool(
+                        section,
+                        "reset-time-enabled",
+                        true,
+                        PATH + ".reset-time-enabled"
+                ),
                 StrictConfig.longValue(section, "reset-time", 6000L, PATH + ".reset-time"),
                 MutationTargetScope.fromConfig(
                         StrictConfig.string(
@@ -96,8 +131,16 @@ public record AcceleratedTimeMutationConfig(
                                 PATH + ".speed-target-scope"
                         )
                 ),
-                AcceleratedTimeSoundConfig.fromSection(startSection, startDefaults, PATH + ".start-sound"),
-                AcceleratedTimeSoundConfig.fromSection(endSection, endDefaults, PATH + ".end-sound"),
+                AcceleratedTimeSoundConfig.fromSection(
+                        startSection,
+                        startDefaults,
+                        PATH + ".start-sound"
+                ),
+                AcceleratedTimeSoundConfig.fromSection(
+                        endSection,
+                        endDefaults,
+                        PATH + ".end-sound"
+                ),
                 AcceleratedTimeMessageSet.fromSection(section)
         );
     }

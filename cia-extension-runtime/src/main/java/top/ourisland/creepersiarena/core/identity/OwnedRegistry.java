@@ -3,15 +3,14 @@ package top.ourisland.creepersiarena.core.identity;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.NonNull;
 
 /**
- * Generic registry enforcing namespace ownership, duplicate rejection, and atomic initialized registration.
+ * Generic registry enforcing namespace ownership, duplicate rejection, and atomic initialized
+ * registration.
  */
 public final class OwnedRegistry<K extends CiaResourceId, V> {
 
@@ -20,8 +19,9 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
     private final Map<K, RegisteredComponent<K, V>> initializing = new LinkedHashMap<>();
 
     public OwnedRegistry(
-            @lombok.NonNull NamespaceRegistry namespaces
+            @NonNull NamespaceRegistry namespaces
     ) {
+        Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
         this.namespaces = namespaces;
     }
 
@@ -30,20 +30,26 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
             K id,
             V value
     ) {
-        registerInitialized(owner, id, value, _ -> {
-        });
+        registerInitialized(
+                owner, id, value, _ -> {
+                }
+        );
     }
 
     /**
-     * Validates ownership and duplicate availability before initializing the value, then commits the registration only
-     * when initialization succeeds.
+     * Validates ownership and duplicate availability before initializing the value, then commits
+     * the registration only when initialization succeeds.
      */
     public void registerInitialized(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull K id,
-            @lombok.NonNull V value,
-            @lombok.NonNull Consumer<? super V> initializer
+            @NonNull RegistrationOwner owner,
+            @NonNull K id,
+            @NonNull V value,
+            @NonNull Consumer<? super V> initializer
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(id, "id is marked non-null but is null");
+        Objects.requireNonNull(value, "value is marked non-null but is null");
+        Objects.requireNonNull(initializer, "initializer is marked non-null but is null");
         registerAllInitialized(
                 owner,
                 List.of(new Registration<>(id, value)),
@@ -52,15 +58,18 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
     }
 
     /**
-     * Atomically registers a batch after validating every id. The registry monitor is held for the complete operation,
-     * so another thread cannot claim an id between validation and commit. No entry is committed unless every
-     * initializer completes successfully.
+     * Atomically registers a batch after validating every id. The registry monitor is held for the
+     * complete operation, so another thread cannot claim an id between validation and commit. No
+     * entry is committed unless every initializer completes successfully.
      */
     public synchronized void registerAllInitialized(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull Collection<Registration<K, V>> registrations,
-            @lombok.NonNull Consumer<? super V> initializer
+            @NonNull RegistrationOwner owner,
+            @NonNull Collection<Registration<K, V>> registrations,
+            @NonNull Consumer<? super V> initializer
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(registrations, "registrations is marked non-null but is null");
+        Objects.requireNonNull(initializer, "initializer is marked non-null but is null");
         ensureNoInitializationInProgress("start another registration batch");
 
         var requested = List.copyOf(registrations);
@@ -93,7 +102,11 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
         LinkedHashMap<K, RegisteredComponent<K, V>> proposed = new LinkedHashMap<>();
         for (var registration : requested) {
             namespaces.requireOwnership(owner, registration.id().namespace());
-            var candidate = new RegisteredComponent<>(owner, registration.id(), registration.value());
+            var candidate = new RegisteredComponent<>(
+                    owner,
+                    registration.id(),
+                    registration.value()
+            );
             var duplicate = proposed.putIfAbsent(registration.id(), candidate);
             if (duplicate != null) {
                 throw duplicate(registration.id(), duplicate, candidate);
@@ -123,32 +136,42 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
 
     private RegisteredComponent<K, V> claimed(K id) {
         var existing = entries.get(id);
-        return existing != null ? existing : initializing.get(id);
+        return existing != null
+                ? existing
+                : initializing.get(id);
     }
 
     /**
      * Validates a registration batch without mutating the registry.
      */
     public synchronized void validateAll(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull Collection<Registration<K, V>> registrations
+            @NonNull RegistrationOwner owner,
+            @NonNull Collection<Registration<K, V>> registrations
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(registrations, "registrations is marked non-null but is null");
         ensureNoInitializationInProgress("validate another registration batch");
         validateRequested(owner, List.copyOf(registrations));
     }
 
     public void registerAll(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull Collection<Registration<K, V>> registrations
+            @NonNull RegistrationOwner owner,
+            @NonNull Collection<Registration<K, V>> registrations
     ) {
-        registerAllInitialized(owner, registrations, _ -> {
-        });
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(registrations, "registrations is marked non-null but is null");
+        registerAllInitialized(
+                owner, registrations, _ -> {
+                }
+        );
     }
 
     public synchronized void replaceOwner(
-            @lombok.NonNull RegistrationOwner owner,
-            @lombok.NonNull Collection<Registration<K, V>> replacements
+            @NonNull RegistrationOwner owner,
+            @NonNull Collection<Registration<K, V>> replacements
     ) {
+        Objects.requireNonNull(owner, "owner is marked non-null but is null");
+        Objects.requireNonNull(replacements, "replacements is marked non-null but is null");
         ensureNoInitializationInProgress("replace an owner snapshot");
 
         LinkedHashMap<K, RegisteredComponent<K, V>> proposed = new LinkedHashMap<>();
@@ -179,8 +202,9 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
     }
 
     public synchronized void replaceAllValidated(
-            @lombok.NonNull Collection<RegisteredComponent<K, V>> replacements
+            @NonNull Collection<RegisteredComponent<K, V>> replacements
     ) {
+        Objects.requireNonNull(replacements, "replacements is marked non-null but is null");
         ensureNoInitializationInProgress("replace the registry snapshot");
 
         LinkedHashMap<K, RegisteredComponent<K, V>> proposed = new LinkedHashMap<>();
@@ -221,9 +245,14 @@ public final class OwnedRegistry<K extends CiaResourceId, V> {
     }
 
     public record Registration<K, V>(
-            @lombok.NonNull K id,
-            @lombok.NonNull V value
+            @NonNull K id,
+            @NonNull V value
     ) {
+
+        public Registration {
+            Objects.requireNonNull(id, "id is marked non-null but is null");
+            Objects.requireNonNull(value, "value is marked non-null but is null");
+        }
 
     }
 
