@@ -22,7 +22,8 @@ class DeathStatsService(
     private val killScore = data.key("death/stats/kill_score", Int::class.javaObjectType)
 
     fun record(mode: GameModeId?, result: DeathResult) {
-        if (!abilities.isEnabled(CoreAbilities.DEATH_STATS, result.victim, "death_stats")) return
+        if (!abilities.isEnabled(CoreAbilities.DEATH_STATS, result.victim, "death_stats"))
+            return
         val location = result.victim.location
         persistentStats.record(
             DeathRecord(
@@ -39,7 +40,7 @@ class DeathStatsService(
             )
         )
         increment(result.victim, deaths)
-        if (!result.hasKiller()) return
+        if (!result.hasKiller) return
         val killer = result.killer ?: return
         increment(killer, kills)
         increment(killer, killScore)

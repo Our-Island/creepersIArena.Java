@@ -22,7 +22,8 @@ import kotlinx.coroutines.future.await
 internal class LifecycleProbe(
     private val scope: CoroutineScope,
     private val scheduler: PaperScheduler,
-    private val plugin: Plugin
+    private val plugin: Plugin,
+    private val scenario: ProbeScenario
 ) : PlayerView {
 
     private data class State(
@@ -79,7 +80,7 @@ internal class LifecycleProbe(
         roster: RosterSnapshot<*>
     ) {
         check(Bukkit.isOwnedByCurrentRegion(player))
-        check(player.location.blockX == 8192) {
+        check(player.location.blockX == scenario.spawn.x.toInt()) {
             "Unexpected entry X: ${player.location.blockX}"
         }
         entered.emit(player)
@@ -94,9 +95,9 @@ internal class LifecycleProbe(
     override fun alreadyInHub(player: Player) =
         error("Unexpected leave")
 
-    suspend fun exercise(players: Collection<UUID>, targets: List<Position>) {
-        val home = targets.first().centerPoint()
-        val spawn = targets.last().centerPoint()
+    suspend fun exercise(players: Collection<UUID>) {
+        val home = scenario.home.centerPoint()
+        val spawn = scenario.spawn.centerPoint()
         val ids = players.map(::PlayerId)
         val expectedIds = ids.toSet()
 

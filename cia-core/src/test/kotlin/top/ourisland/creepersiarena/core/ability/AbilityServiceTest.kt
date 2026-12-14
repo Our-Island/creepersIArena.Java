@@ -25,10 +25,10 @@ class AbilityServiceTest {
         val id = AbilityId.parse("core:sample")
         var enabled = false
         service.registerAbility(namespaces.coreOwner(), object : IAbility {
-            override fun id() = id
+            override val id = id
 
-            override fun reload(config: IAbilityConfigView) {
-                enabled = config.enabled(false)
+            override fun reload(view: IAbilityConfigView?) {
+                enabled = requireNotNull(view).enabled(false)
             }
         })
         val restore = service.checkpoint()
@@ -51,10 +51,10 @@ class AbilityServiceTest {
         val id = AbilityId.parse("core:sample")
         var enabled = false
         service.registerAbility(namespaces.coreOwner(), object : IAbility {
-            override fun id() = id
+            override val id = id
 
-            override fun reload(config: IAbilityConfigView) {
-                enabled = config.enabled(false)
+            override fun reload(view: IAbilityConfigView?) {
+                enabled = requireNotNull(view).enabled(false)
                 check(enabled) { "Provider rejected candidate" }
             }
         })
@@ -185,7 +185,7 @@ class AbilityServiceTest {
         assertFalse(service.isEnabled(id, null))
         assertFalse(service.isEnabled(AbilityId.parse("core:absent"), playing))
 
-        service.config(id).section()!!.set("enabled", false)
+        service.config(id).section!!.set("enabled", false)
         val calls = mutableListOf<Int>()
         service.registerPolicy(owner) { _, _ ->
             calls.add(1)

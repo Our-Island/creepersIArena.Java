@@ -12,7 +12,7 @@ class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
     private val jobs = OwnedRegistry<JobId, IJob>(namespaces)
 
     val allJobIds: List<JobId>
-        get() = java.util.List.copyOf(registeredJobs().map { it.id() })
+        get() = java.util.List.copyOf(registeredJobs().map { it.id })
 
     val allJobs: Collection<IJob>
         get() = jobs.values()
@@ -39,7 +39,7 @@ class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
         jobs.clearOwner(owner)
 
     fun getJob(id: JobId?) =
-        getRegisteredJob(id)?.value()
+        getRegisteredJob(id)?.value
 
     fun getRegisteredJob(id: JobId?) =
         id?.let(jobs::get)
@@ -48,6 +48,6 @@ class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
         jobs.entries()
 
     fun ownerOf(id: JobId?) =
-        getRegisteredJob(id)?.owner()
+        getRegisteredJob(id)?.owner
 
 }

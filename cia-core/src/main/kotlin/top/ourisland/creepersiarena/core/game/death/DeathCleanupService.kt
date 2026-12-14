@@ -28,7 +28,7 @@ class DeathCleanupService(
 
         registry.cleanupParticipants().forEach {
             try {
-                val participant = it.value()
+                val participant = it.value
                 val ability = participant.abilityId()
                 if (ability != null &&
                     !abilities.isEnabled(ability, player, "death_cleanup_participant")
@@ -37,7 +37,7 @@ class DeathCleanupService(
             } catch (failure: Throwable) {
                 log.warn(
                     "[Death] cleanup participant failed: owner={} player={} err={}",
-                    it.owner(),
+                    it.owner,
                     player.name,
                     failure.message,
                     failure,

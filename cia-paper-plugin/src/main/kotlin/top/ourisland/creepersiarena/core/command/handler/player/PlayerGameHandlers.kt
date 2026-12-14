@@ -102,18 +102,18 @@ class PlayerGameHandlers(
 
         val panel = CommandPanel.builder("Available Jobs")
         jobs.registeredJobs()
-                .sortedBy { job -> job.id().asString() }
+                .sortedBy { job -> job.id.asString() }
                 .forEach { job ->
                     panel.row(
                         "<click:suggest_command:'/cia job ${
                             CommandMessenger.escapeForAttribute(
-                                job.id()
+                                job.id
                                         .asString()
                             )
                         }'>" +
-                                messenger.id(job.id().asString()) + "</click> " +
+                                messenger.id(job.id.asString()) + "</click> " +
                                 "<dark_gray>|</dark_gray> owner " + messenger.id(
-                            job.owner()
+                            job.owner
                                     .extensionId()
                                     .value
                         )

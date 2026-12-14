@@ -58,13 +58,13 @@ object ExtensionDiagnostics {
         lines.add("data-folder=${loaded.context.dataFolder()}")
         lines.add("loaded-at=${loaded.loadedAt}")
 
-        appendList(lines, "registered-jobs", snapshot.jobs())
-        appendList(lines, "registered-skills", snapshot.skills())
-        appendList(lines, "registered-modes", snapshot.modes())
-        appendList(lines, "registered-listeners", snapshot.listeners())
-        appendList(lines, "installed-resources", snapshot.installedResources())
-        appendList(lines, "merged-yaml-resources", snapshot.mergedYamlResources())
-        appendList(lines, "merged-properties-resources", snapshot.mergedPropertiesResources())
+        appendList(lines, "registered-jobs", snapshot.jobs)
+        appendList(lines, "registered-skills", snapshot.skills)
+        appendList(lines, "registered-modes", snapshot.modes)
+        appendList(lines, "registered-listeners", snapshot.listeners)
+        appendList(lines, "installed-resources", snapshot.installedResources)
+        appendList(lines, "merged-yaml-resources", snapshot.mergedYamlResources)
+        appendList(lines, "merged-properties-resources", snapshot.mergedPropertiesResources)
 
         appendOwnerRuntimeView(rt, descriptor.id, lines)
         return lines
@@ -108,15 +108,15 @@ object ExtensionDiagnostics {
     private fun sorted(values: List<String>): List<String> =
         values.sorted()
 
-    private fun <K, T> ownedIds(
+    private fun <K : Any, T : Any> ownedIds(
         components: Collection<RegisteredComponent<K, T>>,
         extensionId: ExtensionId,
         keyFn: (K) -> String
     ): List<String> =
         components
                 .asSequence()
-                .filter { it.owner().extensionId() == extensionId }
-                .map { keyFn(it.id()) }
+                .filter { it.owner.extensionId() == extensionId }
+                .map { keyFn(it.id) }
                 .sorted()
                 .toList()
 
@@ -190,10 +190,10 @@ object ExtensionDiagnostics {
                                 " namespace=${descriptor.namespace.value}" +
                                 " [ENABLED]" +
                                 " version=${descriptor.version}" +
-                                " jobs=${snapshot.jobs().size}" +
-                                " skills=${snapshot.skills().size}" +
-                                " modes=${snapshot.modes().size}" +
-                                " listeners=${snapshot.listeners().size}" +
+                                " jobs=${snapshot.jobs.size}" +
+                                " skills=${snapshot.skills.size}" +
+                                " modes=${snapshot.modes.size}" +
+                                " listeners=${snapshot.listeners.size}" +
                                 " resources=${snapshot.totalResources()}"
                     )
                 }
@@ -231,7 +231,7 @@ object ExtensionDiagnostics {
         }
     }
 
-    private fun <K, T> appendGrouped(
+    private fun <K : Any, T : Any> appendGrouped(
         lines: MutableList<String>,
         title: String,
         components: Collection<RegisteredComponent<K, T>>,
@@ -243,8 +243,8 @@ object ExtensionDiagnostics {
 
         for (component in components) {
             grouped
-                    .getOrPut(component.owner().extensionId().value) { ArrayList() }
-                    .add(keyFn(component.id()))
+                    .getOrPut(component.owner.extensionId().value) { ArrayList() }
+                    .add(keyFn(component.id))
         }
 
         if (grouped.isEmpty()) {

@@ -41,8 +41,8 @@ on the event thread.
 ## Production integration gate
 
 Gradle checks production bytecode for direct scheduler dependencies in core, Default Content,
-paper-api, extension-runtime and paper-plugin. This covers scheduler entry points only. Before
-enabling Folia in the production descriptor:
+paper-api and paper-plugin. This covers scheduler entry points only. Before enabling Folia in the
+production descriptor:
 
 1. Replace global reads of live players in skill, regeneration, particle and mutation loops with
    owner-local operations and published data. Compare eligibility, clock ordering, hotbar updates
@@ -52,3 +52,37 @@ enabling Folia in the production descriptor:
    concurrent claims, projectile ownership, scoring, phase changes and reconnects.
 3. Exercise the complete plugin on both servers with loaded and unloaded chunks, multiple regions,
    failed transfers, reload and shutdown. Require equivalent gameplay and zero ownership violations.
+
+## Ownership review for the consolidated runtime
+
+The [listener inventory](event-decision-model.md#production-listener-inventory-for-the-kotlin-paper-boundary)
+covers immediate decisions separately from queued transitions. PaperEventBridge applies cancellation
+and its callback before submitting the optional command. The actor checks session, phase,
+participation and operation again. PlayerPresentation checks the current connection and snapshot
+inside the entity callback. A cancelled waiter can leave a native teleport in progress. Verify the
+final location, absence of stale kit writes and retirement of the original connection when a player
+changes region, disconnects or reconnects during that transfer.
+
+Administrative replies use the caller of a proxy, the entity scheduler for entities, a captured
+world UUID and chunk for command blocks, and global scheduling for other senders. Check rejection
+and retirement separately. Never reroute a retired player's reply to a newer connection.
+
+| Creation path        | Capture site                                                              | Evidence still needed                                                                                |
+|----------------------|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Default mode         | PluginBootstrap starts the coordinator during enable                      | Verify world and lobby access on the startup owner.                                                  |
+| Administrative start | The coordinator validates the requested mode and arena before replacement | Exercise a sender outside the destination region and a failed replacement.                           |
+| Rotation             | The old session schedules replacement outside its actor                   | Verify the owner after waiting for shutdown. The parent scope alone gives no world ownership.        |
+| Reload               | PluginBootstrap prepares player settings on the global scheduler          | Check rollback and the next creation after reload. Global scheduling alone gives no block ownership. |
+
+GameSettings resolves the mode and arena and captures lobby, death and anchor points. ModeSettings
+copies spawn groups into immutable lists of points. Battle parses its configuration immediately.
+Steal also reads the spectator fallback, target count and tour size. The live arena, lobby UI,
+mining and presentation stay with the provider. Keep the factory boundary under ADR-006 review until
+owner-safe capture is demonstrated on all four paths.
+
+Cross-owner work remains open for Avenger and Ysahan blink destinations, Moison world-wide entity
+selection, Wolong stand movement, nearby searches, projectile shooters, mutation and regeneration
+targets, particle viewers, boss bars and mode audiences. A Bukkit lookup cannot authorize access to
+the returned player. Compare radius, candidate order, event cancellation and tick before moving any
+synchronous selection to another region. Block changes spanning chunks require each chunk's owner.
+Keep production Folia support disabled pending the full integration gate.

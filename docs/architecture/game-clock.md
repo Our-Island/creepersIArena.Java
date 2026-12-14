@@ -42,6 +42,6 @@ coroutine. Periodic collection uses absolute deadlines. A slow collector receive
 in order without an unbounded queue. Java subscriptions returned by every must be closed by their
 owner. Callbacks run during the pulse and must stay short.
 
-Run the game-runtime tests, including ClockAdaptersTest, for invalid scales, cap changes, retained
+Run the runtime tests, including ClockAdaptersTest, for invalid scales, cap changes, retained
 backlog, overflow, cancellation, observer cleanup and delayed collection. The session tests cancel
 real clock waits on phase changes, participant departure and mode unload.

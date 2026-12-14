@@ -9,8 +9,7 @@ base {
 
 dependencies {
     implementation(project(":cia-paper-adapter"))
-    api(project(":cia-extension-runtime"))
-    implementation(project(":cia-game-runtime"))
+    api(project(":cia-runtime"))
     api(project(":cia-sdk"))
     api(project(":cia-paper-api"))
     compileOnly(libs.paper.api)

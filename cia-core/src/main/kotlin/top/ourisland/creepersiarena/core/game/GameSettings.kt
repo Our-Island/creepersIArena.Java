@@ -49,7 +49,7 @@ private const val FALLBACK = "abilities.core.respawn_countdown.settings.disabled
 
 fun IAbilityConfigView.disabledRespawn(): DisabledRespawn {
     val default = DisabledRespawn.IMMEDIATE_RESPAWN
-    val raw = getString("settings.disabled-fallback", default.name) ?: return default
+    val raw = getString("settings.disabled-fallback", default.name)
     require(raw.isNotBlank()) { "$FALLBACK must not be blank" }
     val name = raw.trim().uppercase()
     return DisabledRespawn.entries.find { it.name == name }

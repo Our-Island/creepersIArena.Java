@@ -4,7 +4,7 @@
 holds immutable configuration and a factory. Each call to createSession creates independent logic
 and state. Never reuse counters, participants, random sources, tasks or boss bars across sessions.
 GameSession exposes observation, snapshots and submission. Only
-[GameSessionRuntime](../../cia-game-runtime/src/main/kotlin/top/ourisland/creepersiarena/game/runtime/GameSessionRuntime.kt)
+[GameSessionRuntime](../../cia-runtime/src/main/kotlin/top/ourisland/creepersiarena/game/runtime/GameSessionRuntime.kt)
 writes state.
 
 ## Command order
@@ -65,7 +65,7 @@ Overflow discards the oldest buffered observation. Use commands for lossless wor
 ## Host submission and Battle scoring
 
 GameSessionManager.start and active return
-[RunningSession](../../cia-game-runtime/src/main/kotlin/top/ourisland/creepersiarena/game/runtime/RunningSession.kt).
+[RunningSession](../../cia-runtime/src/main/kotlin/top/ourisland/creepersiarena/game/runtime/RunningSession.kt).
 Use send for an immediate Kotlin command. For delayed work, call prepare at the decision point with
 the participation token from that event. Retain the resulting envelope for retries. When a listener
 already has a decision snapshot, build its envelope from that snapshot. Reading a later revision

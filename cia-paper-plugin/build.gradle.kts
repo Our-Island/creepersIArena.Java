@@ -13,9 +13,8 @@ base {
 
 dependencies {
     implementation(project(":cia-core"))
-    implementation(project(":cia-extension-runtime"))
     implementation(project(":cia-paper-adapter"))
-    implementation(project(":cia-game-runtime"))
+    implementation(project(":cia-runtime"))
 
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)
@@ -30,10 +29,9 @@ dependencies {
 
 val bundledModulePaths = listOf(
     ":cia-sdk",
-    ":cia-game-runtime",
+    ":cia-runtime",
     ":cia-paper-api",
     ":cia-paper-adapter",
-    ":cia-extension-runtime",
     ":cia-core"
 )
 val defaultContentExtensionJar = project(":cia-default-content").tasks.named<Jar>("jar")

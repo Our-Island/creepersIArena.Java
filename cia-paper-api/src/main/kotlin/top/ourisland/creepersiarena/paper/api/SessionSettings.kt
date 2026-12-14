@@ -6,6 +6,7 @@ import top.ourisland.creepersiarena.api.game.arena.ArenaInstance
 import top.ourisland.creepersiarena.game.api.Creation
 import top.ourisland.creepersiarena.game.api.player.PlayerSettings
 import top.ourisland.creepersiarena.game.api.player.Point
+import java.util.*
 
 fun interface SessionSettings {
 
@@ -20,9 +21,11 @@ class ModeSettings(
     val players: PlayerSettings,
 ) {
 
-    val spawns = arena.spawnGroups.mapValues { (_, locations) ->
-        locations.map(Location::point)
-    }
+    val spawns: Map<String, List<Point>> = Collections.unmodifiableMap(
+        arena.spawnGroups.mapValues { (_, locations) ->
+            java.util.List.copyOf(locations.map(Location::point))
+        }
+    )
 
 }
 

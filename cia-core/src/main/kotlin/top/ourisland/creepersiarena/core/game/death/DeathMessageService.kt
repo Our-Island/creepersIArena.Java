@@ -43,9 +43,9 @@ class DeathMessageService(
     private fun buildMessage(result: DeathResult): Component? {
         registry.messageProviders().forEach { registered ->
             try {
-                registered.value().buildMessage(result).getOrNull()?.let { return it }
+                registered.value.buildMessage(result).getOrNull()?.let { return it }
             } catch (failure: Throwable) {
-                log.warn("[Death] Message provider failed for {}", registered.owner(), failure)
+                log.warn("[Death] Message provider failed for {}", registered.owner, failure)
             }
         }
         return null

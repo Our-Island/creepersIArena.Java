@@ -47,13 +47,13 @@ class DeathResolutionService(
     private fun resolve(event: EntityDamageEvent, victim: Player): DeathAttribution? {
         registry.resolvers().forEach {
             try {
-                val hit = it.value().resolveDamage(event, victim).getOrNull() ?: return@forEach
-                namespaces.requireOwnership(it.owner(), hit.causeId().namespace())
+                val hit = it.value.resolveDamage(event, victim).getOrNull() ?: return@forEach
+                namespaces.requireOwnership(it.owner, hit.causeId.namespace())
                 return hit
             } catch (failure: Throwable) {
                 log.warn(
                     "[Death] cause resolver failed on damage: owner={} player={} err={}",
-                    it.owner(),
+                    it.owner,
                     victim.name,
                     failure.message,
                     failure,
@@ -106,17 +106,17 @@ class DeathResolutionService(
     ): DeathCauseId {
         registry.resolvers().forEach {
             try {
-                val cause = it.value().resolveDeath(
+                val cause = it.value.resolveDeath(
                     event,
                     victim,
                     recent
                 ).getOrNull() ?: return@forEach
-                namespaces.requireOwnership(it.owner(), cause.namespace())
+                namespaces.requireOwnership(it.owner, cause.namespace())
                 return cause
             } catch (failure: Throwable) {
                 log.warn(
                     "[Death] cause resolver failed on death: owner={} player={} err={}",
-                    it.owner(),
+                    it.owner,
                     victim.name,
                     failure.message,
                     failure,
@@ -125,7 +125,7 @@ class DeathResolutionService(
         }
 
         val cause = victim.lastDamageCause?.let { CoreDeathCauseMapper.fromDamageCause(it.cause) }
-        return CombatRules.cause(cause, recent?.causeId())
+        return CombatRules.cause(cause, recent?.causeId)
     }
 
 }

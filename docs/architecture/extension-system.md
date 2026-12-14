@@ -25,18 +25,18 @@ context.own. Domain state must remain independent of class loaders and host impl
    META-INF/services/top.ourisland.creepersiarena.extension.api.ICiaExtension. Process symbols at
    build time and evaluate the DSL at runtime. Check normalized output against a shared fixture.
 3. Limit onLoad to definitions and resource requests. Each
-   [transaction](../../cia-extension-runtime/src/main/kotlin/top/ourisland/creepersiarena/extension/runtime/Registration.kt)
+   [transaction](../../cia-runtime/src/main/kotlin/top/ourisland/creepersiarena/extension/runtime/ExtensionRegistry.kt)
    reserves its namespace exclusively. Stage immutable candidates and collect all violations.
    Require successful validation against the current registry revision. Revalidate after conflicts.
-4. Publish definitions and handlers together after onEnable succeeds. On failure disable the
-   partially enabled provider and close resources in reverse order. Committed database migrations
-   require separate handling.
+4. Publish definitions and handlers together after all enables and task starts succeed. On failure
+   disable the partially enabled provider and close resources in reverse order. Committed database
+   migrations require separate handling.
 5. Build, embed, extract and discover Default Content through the same loading path. Preserve
    missing-key YAML merges, standalone file installation and language resource merging.
 
 ## Phase 6 verification
 
-[ExtensionRuntime](../../cia-extension-runtime/src/main/kotlin/top/ourisland/creepersiarena/extension/runtime/ExtensionRuntime.kt)
+[ExtensionRuntime](../../cia-runtime/src/main/kotlin/top/ourisland/creepersiarena/extension/runtime/ExtensionRuntime.kt)
 owns production descriptor validation, dependency traversal and provider loading. Supply the
 extensions directory to load and the extension-data root to the constructor. The host creates a
 folder per extension ID. A provider reads its own JAR through context.openResource and closes the

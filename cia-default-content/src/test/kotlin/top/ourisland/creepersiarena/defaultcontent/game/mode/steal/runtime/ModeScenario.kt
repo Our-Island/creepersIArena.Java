@@ -1,3 +1,5 @@
+@file:Suppress("UnstableApiUsage")
+
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime
 
 import org.bukkit.Bukkit
@@ -41,7 +43,6 @@ import top.ourisland.creepersiarena.game.api.ArenaId
 import top.ourisland.creepersiarena.game.api.PlayerState.*
 import top.ourisland.creepersiarena.game.api.player.ActiveRoster
 import top.ourisland.creepersiarena.game.api.player.LobbySelection
-import top.ourisland.creepersiarena.game.api.player.ReadyRequests
 import top.ourisland.creepersiarena.game.runtime.player.PlayerAction.*
 import top.ourisland.creepersiarena.game.runtime.player.Presentation
 import top.ourisland.creepersiarena.paper.api.AttributeUtils
@@ -75,7 +76,7 @@ class ModeScenario(private val tasks: PaperTasks) : LobbyKits, IAbilityGate, IRe
         respawns,
         StealGameplayListener(
             { stealSession?.view },
-            ReadyRequests { _, member -> checkNotNull(stealSession).toggle(member) },
+            { _, member -> checkNotNull(stealSession).toggle(member) },
             this,
         ),
         inputs
@@ -100,7 +101,7 @@ class ModeScenario(private val tasks: PaperTasks) : LobbyKits, IAbilityGate, IRe
 
     override fun config(abilityId: AbilityId) =
         object : IAbilityConfigView {
-            override fun id() =
+            override val id =
                 abilityId
 
             override fun exists() =
@@ -109,11 +110,11 @@ class ModeScenario(private val tasks: PaperTasks) : LobbyKits, IAbilityGate, IRe
             override fun settingsSection() =
                 null
 
-            override fun section() =
+            override val section =
                 null
         }
 
-    override fun isEnabled(abilityId: AbilityId, context: AbilityContext) =
+    override fun isEnabled(abilityId: AbilityId?, context: AbilityContext?) =
         error("Unexpected live ability lookup for $abilityId")
 
     override fun applyHubKit(
@@ -272,14 +273,14 @@ class ModeScenario(private val tasks: PaperTasks) : LobbyKits, IAbilityGate, IRe
 
     private fun death(victim: Player, killer: Player) {
         val result = DeathResult(
-            victim,
-            killer,
-            DeathCauseId.combat("probe"),
-            false,
-            true,
-            1,
-            0,
-            DeathMessageLabel.KILL
+            victim = victim,
+            killer = killer,
+            causeId = DeathCauseId.combat("probe"),
+            selfKill = false,
+            hasKiller = true,
+            killerStreakAfterKill = 1,
+            victimStreakBeforeDeath = 0,
+            label = DeathMessageLabel.KILL
         )
         ArenaPlayerDeathResolvedEvent(victim, killer, result).callEvent()
     }

@@ -38,8 +38,8 @@ class MutationService(
         reloadConfig()
     }
 
-    override fun id(): AbilityId =
-        CoreAbilities.MUTATION
+    override val id: AbilityId
+        get() = CoreAbilities.MUTATION
 
     override fun reload(view: IAbilityConfigView?) {
         config = MutationConfig.load(view, logger)
@@ -54,7 +54,7 @@ class MutationService(
     }
 
     fun reloadConfig() =
-        reload(abilities.config(id()))
+        reload(abilities.config(id))
 
     fun reset(reason: MutationResetReason) {
         val type = timer.type
@@ -76,7 +76,7 @@ class MutationService(
 
     private fun eligibleGame(): GameSessionMarker? {
         if (game() == null) return null
-        if (!abilities.isEnabledForGame(id(), "mutation_eligible_game")) return null
+        if (!abilities.isEnabledForGame(id, "mutation_eligible_game")) return null
         return currentMarker()
     }
 
@@ -163,7 +163,8 @@ class MutationService(
 
     private fun start(effect: IMutationEffect): MutationTriggerResult = try {
         val result = effect.start(this)
-        timer.start(effect.type() ?: MutationId.NONE, result.durationTicks())
+        val type: MutationId = effect.type()
+        timer.start(type, result.durationTicks())
         logger.info("[Mutation] Started {} for arena {}.", effect.type(), currentMarker())
         MutationTriggerResult.started(effect.type())
     } catch (failure: Throwable) {
@@ -228,7 +229,7 @@ class MutationService(
         val active = roster.get() ?: return emptyList()
         return active.players().keys.mapNotNull { player ->
             Bukkit.getPlayer(player.value)?.takeIf {
-                it.isOnline && abilities.isEnabled(id(), it, "mutation_target")
+                it.isOnline && abilities.isEnabled(id, it, "mutation_target")
             }
         }
     }
@@ -236,7 +237,7 @@ class MutationService(
     fun statusLine(adminEnabled: Boolean): String {
         val detail = registry.get(timer.type)?.status(this).orEmpty()
         val suffix = if (detail.isBlank()) detail else " $detail"
-        val view = abilities.config(id())
+        val view = abilities.config(id)
         return "Mutation: enabled=${effectiveEnabled()} " +
                 "configEnabled=${view.enabled(false)} " +
                 "adminEnabled=$adminEnabled " +
@@ -248,7 +249,7 @@ class MutationService(
     }
 
     fun effectiveEnabled() =
-        abilities.isEnabledForGame(id(), "mutation")
+        abilities.isEnabledForGame(id, "mutation")
 
     private fun currentLogicalScale(): Double =
         if (!timer.active)

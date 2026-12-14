@@ -5,12 +5,11 @@ plugins {
 
 dependencies {
     api(project(":cia-paper-api"))
-    api(project(":cia-game-runtime"))
+    api(project(":cia-runtime"))
     api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     compileOnly(libs.paper.api)
-    compileOnly(libs.jspecify)
 }
 
 val probe = sourceSets.create("probe")

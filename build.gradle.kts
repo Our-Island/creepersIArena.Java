@@ -43,13 +43,12 @@ subprojects {
 
 val allowedProjects = mapOf(
     "sdk" to emptySet(),
-    "game-runtime" to setOf("sdk"),
+    "runtime" to setOf("sdk"),
     "paper-api" to setOf("sdk"),
-    "paper-adapter" to setOf("sdk", "game-runtime", "paper-api"),
-    "extension-runtime" to setOf("sdk", "game-runtime"),
-    "core" to setOf("sdk", "paper-api", "game-runtime", "paper-adapter", "extension-runtime"),
+    "paper-adapter" to setOf("sdk", "runtime", "paper-api"),
+    "core" to setOf("sdk", "paper-api", "runtime", "paper-adapter"),
     "default-content" to setOf("sdk", "paper-api"),
-    "paper-plugin" to setOf("core", "game-runtime", "paper-adapter", "extension-runtime"),
+    "paper-plugin" to setOf("core", "runtime", "paper-adapter"),
     "example-extension-java" to setOf("sdk"),
     "example-extension-kotlin" to setOf("sdk"),
 )
@@ -73,7 +72,7 @@ subprojects {
                 }.distinct()
             }
             val isolated = module in setOf(
-                "sdk", "game-runtime", "extension-runtime",
+                "sdk", "runtime",
                 "example-extension-java", "example-extension-kotlin"
             )
             val classpath = providers.provider {
@@ -108,7 +107,7 @@ subprojects {
                     "com/destroystokyo/paper/"
                 )
                 val denied = when (module) {
-                    "sdk", "game-runtime", "extension-runtime",
+                    "sdk", "runtime",
                     "example-extension-java", "example-extension-kotlin" -> platform
 
                     "core", "paper-plugin", "paper-api" -> schedulers
@@ -122,7 +121,17 @@ subprojects {
                         val bytes = file.readText(Charsets.ISO_8859_1)
                         val reducer =
                             file.nameWithoutExtension.substringBefore('$').endsWith("Reducer")
-                        val restricted = if (reducer) denied + platform else denied
+                        val game = module == "runtime" &&
+                                "/game/runtime/" in file.invariantSeparatorsPath
+                        val restricted = when {
+                            game -> denied + listOf(
+                                "top/ourisland/creepersiarena/extension/runtime/",
+                                "top/ourisland/creepersiarena/core/"
+                            )
+
+                            reducer -> denied + platform
+                            else -> denied
+                        }
                         for (prefix in restricted) {
                             check(prefix !in bytes) { "$file references $prefix" }
                         }

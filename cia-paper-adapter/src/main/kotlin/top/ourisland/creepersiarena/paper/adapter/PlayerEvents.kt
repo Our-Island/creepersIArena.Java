@@ -74,21 +74,23 @@ class PlayerEvents(
             val token = requireNotNull(member.participation)
             val hit = resolver?.damage(event, player, token)
             val source = when {
-                hit == null -> (event as? EntityDamageByEntityEvent)
-                        ?.damageSource?.causingEntity?.uniqueId
+                hit == null ->
+                    (event as? EntityDamageByEntityEvent)?.damageSource?.causingEntity?.uniqueId
 
-                hit.selfInflicted() -> player.uniqueId
-                else -> hit.attackerId()
+                hit.selfInflicted ->
+                    player.uniqueId
+
+                else -> hit.attackerId
             }
             val attacker = source?.let { view.players()[PlayerId(it)]?.participation }
-            val cause = hit?.causeId() ?: CoreDeathCauseMapper.fromDamageCause(event.cause)
+            val cause = hit?.causeId ?: CoreDeathCauseMapper.fromDamageCause(event.cause)
             PlayerAction.Damage(
                 attacker,
                 CoreDeathCauseMapper.isExplicitEnvironmentalDamage(event.cause),
                 if (hit == null && attacker != null && cause == StandardDeathCauses.GENERIC)
                     StandardDeathCauses.DIRECT_HIT
                 else cause,
-                hit?.friendlyFire() == true,
+                hit?.friendlyFire == true,
             )
         }
     }

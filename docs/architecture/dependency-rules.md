@@ -2,7 +2,7 @@
 
 Follow the [module table](module-boundaries.md). Use api for types in public signatures,
 implementation for private dependencies and compileOnly for the server-provided Paper API. Limit the
-SDK main runtime classpath to the JDK and Kotlin standard library. Game-runtime may also use
+SDK main runtime classpath to the JDK and Kotlin standard library. The runtime may also use
 coroutines-core and the SLF4J API. Keep Bukkit, Paper, plugin entry points and scheduler
 implementations out of both modules. Only paper-adapter may call platform schedulers directly.
 

@@ -46,11 +46,12 @@ class AbilityService(
         registerAbility(owner, *arrayOf(ability))
 
     override fun registerAbility(owner: RegistrationOwner, vararg providers: IAbility) {
-        val entries = providers
-                .map { OwnedRegistry.Registration(it.id(), it) }
-        abilities.registerAllInitialized(owner, entries) { it.reload(config(it.id())) }
+        val entries = providers.map { OwnedRegistry.Registration(it.id, it) }
+        abilities.registerAllInitialized(owner, entries) {
+            it.reload(config(it.id))
+        }
         providers.forEach {
-            logger.info("[Ability] Registered {} by {}.", it.id(), owner.extensionId())
+            logger.info("[Ability] Registered {} by {}.", it.id, owner.extensionId())
         }
     }
 
@@ -64,10 +65,10 @@ class AbilityService(
     }
 
     fun clearOwner(owner: RegistrationOwner) {
-        val removed = abilities.entries().filter { it.owner() === owner }
+        val removed = abilities.entries().filter { it.owner === owner }
         abilities.clearOwner(owner)
         policies.removeIf { it.owner() === owner }
-        removed.forEach { disabled.remove(it.id()) }
+        removed.forEach { disabled.remove(it.id) }
     }
 
     override fun setAdminEnabled(abilityId: AbilityId, enabled: Boolean) {
@@ -98,7 +99,7 @@ class AbilityService(
 
     override fun abilityIds(): List<AbilityId> {
         val ids = abilities.entries()
-                .mapTo(mutableSetOf()) { it.id() }
+                .mapTo(mutableSetOf()) { it.id }
         val root = StrictConfig.section(
             snapshot,
             "game.abilities",
@@ -272,29 +273,30 @@ class AbilityService(
         refreshSession()
     }
 
-    fun reloadProviders() = applySettings(file.readYaml())
+    fun reloadProviders() =
+        applySettings(file.readYaml())
 
     @Synchronized
     private fun applySettings(candidate: YamlConfiguration) {
         check(loading.get() == null) { "Recursive ability reload" }
-        val providers = abilities.entries().map { it.value() }
+        val providers = abilities.entries().map { it.value }
         val updated = ArrayDeque<IAbility>()
         loading.set(candidate)
         try {
-            players.get()?.active()?.let { session ->
-                rules(session.context)
+            players.get()?.active()?.let {
+                rules(it.context)
                 config(CoreAbilities.RESPAWN_COUNTDOWN).disabledRespawn()
             }
             for (provider in providers) {
                 updated.addFirst(provider)
-                provider.reload(config(provider.id()))
+                provider.reload(config(provider.id))
             }
             published = candidate
         } catch (failure: Throwable) {
             loading.set(published)
             for (provider in updated) {
                 try {
-                    provider.reload(config(provider.id()))
+                    provider.reload(config(provider.id))
                 } catch (rollback: Throwable) {
                     if (rollback !== failure) failure.addSuppressed(rollback)
                 }
@@ -312,9 +314,9 @@ class AbilityService(
         java.util.List.copyOf(policies)
 
     fun registeredAbility(id: AbilityId): RegisteredAbility? =
-        abilities.get(id)?.registration()
+        abilities[id]?.registration()
 
     private fun RegisteredComponent<AbilityId, IAbility>.registration() =
-        RegisteredAbility(owner(), id(), value())
+        RegisteredAbility(owner, id, value)
 
 }

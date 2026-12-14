@@ -21,11 +21,13 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
     }
 
     @Synchronized
-    fun take(token: Participation): DeathAttribution? {
-        val id = token.player.value
-        if (!participants.remove(id, token)) return null
-        return hits.remove(id)?.takeIf { tick - it.tick() <= lifetime }
-    }
+    fun take(token: Participation): DeathAttribution? =
+        token.player.value.let { id ->
+            when {
+                !participants.remove(id, token) -> null
+                else -> hits.remove(id)?.takeIf { tick - it.tick <= lifetime }
+            }
+        }
 
     @Synchronized
     fun currentTick() =
@@ -41,20 +43,16 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
         attribution.withRecentAttacker(victimId).also { record(victimId, it) }
 
     private fun DeathAttribution.withRecentAttacker(victimId: UUID): DeathAttribution {
-        if (attackerId() != null) return this
-        if (!CoreDeathCauseMapper.isExplicitEnvironmentalDamage(bukkitCause())) return this
-        val recent = recentHit(victimId, tick()) ?: return this
-        val attacker = recent.attackerId() ?: return this
-        if (recent.selfInflicted() || attacker == victimId) return this
-        return DeathAttribution(
-            causeId(),
-            attacker,
-            victimId(),
-            false,
-            recent.friendlyFire(),
-            null,
-            bukkitCause(),
-            tick(),
+        if (attackerId != null) return this
+        if (!CoreDeathCauseMapper.isExplicitEnvironmentalDamage(bukkitCause)) return this
+        val recent = recentHit(victimId, tick) ?: return this
+        val attacker = recent.attackerId ?: return this
+        if (recent.selfInflicted || attacker == victimId) return this
+        return copy(
+            attackerId = attacker,
+            selfInflicted = false,
+            friendlyFire = recent.friendlyFire,
+            sourceSkillId = null
         )
     }
 
@@ -64,7 +62,7 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
 
     private fun recentHit(victimId: UUID?, currentTick: Long): DeathAttribution? {
         val hit = hits[victimId] ?: return null
-        if (currentTick - hit.tick() <= lifetime) return hit
+        if (currentTick - hit.tick <= lifetime) return hit
         hits.remove(victimId)
         return null
     }
@@ -84,7 +82,7 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
     @Synchronized
     fun tick(currentTick: Long) {
         tick = maxOf(tick, currentTick)
-        hits.values.removeIf { tick - it.tick() > lifetime }
+        hits.values.removeIf { tick - it.tick > lifetime }
         participants.keys.retainAll(hits.keys)
     }
 

@@ -96,7 +96,7 @@ internal class BattleRespawnEffectsListener(
     fun onDeathResolved(event: ArenaPlayerDeathResolvedEvent) {
         val roster = games.current() ?: return
         if (roster.mode !is BattleState) return
-        val player = event.result().victim()
+        val player = event.result.victim
         val member = roster.member(player.uniqueId) ?: return
         val token = member.participation ?: return
         if (member.state != IN_GAME && member.state != RESPAWN) return

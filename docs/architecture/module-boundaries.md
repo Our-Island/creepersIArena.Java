@@ -3,18 +3,17 @@
 Project names omit the cia- prefix. Packages start with top.ourisland.creepersiarena. Each row lists
 all permitted direct project dependencies. The host supplies the Kotlin standard library.
 
-| Project                  | Responsibilities                                          | Allowed main dependencies                                      |
-|--------------------------|-----------------------------------------------------------|----------------------------------------------------------------|
-| sdk                      | Game contracts and extension SPI                          | None                                                           |
-| game-runtime             | Sessions, reducers and effects                            | sdk                                                            |
-| paper-api                | Paper contracts and owner-bound registration              | sdk                                                            |
-| paper-adapter            | Platform schedulers, event bridges and effects            | sdk, game-runtime, paper-api                                   |
-| extension-runtime        | Discovery, loading, registration and unloading            | sdk, game-runtime                                              |
-| core                     | Configuration, persistence, economy, skills and game flow | sdk, paper-api, game-runtime, paper-adapter, extension-runtime |
-| default-content          | Modes, jobs, skills, items and resources                  | sdk, paper-api                                                 |
-| paper-plugin             | Bootstrap, commands, context and assembly                 | core, game-runtime, paper-adapter, extension-runtime           |
-| example-extension-java   | Java ServiceLoader example                                | sdk                                                            |
-| example-extension-kotlin | Kotlin DSL example                                        | sdk with Kotlin support                                        |
+| Project                  | Responsibilities                                          | Allowed main dependencies              |
+|--------------------------|-----------------------------------------------------------|----------------------------------------|
+| sdk                      | Game contracts and extension SPI                          | None                                   |
+| runtime                  | Sessions, effects and extension hosting                   | sdk                                    |
+| paper-api                | Paper contracts and owner-bound registration              | sdk                                    |
+| paper-adapter            | Platform schedulers, event bridges and effects            | sdk, runtime, paper-api                |
+| core                     | Configuration, persistence, economy, skills and game flow | sdk, paper-api, runtime, paper-adapter |
+| default-content          | Modes, jobs, skills, items and resources                  | sdk, paper-api                         |
+| paper-plugin             | Bootstrap, commands, context and assembly                 | core, runtime, paper-adapter           |
+| example-extension-java   | Java ServiceLoader example                                | sdk                                    |
+| example-extension-kotlin | Kotlin DSL example                                        | sdk with Kotlin support                |
 
 ## SDK consumers
 
@@ -48,12 +47,15 @@ ksp(project(path = ":cia-sdk", configuration = "metadataProcessor"))
 
 Both front ends use the same component validation, descriptor serializer and service writer. The
 compiler supplies the KSP API. The plugin excludes both processor service entries and all processor
-classes. The game runtime test source set exercises clock adapters against LogicalClock. The
-extension runtime tests consume Kotlin support and independent non-transitive example JARs.
+classes. The runtime test source set exercises clock adapters against LogicalClock and loads both
+independent example JARs as non-transitive inputs. Game logic depends on SDK contracts. The
+extension host may use game runtime classes. The reverse dependency is forbidden.
 
 The adapter probe uses the Default Content mode classes, its identity and loadout helpers, the
 ModeScenario test fixture and Paper API test fixtures. Only the probe source set has these
-dependencies. Neither the fixture nor the probe descriptor ships in the plugin.
+dependencies. Paper is compile-only for the fixtures and the probe. Each consuming test suite that
+needs Paper provides its own runtime dependency. Neither the fixture nor the probe descriptor ships
+in the plugin.
 
 ## Production boundaries
 

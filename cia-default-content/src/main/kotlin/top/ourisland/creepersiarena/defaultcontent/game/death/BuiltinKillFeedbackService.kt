@@ -22,15 +22,15 @@ internal class BuiltinKillFeedbackService(
 
     @EventHandler(priority = MONITOR)
     fun onDeathResolved(event: ArenaPlayerDeathResolvedEvent) {
-        val result = event.result()
-        if (!result.hasKiller() || result.selfKill()) return
-        val killer = result.killer() ?: return
+        val result = event.result
+        if (!result.hasKiller || result.selfKill) return
+        val killer = result.killer ?: return
         val roster = players.current() ?: return
         val id = killer.uniqueId
         val member = roster.member(id) ?: return
         val token = member.participation ?: return
         if (!roster.enabled(member, KILL_FEEDBACK)) return
-        val streak = result.killerStreakAfterKill()
+        val streak = result.killerStreakAfterKill
         if (Bukkit.isOwnedByCurrentRegion(killer)) {
             if (killer.isOnline) killer.reward(streak)
             return

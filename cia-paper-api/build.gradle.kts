@@ -14,7 +14,7 @@ dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.jspecify)
 
-    testFixturesImplementation(libs.paper.api)
+    testFixturesCompileOnly(libs.paper.api)
 
     testImplementation(libs.paper.api)
     testImplementation(libs.junit.jupiter)

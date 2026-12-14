@@ -19,7 +19,7 @@ dependencies {
     compileOnly(libs.jspecify)
 
     testImplementation(project(":cia-paper-api"))
-    testImplementation(project(":cia-game-runtime"))
+    testImplementation(project(":cia-runtime"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(testFixtures(project(":cia-paper-api")))
     testImplementation(libs.paper.api)

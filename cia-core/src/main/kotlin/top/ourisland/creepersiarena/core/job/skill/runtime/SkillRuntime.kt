@@ -20,16 +20,16 @@ class SkillRuntime(
 ) {
 
     fun handle(job: JobId, ctx: SkillContext, cooldownEnabled: Boolean) {
-        val player = ctx.player()
+        val player = ctx.player
         val skills = registry.skillsOf(job)
         if (skills.isEmpty()) return
 
-        val playerId = player.uniqueId
-        val now = ctx.nowTick()
+        val playerId = player!!.uniqueId
+        val now = ctx.nowTick
         val factor = cooldownFactor.asDouble.takeIf { it.isFinite() && it >= 0 } ?: 1.0
 
         skills.forEach {
-            if (it.type() == SkillType.ACTIVE && ctx.sourceSkillId() != it.id()) return@forEach
+            if (it.type() == SkillType.ACTIVE && ctx.sourceSkillId != it.id()) return@forEach
             if (!it.matches(ctx)) return@forEach
 
             val seconds =
@@ -56,15 +56,13 @@ class SkillRuntime(
     }
 
     private fun ISkillDefinition.matches(context: SkillContext) =
-        triggers()
-                .orEmpty()
-                .any {
-                    try {
-                        it?.matches(context) == true
-                    } catch (_: Throwable) {
-                        false
-                    }
-                }
+        triggers().any {
+            try {
+                it?.matches(context) == true
+            } catch (_: Throwable) {
+                false
+            }
+        }
 
     fun skillConfig(): ISkillConfigView =
         config.get() ?: SkillConfig.defaults()

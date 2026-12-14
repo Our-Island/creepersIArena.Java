@@ -60,7 +60,7 @@ internal class PaperExtensions(
 
     private fun Class<*>.isContract(): Boolean =
         packageName.startsWith("top.ourisland.creepersiarena.api.") ||
-            packageName == "top.ourisland.creepersiarena.paper.api"
+                packageName == "top.ourisland.creepersiarena.paper.api"
 
     override fun prepare(definitions: Map<ExtensionId, ExtensionDefinition>) {
         entries.forEach { (id, entry) -> entry.validate(definitions.getValue(id)) }
@@ -160,14 +160,14 @@ internal class PaperRegistration(
         val resources = files.snapshot()
         return ExtensionRegistrationSnapshot(
             components.jobs().map { it.id().asString() } +
-                definition.jobs.map { it.id.asString() },
+                    definition.jobs.map { it.id.asString() },
             components.skills().map { it.id().asString() } +
-                definition.skills.map { it.id.asString() },
+                    definition.skills.map { it.id.asString() },
             definition.modes.map { it.id().asString() },
             listeners.map { it.javaClass.name },
-            resources.installedResources(),
-            resources.mergedYamlResources(),
-            resources.mergedPropertiesResources(),
+            resources.installedResources,
+            resources.mergedYamlResources,
+            resources.mergedPropertiesResources,
         )
     }
 

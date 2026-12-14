@@ -30,17 +30,17 @@ class RegenerationService(
     private val generation = AtomicLong()
 
     @Volatile
-    private var config = RegenerationConfig.load(abilities.config(id()), logger)
+    private var config = RegenerationConfig.load(abilities.config(id), logger)
 
-    override fun id(): AbilityId =
-        CoreAbilities.RESTING_REGENERATION
+    override val id: AbilityId
+        get() = CoreAbilities.RESTING_REGENERATION
 
     override fun reload(view: IAbilityConfigView?) {
         config = RegenerationConfig.load(view, logger)
     }
 
     fun reloadConfig() =
-        reload(abilities.config(id()))
+        reload(abilities.config(id))
 
     fun config(): RegenerationConfig =
         config
@@ -72,7 +72,7 @@ class RegenerationService(
         val entry = players.lookup(player)
         if (entry == null || entry.member.participation == null
             || settings.requireInGame() && entry.member.state != PlayerState.IN_GAME
-            || !entry.roster.enabled(entry.member, id())
+            || !entry.roster.enabled(entry.member, id)
             || !player.resting(settings)
         ) {
             breakRest(player, RegenerationBreakReason.NO_LONGER_ELIGIBLE)
@@ -154,7 +154,8 @@ class RegenerationService(
 
     private fun removeEffect(player: Player) {
         onOwner(player) {
-            if (it.uniqueId !in rests.keys) it.removePotionEffect(PotionEffectType.REGENERATION)
+            if (it.uniqueId !in rests.keys)
+                it.removePotionEffect(PotionEffectType.REGENERATION)
         }
     }
 
