@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config;
 
 import top.ourisland.creepersiarena.api.config.IGameConfigView;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 /**
  * Steal-owned global mode configuration. This type intentionally lives with default content, not core.

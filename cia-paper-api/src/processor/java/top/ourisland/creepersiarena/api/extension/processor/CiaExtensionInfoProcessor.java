@@ -1,7 +1,6 @@
 package top.ourisland.creepersiarena.api.extension.processor;
 
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.annotation.CiaModeDef;
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef;
 import top.ourisland.creepersiarena.api.extension.annotation.CiaExtensionInfo;
 
@@ -21,7 +20,6 @@ import java.util.Set;
         {
                 "top.ourisland.creepersiarena.api.extension.annotation.CiaExtensionInfo",
                 "top.ourisland.creepersiarena.api.annotation.CiaJobDef",
-                "top.ourisland.creepersiarena.api.annotation.CiaModeDef",
                 "top.ourisland.creepersiarena.api.annotation.CiaSkillDef"
         }
 )
@@ -29,8 +27,6 @@ import java.util.Set;
 public final class CiaExtensionInfoProcessor extends AbstractProcessor {
 
     public static final String OPTION_EXTENSION_VERSION = ExtensionMetadata.VERSION;
-
-    private static final String LEGACY = "top.ourisland.creepersiarena.api.extension.ICiaExtension";
 
     private boolean generated;
 
@@ -73,18 +69,8 @@ public final class CiaExtensionInfoProcessor extends AbstractProcessor {
 
         var mainType = annotated.getFirst();
         var info = mainType.getAnnotation(CiaExtensionInfo.class);
-        var legacy = processingEnv.getElementUtils().getTypeElement(LEGACY);
-        var isLegacy = legacy != null && processingEnv.getTypeUtils()
-                .isAssignable(mainType.asType(), legacy.asType());
-        var provider = isLegacy
-                ? LEGACY
-                : ExtensionMetadata.PROVIDER;
-        var errors = ExtensionMetadata.errors(
-                info,
-                isLegacy
-                        ? 1
-                        : 2
-        );
+        var provider = ExtensionMetadata.PROVIDER;
+        var errors = ExtensionMetadata.errors(info, 2);
         errors.forEach(message -> error(mainType, message));
         var valid = validateMainType(mainType, provider);
         valid &= validateComponentIds(roundEnv, info.namespace());
@@ -159,12 +145,6 @@ public final class CiaExtensionInfoProcessor extends AbstractProcessor {
         for (var element : roundEnv.getElementsAnnotatedWith(CiaJobDef.class)) {
             var job = element.getAnnotation(CiaJobDef.class);
             var errors = ids.errors("job", job.id());
-            errors.forEach(message -> error(element, message));
-            valid &= errors.isEmpty();
-        }
-        for (var element : roundEnv.getElementsAnnotatedWith(CiaModeDef.class)) {
-            var mode = element.getAnnotation(CiaModeDef.class);
-            var errors = ids.errors("mode", mode.id());
             errors.forEach(message -> error(element, message));
             valid &= errors.isEmpty();
         }

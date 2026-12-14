@@ -54,18 +54,6 @@ public final class PlayerDataModule implements IBootstrapModule {
     }
 
     @Override
-    public StageTask stop(BootstrapRuntime rt) {
-        return StageTask.of(
-                () -> {
-                    var service = rt.getService(PlayerDataService.class);
-                    if (service != null) {
-                        service.flushDirtyAsync();
-                    }
-                }, "Saving player data...", "Player data flush queued."
-        );
-    }
-
-    @Override
     public boolean registerListeners(ListenerBinder binder) {
         binder.register(
                 "PlayerDataListener", () -> new PlayerDataListener(

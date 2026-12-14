@@ -2,14 +2,13 @@ package top.ourisland.creepersiarena.core.job.skill.runtime;
 
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
-import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.api.skill.*;
 import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
+import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.List;
 
@@ -21,10 +20,12 @@ class SkillRegistryTest {
     @Test
     void groupsSortsAndRejectsDuplicateSkills() {
         var namespaces = new NamespaceRegistry();
-        var owner = RegistrationOwnerAuthority.issue(ExtensionId.parse("extension-a"), CiaNamespace.parse("test"));
+        var owner = RegistrationOwnerAuthority.issue(
+                new ExtensionId("extension-a"),
+                new Namespace("test")
+        );
         namespaces.claim(owner);
         var registry = new SkillRegistry(
-                new PlayerSessionStore(),
                 namespaces,
                 jobId -> switch (jobId.asString()) {
                     case "test:job", "test:other" -> owner;

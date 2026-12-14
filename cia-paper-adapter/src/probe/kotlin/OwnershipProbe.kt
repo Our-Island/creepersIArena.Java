@@ -196,7 +196,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
             modes.beginRecovery()
         } == TaskResult.COMPLETED)
         var previous = 0L
-        for (elapsed in listOf(4L, 25L, 48L)) {
+        listOf(4L, 6L, 8L, 29L, 33L, 52L).forEach { elapsed ->
             val task = scheduler.entity(blue, elapsed - previous) {
                 modes.checkRecovery(elapsed.toInt())
             }
@@ -209,7 +209,7 @@ class OwnershipProbe : JavaPlugin(), Listener {
             scheduler.entity(id, 400) { error("Disconnected player task ran") }
         }
         slF4JLogger.info("PLAYERS READY")
-        for (task in pending) check(task.completion().await() == TaskResult.RETIRED)
+        pending.forEach { check(it.completion().await() == TaskResult.RETIRED) }
         repeat(tokens.size) {
             val id = quits.receive()
             check(live.miner(id) == null)

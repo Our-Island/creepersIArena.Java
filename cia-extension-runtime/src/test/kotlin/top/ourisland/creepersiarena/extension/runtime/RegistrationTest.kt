@@ -9,8 +9,13 @@ import top.ourisland.creepersiarena.game.api.ContentId
 import top.ourisland.creepersiarena.game.api.GameEffect
 import top.ourisland.creepersiarena.game.api.GameModeId
 import top.ourisland.creepersiarena.game.api.Namespace
+import top.ourisland.creepersiarena.game.api.PlayerId
+import top.ourisland.creepersiarena.game.api.player.SessionData
+import top.ourisland.creepersiarena.game.api.player.SessionKey
+import top.ourisland.creepersiarena.game.runtime.player.PlayerLifecycleManager
 import top.ourisland.creepersiarena.kotlin.api.launchOnEnable
 import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -19,18 +24,21 @@ import kotlinx.coroutines.test.runTest
 
 class RegistrationTest(@TempDir dataDirectory: Path) {
 
-    private val registry = ExtensionRegistry(dataDirectory)
+    private val connections = PlayerLifecycleManager()
+    private val registry = ExtensionRegistry(dataDirectory, connections = connections)
     private val owner = ExtensionId("test")
-    private val namespace = Namespace("test")
     private val events = mutableListOf<String>()
 
     private class Missing : GameEffect
 
-    private open inner class Provider : ICiaExtension {
+    private open inner class Provider(
+        id: ExtensionId = owner,
+        required: List<ExtensionId> = emptyList(),
+    ) : ICiaExtension {
 
         val descriptor = Descriptor(
-            id = owner,
-            namespace = namespace,
+            id = id,
+            namespace = Namespace(id.value),
             name = "Test",
             version = "1",
             mainClass = javaClass.name,
@@ -38,7 +46,7 @@ class RegistrationTest(@TempDir dataDirectory: Path) {
             ciaVersion = "1",
             order = LoadOrder.NORMAL,
             authors = emptyList(),
-            required = emptyList(),
+            required = required,
             optional = emptyList()
         )
 
@@ -58,6 +66,119 @@ class RegistrationTest(@TempDir dataDirectory: Path) {
             events += "disable"
         }
 
+    }
+
+    @Test
+    fun registrationReleasesPlayerDataOnRollbackAndUnload() = runTest {
+        val player = PlayerId(UUID.randomUUID())
+        val connection = connections.connect(player)
+        lateinit var key: SessionKey<String>
+        var fail = true
+        val provider = object : Provider() {
+            override fun onLoad(context: ExtensionContext): ExtensionDefinition {
+                val data = context.requireService(SessionData::class.java)
+                assertEquals(connection, data.current(player))
+                key = data.key("selection", String::class.java)
+                assertNull(key[connection])
+                assertTrue(key.put(connection, "active"))
+                return super.onLoad(context)
+            }
+
+            override fun onEnable(context: ExtensionContext) {
+                check(!fail)
+            }
+
+            override fun onDisable(context: ExtensionContext) {
+                assertEquals("active", key[connection])
+            }
+        }
+        assertThrows<IllegalStateException> { registry.activate(provider.descriptor, provider) }
+        val retired = key
+        assertNull(retired[connection])
+        fail = false
+        registry.activate(provider.descriptor, provider)
+        assertNull(registry.service(SessionData::class.java))
+        assertFalse(retired.put(connection, "stale"))
+        assertEquals("active", key[connection])
+        registry.unload(owner)
+        assertNull(key[connection])
+        assertFalse(key.put(connection, "stale"))
+    }
+
+    @Test
+    fun dependentSeesPreparedServiceBeforeTheBatchIsPublished() = runTest {
+        val first = Provider()
+        val second = object : Provider(ExtensionId("second"), listOf(owner)) {
+            override fun onLoad(context: ExtensionContext) =
+                ExtensionDefinition(emptyList(), emptyList())
+
+            override fun onEnable(context: ExtensionContext) {
+                val value = checkNotNull(context.service(String::class.java))
+                assertNull(registry.definition(owner))
+                context.provide(CharSequence::class.java, value)
+            }
+        }
+
+        registry.activate(listOf(first.descriptor to first, second.descriptor to second))
+        assertEquals(1, registry.revision)
+        assertEquals("active", registry.service(CharSequence::class.java))
+        registry.publish("visible")
+        assertEquals(listOf("visible"), events)
+        registry.unload(second.descriptor.id)
+        assertNull(registry.service(CharSequence::class.java))
+        assertEquals("active", registry.service(String::class.java))
+        registry.unload(owner)
+    }
+
+    @Test
+    fun failedBatchKeepsDependenciesPrivateAndDoesNotStartTasks() = runTest {
+        val first = object : Provider() {
+            override fun onEnable(context: ExtensionContext) {
+                events += "enable"
+                context.provide(Runnable::class.java, Runnable { events += "called" })
+                context.task(object : ExtensionTask {
+                    override fun start(): CompletableFuture<Void> {
+                        events += "started"
+                        return CompletableFuture.completedFuture(null)
+                    }
+
+                    override fun cancel() = Unit
+                })
+            }
+        }
+        val second = object : Provider(ExtensionId("second"), listOf(owner)) {
+            override fun onLoad(context: ExtensionContext): ExtensionDefinition {
+                events += "load second"
+                context.own { events += "release second" }
+                return ExtensionDefinition(emptyList(), emptyList())
+            }
+
+            override fun onEnable(context: ExtensionContext) {
+                checkNotNull(context.service(Runnable::class.java)).run()
+                assertNull(registry.service(Runnable::class.java))
+                registry.publish("premature")
+                error("failed enable")
+            }
+
+            override fun onDisable(context: ExtensionContext) {
+                events += "disable second"
+            }
+        }
+
+        val failure = assertThrows<IllegalStateException> {
+            registry.activate(listOf(first.descriptor to first, second.descriptor to second))
+        }
+        assertEquals("failed enable", failure.message)
+        assertEquals(0, registry.revision)
+        assertNull(registry.definition(owner))
+        assertFalse(registry.reserved(second.descriptor.id))
+        assertEquals(
+            listOf(
+                "load second", "enable", "called", "disable second",
+                "release second", "disable", "release",
+            ),
+            events,
+        )
     }
 
     @Test

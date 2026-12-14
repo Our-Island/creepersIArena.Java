@@ -1,11 +1,9 @@
 package top.ourisland.creepersiarena.api.ability;
 
 import org.bukkit.entity.Player;
-import top.ourisland.creepersiarena.api.game.GameSession;
-import top.ourisland.creepersiarena.api.game.arena.ArenaId;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
 import top.ourisland.creepersiarena.api.identity.ContextAttributeKey;
+import top.ourisland.creepersiarena.game.api.ArenaId;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -17,8 +15,6 @@ import org.jspecify.annotations.Nullable;
  * Runtime facts used when deciding whether an ability is active.
  */
 public record AbilityContext(
-        @Nullable GameRuntime runtime,
-        @Nullable GameSession game,
         @Nullable Player player,
         @Nullable GameModeId modeId,
         @Nullable ArenaId arenaId,
@@ -56,29 +52,11 @@ public record AbilityContext(
     public static final class Builder {
 
         private final Map<ContextAttributeKey<?>, Object> attributes = new LinkedHashMap<>();
-        private GameRuntime runtime;
-        private GameSession game;
         private Player player;
         private GameModeId modeId;
         private ArenaId arenaId;
         private String phase;
         private String reason;
-
-        public Builder runtime(@Nullable GameRuntime runtime) {
-            this.runtime = runtime;
-            return this;
-        }
-
-        public Builder game(@Nullable GameSession game) {
-            this.game = game;
-            if (game != null) {
-                this.modeId = game.mode();
-                if (game.arena() != null) {
-                    this.arenaId = game.arena().id();
-                }
-            }
-            return this;
-        }
 
         public Builder player(@Nullable Player player) {
             this.player = player;
@@ -132,8 +110,6 @@ public record AbilityContext(
 
         public AbilityContext build() {
             return new AbilityContext(
-                    runtime,
-                    game,
                     player,
                     modeId,
                     arenaId,

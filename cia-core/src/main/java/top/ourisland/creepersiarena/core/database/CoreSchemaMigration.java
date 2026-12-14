@@ -2,7 +2,7 @@ package top.ourisland.creepersiarena.core.database;
 
 import top.ourisland.creepersiarena.api.database.DatabaseType;
 import top.ourisland.creepersiarena.api.database.IDatabaseMigration;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
 
 import java.sql.Connection;
 
@@ -35,6 +35,7 @@ public final class CoreSchemaMigration implements IDatabaseMigration {
             String tablePrefix
     ) throws Exception {
         var names = new DatabaseNames(tablePrefix);
+        var coordinateType = type == DatabaseType.POSTGRESQL ? "DOUBLE PRECISION" : "DOUBLE";
 
         try (var st = connection.createStatement()) {
             st.executeUpdate(
@@ -171,9 +172,9 @@ public final class CoreSchemaMigration implements IDatabaseMigration {
                             "cause_path VARCHAR(128) NOT NULL, " +
                             "label VARCHAR(64), " +
                             "world_name VARCHAR(128), " +
-                            "x DOUBLE, " +
-                            "y DOUBLE, " +
-                            "z DOUBLE, " +
+                            "x " + coordinateType + ", " +
+                            "y " + coordinateType + ", " +
+                            "z " + coordinateType + ", " +
                             "occurred_at BIGINT NOT NULL" +
                             ")"
             );

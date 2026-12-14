@@ -9,7 +9,7 @@ import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.ModeView;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 
@@ -45,12 +45,11 @@ public final class AbilityModule implements IBootstrapModule {
                     var service = new AbilityService(
                             rt.log(),
                             rt.requireService(ConfigManager.class).dataDir().resolve("config.yml"),
-                            () -> rt.getService(ModeView.class),
+                            () -> rt.getService(SessionRoster.class),
                             rt.requireService(NamespaceRegistry.class)
                     );
                     var contexts = new AbilityContextFactory(
-                            rt.log(),
-                            () -> rt.getService(ModeView.class)
+                            () -> rt.getService(SessionRoster.class)
                     );
                     var gate = new AbilityGate(service, contexts);
 
@@ -75,7 +74,7 @@ public final class AbilityModule implements IBootstrapModule {
         return StageTask.of(
                 () -> {
                     var service = rt.requireService(AbilityService.class);
-                    service.reload();
+                    service.reloadProviders();
                 },
                 "Reloading ability runtime...",
                 "Ability runtime reloaded."

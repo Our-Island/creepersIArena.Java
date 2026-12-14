@@ -1,9 +1,9 @@
 # Architecture contracts for Paper and Folia 26.3
 
 The plugin has one production entry point. The Kotlin runtime exposes the same definitions,
-registration transactions and sessions to Java and Kotlin extensions. The module split began in
-Phase 2. The standalone session engine runs in tests until gameplay and platform migration are
-complete.
+registration transactions and sessions to Java and Kotlin extensions. PluginBootstrap installs one
+GameCoordinator and GameSessionManager for the production roster and all mode definitions.
+The [candidate parity report](feature-parity.md#phase-11-candidate) tracks release readiness.
 
 | Area       | Contracts                                                                                                                                             |
 |------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -27,7 +27,7 @@ and [Kotlin example](../../cia-example-extension-kotlin) define equivalent skill
 Check initial state, accepted and unknown commands and previously published snapshots. Java callers
 need only public JVM contracts.
 
-Before cutover, verify real event ordering, thread ownership throughout the plugin on Folia and
+Before release, verify real event ordering, thread ownership throughout the plugin on Folia and
 migrations on all four database engines. The isolated probe exercises scheduling,
 the [Battle and Steal scenarios](mode-parity.md) and the [player lifecycle](player-lifecycle.md).
 The Folia respawn path still needs a first-location parity check before production support.

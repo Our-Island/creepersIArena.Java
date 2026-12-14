@@ -3,8 +3,6 @@ package top.ourisland.creepersiarena.core.command.handler.admin
 import org.bukkit.command.CommandSender
 import top.ourisland.creepersiarena.api.ability.CoreAbilities
 import top.ourisland.creepersiarena.api.ability.IAbilityAdmin
-import top.ourisland.creepersiarena.api.game.arena.ArenaId
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.AdminRuntimeState
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
@@ -12,12 +10,17 @@ import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
 import top.ourisland.creepersiarena.core.command.message.CommandUsage
 import top.ourisland.creepersiarena.core.config.ConfigManager
-import top.ourisland.creepersiarena.core.game.GameControl
-import top.ourisland.creepersiarena.core.game.GameLifecycle
 import top.ourisland.creepersiarena.core.game.arena.ArenaManager
 import top.ourisland.creepersiarena.core.game.mutation.MutationResetReason
 import top.ourisland.creepersiarena.core.game.mutation.MutationService
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationService
+import top.ourisland.creepersiarena.extension.runtime.ExtensionRuntime
+import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.GameModeId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 class GameAdminHandlers(
     context: CommandHandlerContext,
@@ -77,8 +80,8 @@ class GameAdminHandlers(
     }
 
     fun mode(sender: CommandSender, modeId: GameModeId) {
-        val games = rt.requireService(GameControl::class.java)
-        if (!games.hasMode(modeId)) {
+        val games = rt.requireService(ExtensionRuntime::class.java)
+        if (modeId !in games.playerModes) {
             messenger.errorMini(sender, "Unknown mode: ${messenger.id(modeId.asString())}")
             messenger.hint(sender, "Use /ciaa game mode and press Tab to see available modes.")
             return
@@ -88,14 +91,64 @@ class GameAdminHandlers(
         state.forcedNextMode(modeId)
         state.forcedNextArenaId(null)
 
-        val flow = rt.requireService(GameLifecycle::class.java)
-        if (games.active() != null) {
-            flow.endGameAndBackToHub("ADMIN_MODE_SWITCH")
+        switchGame(sender, games, modeId) {
+            messenger.successMini(sender, "Mode switched to: ${messenger.id(modeId.asString())}")
+            messenger.hint(
+                sender,
+                "The active game was ended and a new auto-start flow was requested.",
+            )
         }
+    }
 
-        games.startAuto(modeId)
-        messenger.successMini(sender, "Mode switched to: ${messenger.id(modeId.asString())}")
-        messenger.hint(sender, "The active game was ended and a new auto-start flow was requested.")
+    private fun switchGame(
+        sender: CommandSender,
+        games: ExtensionRuntime,
+        mode: GameModeId,
+        arena: ArenaId? = null,
+        onStarted: (ArenaId?) -> Unit,
+    ) {
+        val reply = rt.replyTo(sender)
+        val scope = rt.requireService(CoroutineScope::class.java)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var warning: String? = null
+            val selected = try {
+                startGame(games, mode, arena) { warning = it }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                rt.log.error("Game switch failed", failure)
+                reply {
+                    warning?.let { messenger.warnMini(sender, it) }
+                    messenger.error(sender, failure.message ?: "Game switch failed.")
+                }
+                return@launch
+            }
+            reply {
+                warning?.let { messenger.warnMini(sender, it) }
+                onStarted(selected)
+            }
+        }
+    }
+
+    private suspend fun startGame(
+        games: ExtensionRuntime,
+        mode: GameModeId,
+        arena: ArenaId?,
+        warn: (String) -> Unit,
+    ): ArenaId? {
+        try {
+            games.coordinator.start(mode, arena)
+            return arena
+        } catch (failure: IllegalArgumentException) {
+            if (arena == null) throw failure
+            warn(
+                "Failed to start arena ${messenger.id(arena.toString())} " +
+                        "<dark_gray>(${CommandMessenger.escape(failure.message)})</dark_gray>; " +
+                        "falling back to auto arena."
+            )
+        }
+        games.coordinator.start(mode)
+        return null
     }
 
     fun modeUsage(sender: CommandSender) {
@@ -103,7 +156,7 @@ class GameAdminHandlers(
     }
 
     fun arena(sender: CommandSender, arenaId: ArenaId) {
-        val gm = rt.requireService(GameControl::class.java)
+        val gm = rt.requireService(ExtensionRuntime::class.java)
         val am = rt.requireService(ArenaManager::class.java)
 
         val inst = am.getArena(arenaId)
@@ -113,7 +166,7 @@ class GameAdminHandlers(
             return
         }
 
-        val curMode = gm.active()?.mode()
+        val curMode = gm.sessions.active()?.context?.mode
         if (curMode != null && inst.type() != curMode) {
             messenger.errorMini(
                 sender,
@@ -142,48 +195,25 @@ class GameAdminHandlers(
 
     fun skip(sender: CommandSender, overrideArena: ArenaId?) {
         val st = rt.requireService(AdminRuntimeState::class.java)
-        val gm = rt.requireService(GameControl::class.java)
-        val flow = rt.requireService(GameLifecycle::class.java)
-
-        var targetMode = st.forcedNextMode()
-        if (targetMode == null) {
-            val g = gm.active()
-            targetMode = g?.mode()
-                ?: rt.requireService(ConfigManager::class.java).globalConfig.game.defaultMode
-            if (targetMode == null) {
-                messenger.error(sender, "No active or configured default game mode.")
-                return
-            }
+        val gm = rt.requireService(ExtensionRuntime::class.java)
+        val mode = st.forcedNextMode() ?: gm.sessions.active()?.context?.mode
+        ?: rt.requireService(ConfigManager::class.java).globalConfig.game.defaultMode
+        if (mode == null) {
+            messenger.error(sender, "No active or configured default game mode.")
+            return
+        }
+        if (mode !in gm.playerModes) {
+            messenger.errorMini(sender, "Unknown mode: ${messenger.id(mode.asString())}")
+            return
         }
 
-        flow.endGameAndBackToHub("ADMIN_SKIP")
-        val arenaId = overrideArena ?: st.forcedNextArenaId()
-        if (arenaId != null) {
-            try {
-                gm.start(targetMode, arenaId)
-                messenger.successMini(
-                    sender,
-                    "Skipped current game. Started ${messenger.id(targetMode.asString())} on ${
-                        messenger.id(
-                            arenaId.toString()
-                        )
-                    }"
-                )
-                return
-            } catch (t: Throwable) {
-                messenger.warnMini(
-                    sender,
-                    "Failed to start arena ${messenger.id(arenaId.toString())} " +
-                            "<dark_gray>(${CommandMessenger.escape(t.message)})</dark_gray>; falling back to auto arena."
-                )
-            }
+        val arena = overrideArena ?: st.forcedNextArenaId()
+        switchGame(sender, gm, mode, arena) { selected ->
+            val label = messenger.id(mode.asString())
+            val location = if (selected == null) "with <gold>auto arena</gold>."
+            else "on ${messenger.id(selected.toString())}"
+            messenger.successMini(sender, "Skipped current game. Started $label $location")
         }
-
-        gm.startAuto(targetMode)
-        messenger.successMini(
-            sender,
-            "Skipped current game. Started ${messenger.id(targetMode.asString())} with <gold>auto arena</gold>."
-        )
     }
 
     fun setCooldownFactor(sender: CommandSender, factor: Double) {

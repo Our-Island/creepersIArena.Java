@@ -9,6 +9,7 @@ import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule
 import top.ourisland.creepersiarena.core.config.ConfigManager;
 import top.ourisland.creepersiarena.core.database.*;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.core.player.PlayerDataService;
 
 @CiaBootstrapModule(name = "database", order = 610)
 public final class DatabaseModule implements IBootstrapModule {
@@ -48,7 +49,10 @@ public final class DatabaseModule implements IBootstrapModule {
     public StageTask stop(BootstrapRuntime rt) {
         return StageTask.of(() -> {
             var service = rt.getService(JdbcDatabaseService.class);
-            if (service != null) service.shutdown();
+            if (service == null) return;
+            var players = rt.getService(PlayerDataService.class);
+            if (players == null) service.shutdown();
+            else service.shutdown(players::flushParticipants);
         }, "Stopping database runtime...", "Database runtime stopped.");
     }
 

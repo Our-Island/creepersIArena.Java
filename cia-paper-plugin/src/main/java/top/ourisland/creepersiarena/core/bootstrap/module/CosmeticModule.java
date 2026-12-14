@@ -74,27 +74,4 @@ public final class CosmeticModule implements IBootstrapModule {
         );
     }
 
-    @Override
-    public StageTask stop(BootstrapRuntime rt) {
-        return StageTask.of(
-                () -> {
-                    var service = rt.getService(CosmeticService.class);
-                    if (service != null) {
-                        try {
-                            service.flushAll();
-                        } catch (Exception e) {
-                            rt.log()
-                                    .warn(
-                                            "[Cosmetic] Failed to flush cosmetic data: {}",
-                                            e.getMessage(),
-                                            e
-                                    );
-                        }
-                    }
-                },
-                "Saving cosmetic data...",
-                "Cosmetic data saved."
-        );
-    }
-
 }

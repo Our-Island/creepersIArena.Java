@@ -1,6 +1,6 @@
 package top.ourisland.creepersiarena.core.extension.loading;
 
-import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.plugin.Plugin;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -19,13 +19,13 @@ public final class BundledExtensionExtractor {
     private static final String DEFAULT_CONTENT_FILE = "cia-default-content.cia.jar";
     private static final String CACHE_FILE = "bundled-extensions.properties";
 
-    private final JavaPlugin plugin;
+    private final Plugin plugin;
     private final Logger log;
     private final Path extensionsDirectory;
     private final Path cacheFile;
 
     public BundledExtensionExtractor(
-            @NonNull JavaPlugin plugin,
+            @NonNull Plugin plugin,
             @NonNull Logger log
     ) {
         Objects.requireNonNull(plugin, "plugin is marked non-null but is null");

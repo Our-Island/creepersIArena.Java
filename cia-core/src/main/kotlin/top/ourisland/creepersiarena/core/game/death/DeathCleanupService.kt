@@ -6,20 +6,15 @@ import org.bukkit.entity.Player
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.api.ability.CoreAbilities
 import top.ourisland.creepersiarena.api.ability.IAbilityGate
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
 
 class DeathCleanupService(
     private val log: Logger,
-    private val store: PlayerSessionStore,
-    private val attributions: DamageAttributionStore,
     private val registry: DeathResolutionRegistry,
     private val abilities: IAbilityGate,
 ) {
 
     fun cleanupAfterDeath(player: Player) {
         player.resetAfterDeath()
-        store.get(player)?.respawnSecondsRemaining(0)
-        attributions.clear(player.uniqueId)
         notifyParticipants(player)
     }
 
@@ -31,18 +26,18 @@ class DeathCleanupService(
         )
         if (!enabled) return
 
-        for (entry in registry.cleanupParticipants()) {
+        registry.cleanupParticipants().forEach {
             try {
-                val participant = entry.value()
+                val participant = it.value()
                 val ability = participant.abilityId()
                 if (ability != null &&
                     !abilities.isEnabled(ability, player, "death_cleanup_participant")
-                ) continue
+                ) return@forEach
                 participant.cleanupAfterDeath(player)
             } catch (failure: Throwable) {
                 log.warn(
                     "[Death] cleanup participant failed: owner={} player={} err={}",
-                    entry.owner(),
+                    it.owner(),
                     player.name,
                     failure.message,
                     failure,

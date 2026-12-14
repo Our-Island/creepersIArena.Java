@@ -12,6 +12,7 @@ import top.ourisland.creepersiarena.core.config.ConfigManager;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
 import top.ourisland.creepersiarena.core.job.JobManager;
+import top.ourisland.creepersiarena.core.job.JobPreferences;
 import top.ourisland.creepersiarena.paper.api.JobLookup;
 
 import java.util.Set;
@@ -42,6 +43,9 @@ public final class JobModule implements IBootstrapModule {
 
             rt.putService(JobLookup.class, jobManager::getJob);
             rt.putService(JobManager.class, jobManager);
+            rt.putService(
+                    JobPreferences.class, new JobPreferences(rt.plugin(), jobManager, rt.log())
+            );
         }, "Loading jobs...", "Finished loading jobs.");
     }
 
@@ -51,13 +55,14 @@ public final class JobModule implements IBootstrapModule {
             Set<JobId> disabledJobs,
             Logger log
     ) {
-        return catalog.registeredJobs().stream()
-                .mapToInt(registered -> registerIfEnabled(jobManager, registered, disabledJobs, log))
-                .sum();
+        var enabled = catalog.registeredJobs().stream()
+                .filter(registered -> isEnabled(registered, disabledJobs, log))
+                .toList();
+        jobManager.replaceAllRegistered(enabled);
+        return enabled.size();
     }
 
-    private static int registerIfEnabled(
-            JobManager jobManager,
+    private static boolean isEnabled(
             RegisteredComponent<JobId, IJob> registered,
             Set<JobId> disabledJobs,
             Logger log
@@ -68,17 +73,16 @@ public final class JobModule implements IBootstrapModule {
 
         if (!job.enabled()) {
             log.info("[Job] Job disabled by annotation: {}", id);
-            return 0;
+            return false;
         }
 
         if (disabledByConfig) {
             log.info("[Job] Job disabled by config: {}", id);
-            return 0;
+            return false;
         }
 
-        jobManager.register(registered.owner(), job);
-        log.info("[Job] Job registered: {} owner={}", id, registered.owner());
-        return 1;
+        log.info("[Job] Job enabled: {} owner={}", id, registered.owner());
+        return true;
     }
 
     @Override
@@ -88,7 +92,6 @@ public final class JobModule implements IBootstrapModule {
             var catalog = rt.requireService(ComponentCatalog.class);
             var jm = rt.requireService(JobManager.class);
 
-            jm.clear();
             int jobs = registerCatalogJobs(jm, catalog, cfg.globalConfig().disabledJobs(), rt.log());
             rt.log().info("[Job] Reloaded jobs: {}", jobs);
         }, "Reloading jobs...", "Jobs reloaded.");

@@ -1,7 +1,7 @@
 package top.ourisland.creepersiarena.core.identity;
 
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,7 +14,7 @@ import org.jspecify.annotations.NonNull;
 public final class NamespaceRegistry {
 
     private final RegistrationOwner coreOwner;
-    private final Map<CiaNamespace, RegistrationOwner> owners = new LinkedHashMap<>();
+    private final Map<Namespace, RegistrationOwner> owners = new LinkedHashMap<>();
 
     public NamespaceRegistry() {
         this.coreOwner = RegistrationOwnerAuthority.core();
@@ -62,7 +62,7 @@ public final class NamespaceRegistry {
 
     public synchronized void requireOwnership(
             @NonNull RegistrationOwner owner,
-            @NonNull CiaNamespace namespace
+            @NonNull Namespace namespace
     ) {
         Objects.requireNonNull(owner, "owner is marked non-null but is null");
         Objects.requireNonNull(namespace, "namespace is marked non-null but is null");
@@ -78,11 +78,11 @@ public final class NamespaceRegistry {
         }
     }
 
-    public synchronized RegistrationOwner owner(CiaNamespace namespace) {
+    public synchronized RegistrationOwner owner(Namespace namespace) {
         return owners.get(namespace);
     }
 
-    public synchronized Map<CiaNamespace, RegistrationOwner> claims() {
+    public synchronized Map<Namespace, RegistrationOwner> claims() {
         return Map.copyOf(owners);
     }
 

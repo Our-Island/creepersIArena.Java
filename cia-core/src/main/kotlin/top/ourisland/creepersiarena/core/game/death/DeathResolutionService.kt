@@ -1,74 +1,100 @@
 package top.ourisland.creepersiarena.core.game.death
 
-import org.bukkit.Bukkit
+import org.bukkit.entity.EvokerFangs
 import org.bukkit.entity.Player
+import org.bukkit.entity.Projectile
+import org.bukkit.event.entity.EntityDamageByEntityEvent
+import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.slf4j.Logger
-import top.ourisland.creepersiarena.api.ability.CoreAbilities
-import top.ourisland.creepersiarena.api.ability.IAbilityGate
 import top.ourisland.creepersiarena.api.game.death.*
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
-import top.ourisland.creepersiarena.api.game.player.PlayerState
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
+import top.ourisland.creepersiarena.game.api.GameModeId
+import top.ourisland.creepersiarena.game.api.Participation
 import top.ourisland.creepersiarena.game.runtime.player.CombatRules
+import top.ourisland.creepersiarena.paper.adapter.CombatResolver
 import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper
+import java.util.*
 import kotlin.jvm.optionals.getOrNull
 
 class DeathResolutionService(
     private val log: Logger,
-    private val store: PlayerSessionStore,
     private val registry: DeathResolutionRegistry,
     private val attributions: DamageAttributionStore,
     private val cleanup: DeathCleanupService,
     private val stats: DeathStatsService,
-    private val streaks: DeathStreakService,
     private val messages: DeathMessageService,
-    private val abilities: IAbilityGate,
     private val namespaces: NamespaceRegistry,
-) {
+) : CombatResolver {
 
-    fun handleDeath(event: PlayerDeathEvent) {
-        val victim = event.entity
-        if (store.get(victim)?.state() != PlayerState.IN_GAME) return
+    override fun damage(
+        event: EntityDamageEvent,
+        victim: Player,
+        token: Participation,
+    ): DeathAttribution {
+        val hit = resolve(event, victim) ?: fallback(event, victim)
+        attributions.recordDamage(token, hit)
+        return hit
+    }
 
-        event.drops.clear()
-        event.droppedExp = 0
-        event.deathMessage(null)
+    override fun cause(event: PlayerDeathEvent, token: Participation): DeathCauseId =
+        resolveCause(event, event.entity, attributions.take(token))
 
-        val tick = attributions.currentTick()
-        val recent = attributions.findRecent(victim.uniqueId, tick).getOrNull()
-        val cause = resolveCause(event, victim, recent)
-        val killer = resolveKiller(victim, recent)
-        val streak =
-            if (abilities.isEnabled(
-                    CoreAbilities.KILL_STREAK,
-                    victim,
-                    "death_resolution"
+    override fun clear(token: Participation) {
+        attributions.take(token)
+    }
+
+    private fun resolve(event: EntityDamageEvent, victim: Player): DeathAttribution? {
+        registry.resolvers().forEach {
+            try {
+                val hit = it.value().resolveDamage(event, victim).getOrNull() ?: return@forEach
+                namespaces.requireOwnership(it.owner(), hit.causeId().namespace())
+                return hit
+            } catch (failure: Throwable) {
+                log.warn(
+                    "[Death] cause resolver failed on damage: owner={} player={} err={}",
+                    it.owner(),
+                    victim.name,
+                    failure.message,
+                    failure,
                 )
-            ) {
-                streaks.apply(victim, killer, tick)
-            } else {
-                val label = when (killer) {
-                    null -> DeathMessageLabel.SUICIDE
-                    else -> DeathMessageLabel.KILL
-                }
-                DeathStreakService.StreakOutcome(0, 0, label)
             }
-        val result = DeathResult(
-            victim,
-            killer,
-            cause,
-            killer == null,
-            killer != null,
-            streak.killerStreakAfterKill,
-            streak.victimStreakBeforeDeath,
-            streak.label,
-        )
+        }
+        return null
+    }
 
+    private fun fallback(event: EntityDamageEvent, victim: Player): DeathAttribution {
+        val attacker = when (val source = (event as? EntityDamageByEntityEvent)?.damager) {
+            is Player -> source
+            is Projectile -> source.shooter as? Player
+            is EvokerFangs -> source.owner as? Player
+            else -> null
+        }
+        val mapped = CoreDeathCauseMapper.fromDamageCause(event.cause)
+        val cause =
+            if (attacker != null && mapped == StandardDeathCauses.GENERIC)
+                StandardDeathCauses.DIRECT_HIT
+            else
+                mapped
+        return DeathAttribution(
+            cause,
+            attacker?.uniqueId,
+            victim.uniqueId,
+            attacker?.uniqueId == victim.uniqueId,
+            false,
+            null,
+            event.cause,
+            attributions.currentTick(),
+        )
+    }
+
+    fun finish(result: DeathResult, mode: GameModeId?, audience: Set<UUID>) {
+        val victim = result.victim
+        val killer = result.killer
         ArenaPlayerDeathResolvingEvent(victim, killer, result).callEvent()
         cleanup.cleanupAfterDeath(victim)
-        stats.record(result)
-        messages.broadcast(result)
+        stats.record(mode, result)
+        messages.broadcast(audience, result)
         ArenaPlayerDeathResolvedEvent(victim, killer, result).callEvent()
         log.debug("[Flow] player death observed: name={}", victim.name)
     }
@@ -100,19 +126,6 @@ class DeathResolutionService(
 
         val cause = victim.lastDamageCause?.let { CoreDeathCauseMapper.fromDamageCause(it.cause) }
         return CombatRules.cause(cause, recent?.causeId())
-    }
-
-    private fun resolveKiller(victim: Player, recent: DeathAttribution?): Player? {
-        if (recent?.selfInflicted() == true)
-            return null
-        recent?.attackerId()?.let { attacker ->
-            if (attacker == victim.uniqueId)
-                return null
-            Bukkit.getPlayer(attacker)
-                    ?.takeIf { it.isOnline }
-                    ?.let { return it }
-        }
-        return victim.killer?.takeUnless { it.uniqueId == victim.uniqueId }
     }
 
 }

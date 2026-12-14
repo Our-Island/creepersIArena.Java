@@ -46,8 +46,8 @@ public final class SkillRegistrationValidator {
             );
         }
 
-        var expectedPrefix = jobId.path().value() + "/";
-        var skillPath = skillId.path().value();
+        var expectedPrefix = jobId.path() + "/";
+        var skillPath = skillId.path();
         if (!skillPath.startsWith(expectedPrefix)
                 || skillPath.length() == expectedPrefix.length()) {
             throw new IllegalArgumentException(

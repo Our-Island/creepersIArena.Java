@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.core.identity;
 
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -21,7 +21,7 @@ public final class RegistrationOwnerAuthority {
     private static final StackWalker CALLERS = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final RegistrationOwner CORE = new RuntimeRegistrationOwner(
             new ExtensionId("core"),
-            CiaNamespace.CORE
+            Namespace.CORE
     );
 
     private RegistrationOwnerAuthority() {
@@ -47,10 +47,10 @@ public final class RegistrationOwnerAuthority {
 
     public static @NonNull RegistrationOwner issue(
             @NonNull ExtensionId extensionId,
-            @NonNull CiaNamespace namespace
+            @NonNull Namespace namespace
     ) {
         requireCoreCaller();
-        if (CiaNamespace.CORE.equals(namespace)) {
+        if (Namespace.CORE.equals(namespace)) {
             throw new IllegalArgumentException("The core namespace is reserved");
         }
         if ("minecraft".equals(namespace.value())) {

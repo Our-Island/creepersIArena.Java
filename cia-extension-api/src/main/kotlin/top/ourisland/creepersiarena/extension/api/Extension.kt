@@ -1,13 +1,29 @@
 package top.ourisland.creepersiarena.extension.api
 
 import top.ourisland.creepersiarena.game.api.*
+import top.ourisland.creepersiarena.game.api.player.TickObservation
 import java.io.InputStream
 import java.nio.file.Path
 import java.util.concurrent.CompletionStage
 import java.util.function.Consumer
 
 @JvmRecord
-data class ExtensionId(val value: String)
+data class ExtensionId(val value: String) {
+
+    init {
+        require(valid.matches(value)) { "Invalid CIA extension id: $value" }
+    }
+
+    override fun toString() =
+        value
+
+    private companion object {
+
+        val valid = Regex("[a-z0-9][a-z0-9._-]*")
+
+    }
+
+}
 
 enum class LoadOrder {
 
@@ -30,6 +46,13 @@ class Descriptor(
     required: List<ExtensionId>,
     optional: List<ExtensionId>,
 ) {
+
+    companion object {
+
+        const val DESCRIPTOR_ENTRY = "cia-extension.yml"
+        const val CURRENT_API_VERSION = 2
+
+    }
 
     val authors: List<String> = java.util.List.copyOf(authors)
     val required: List<ExtensionId> = java.util.List.copyOf(required)
@@ -69,6 +92,20 @@ class EffectBinding<E : GameEffect>(
 
 }
 
+fun interface TickObserver {
+
+    /** Capture synchronous event decisions once for this logical second. */
+    fun capture(snapshot: GameSnapshot): TickObservation?
+
+}
+
+fun interface SessionCleanup {
+
+    /** Complete after all presentation resources for this session have been released. */
+    fun release(context: Creation, last: GameSnapshot): CompletionStage<Void>
+
+}
+
 class ExtensionDefinition @JvmOverloads constructor(
     modes: List<GameModeDefinition<*>>,
     skills: List<SkillDefinition>,
@@ -77,6 +114,8 @@ class ExtensionDefinition @JvmOverloads constructor(
     jobs: List<JobDefinition> = emptyList(),
     resources: List<String> = emptyList(),
     settings: List<IntegerSetting> = emptyList(),
+    val sessionCleanup: SessionCleanup? = null,
+    val tickObserver: TickObserver? = null,
 ) {
 
     val modes: List<GameModeDefinition<*>> = java.util.List.copyOf(modes)
@@ -112,6 +151,9 @@ interface ExtensionContext {
     fun openResource(path: String): InputStream?
 
     fun <T : Any> service(type: Class<T>): T?
+
+    fun <T : Any> requireService(type: Class<T>): T =
+        checkNotNull(service(type)) { "Missing extension service: ${type.name}" }
 
     fun <T : Any> provide(type: Class<T>, service: T)
 

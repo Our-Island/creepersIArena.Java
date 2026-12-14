@@ -14,7 +14,7 @@ import top.ourisland.creepersiarena.core.command.suggestion.CiaSuggestions
  * Builds the /ciaa admin command tree.
  */
 class AdminCommandTree(
-    rt: BootstrapRuntime,
+    private val rt: BootstrapRuntime,
     private val admin: AdminHandlers,
 ) {
 
@@ -28,13 +28,13 @@ class AdminCommandTree(
 
     fun build(literal: String): LiteralArgumentBuilder<CommandSourceStack> {
         val root = Commands.literal(literal)
-            .requires { source ->
-                CiaArguments.hasPermission(source, CiaPermissions.ADMIN)
-            }
-            .executes { ctx ->
-                admin.system.help(CiaArguments.sender(ctx))
-                1
-            }
+                .requires { source ->
+                    rt.ready && CiaArguments.hasPermission(source, CiaPermissions.ADMIN)
+                }
+                .executes { ctx ->
+                    admin.system.help(CiaArguments.sender(ctx))
+                    1
+                }
 
         root.then(help())
         root.then(gameTree.build("game"))
@@ -52,45 +52,48 @@ class AdminCommandTree(
 
     private fun help(): LiteralArgumentBuilder<CommandSourceStack> {
         return Commands.literal("help")
-            .executes { ctx ->
-                admin.system.help(CiaArguments.sender(ctx))
-                1
-            }
+                .executes { ctx ->
+                    admin.system.help(CiaArguments.sender(ctx))
+                    1
+                }
     }
 
     private fun language(): LiteralArgumentBuilder<CommandSourceStack> {
         return Commands.literal("language")
-            .requires { source ->
-                CiaArguments.hasPermission(source, CiaPermissions.ADMIN_LANGUAGE)
-            }
-            .then(
-                CiaArguments.word("language_id")
-                    .suggests { _, builder ->
-                        CiaSuggestions.staticValues(builder, CiaCommandConstants.ADMIN_LANGUAGE_SUGGESTIONS)
-                    }
-                    .executes { ctx ->
-                        admin.system.language(
-                            CiaArguments.sender(ctx),
-                            ctx.getArgument("language_id", String::class.java),
-                        )
-                        1
-                    },
-            )
-            .executes { ctx ->
-                admin.system.languageUsage(CiaArguments.sender(ctx))
-                1
-            }
+                .requires { source ->
+                    CiaArguments.hasPermission(source, CiaPermissions.ADMIN_LANGUAGE)
+                }
+                .then(
+                    CiaArguments.word("language_id")
+                            .suggests { _, builder ->
+                                CiaSuggestions.staticValues(
+                                    builder,
+                                    CiaCommandConstants.ADMIN_LANGUAGE_SUGGESTIONS
+                                )
+                            }
+                            .executes { ctx ->
+                                admin.system.language(
+                                    CiaArguments.sender(ctx),
+                                    ctx.getArgument("language_id", String::class.java),
+                                )
+                                1
+                            },
+                )
+                .executes { ctx ->
+                    admin.system.languageUsage(CiaArguments.sender(ctx))
+                    1
+                }
     }
 
     private fun reload(): LiteralArgumentBuilder<CommandSourceStack> {
         return Commands.literal("reload")
-            .requires { source ->
-                CiaArguments.hasPermission(source, CiaPermissions.ADMIN_RELOAD)
-            }
-            .executes { ctx ->
-                admin.system.reload(CiaArguments.sender(ctx))
-                1
-            }
+                .requires { source ->
+                    CiaArguments.hasPermission(source, CiaPermissions.ADMIN_RELOAD)
+                }
+                .executes { ctx ->
+                    admin.system.reload(CiaArguments.sender(ctx))
+                    1
+                }
     }
 
 }

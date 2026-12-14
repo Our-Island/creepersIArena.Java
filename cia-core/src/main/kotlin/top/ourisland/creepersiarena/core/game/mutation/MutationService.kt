@@ -1,19 +1,25 @@
 package top.ourisland.creepersiarena.core.game.mutation
 
 import org.bukkit.Bukkit
+import org.bukkit.World
 import org.bukkit.entity.Player
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.api.ability.*
-import top.ourisland.creepersiarena.api.game.arena.ArenaId
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.api.game.mutation.*
+import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.Creation
+import top.ourisland.creepersiarena.game.api.GameModeId
+import top.ourisland.creepersiarena.game.api.ParticipantSnapshot
 import top.ourisland.creepersiarena.game.runtime.MutationTimer
-import top.ourisland.creepersiarena.paper.api.ActiveGameView
 import java.util.concurrent.ThreadLocalRandom
+import java.util.function.Function
+import java.util.function.Supplier
 
 class MutationService(
     private val logger: Logger,
-    private val games: ActiveGameView,
+    private val games: Supplier<Creation?>,
+    private val roster: Supplier<ParticipantSnapshot?>,
+    private val arenaWorld: Function<ArenaId, World?>,
     private val abilities: IAbilityGate,
     private val registry: MutationRegistry,
 ) : IAbility, IMutationEffectContext {
@@ -63,8 +69,8 @@ class MutationService(
     private fun currentMarker(): GameSessionMarker? {
         val game = game() ?: return null
         return GameSessionMarker(
-            game.mode() ?: return null,
-            game.arena()?.id() ?: return null
+            game.mode,
+            game.arena
         )
     }
 
@@ -130,8 +136,8 @@ class MutationService(
         val active = game()
         val context = MutationCandidateContext(
             active,
-            active?.mode(),
-            active?.arena()?.id(),
+            active?.mode,
+            active?.arena,
             timer.idle,
             targets(MutationTargetScope.ACTIVE_GAME_PLAYERS),
         )
@@ -206,9 +212,12 @@ class MutationService(
         logger
 
     override fun game() =
-        games.active()
+        games.get()
 
-    override fun clockMode() =
+    override fun world() =
+        game()?.arena?.let(arenaWorld::apply)
+
+    override fun clockMode(): MutationClockMode =
         config.clockMode()
 
     override fun targets(scope: MutationTargetScope): Collection<Player> {
@@ -216,9 +225,9 @@ class MutationService(
             return java.util.List.copyOf(Bukkit.getOnlinePlayers())
         }
 
-        val active = game() ?: return emptyList()
-        return active.players().mapNotNull { id ->
-            Bukkit.getPlayer(id)?.takeIf {
+        val active = roster.get() ?: return emptyList()
+        return active.players().keys.mapNotNull { player ->
+            Bukkit.getPlayer(player.value)?.takeIf {
                 it.isOnline && abilities.isEnabled(id(), it, "mutation_target")
             }
         }

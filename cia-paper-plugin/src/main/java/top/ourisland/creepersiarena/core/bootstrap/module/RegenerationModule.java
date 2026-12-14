@@ -2,7 +2,6 @@ package top.ourisland.creepersiarena.core.bootstrap.module;
 
 import top.ourisland.creepersiarena.api.ability.IAbilityGate;
 import top.ourisland.creepersiarena.api.ability.IAbilityRegistry;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
@@ -10,16 +9,14 @@ import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.command.AdminRuntimeState;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 import top.ourisland.creepersiarena.core.game.mutation.MutationService;
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationListener;
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationService;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
 import top.ourisland.creepersiarena.game.runtime.ScaledTickAccumulator;
-import top.ourisland.creepersiarena.paper.api.ActiveGameView;
 import top.ourisland.creepersiarena.paper.api.PaperTasks;
 import top.ourisland.creepersiarena.paper.api.Task;
-
-import java.util.stream.IntStream;
 
 @CiaBootstrapModule(
         name = "regeneration",
@@ -38,8 +35,8 @@ public final class RegenerationModule implements IBootstrapModule {
                 () -> {
                     var service = new RegenerationService(
                             rt.log(),
-                            rt.requireService(PlayerSessionStore.class),
-                            rt.requireService(ActiveGameView.class),
+                            PaperTasks.of(rt.plugin()),
+                            rt.requireService(SessionRoster.class),
                             rt.requireService(IAbilityGate.class)
                     );
                     rt.putService(RegenerationService.class, service);
@@ -76,12 +73,11 @@ public final class RegenerationModule implements IBootstrapModule {
                                         regenerationScale,
                                         maxSteps
                                 );
-                                IntStream.range(0, steps).forEach(_ -> service.tick());
+                                service.tick(steps);
                             }
                     );
 
                     rt.trackTask(task);
-                    rt.putService(RegenerationTickHandle.class, new RegenerationTickHandle(task));
                 }, "Starting resting regeneration tick...", "Resting regeneration tick started."
         );
     }
@@ -93,15 +89,6 @@ public final class RegenerationModule implements IBootstrapModule {
                     var service = rt.getService(RegenerationService.class);
                     if (service != null) {
                         service.clearAll();
-                    }
-
-                    var handle = rt.getService(RegenerationTickHandle.class);
-                    if (handle == null) {
-                        return;
-                    }
-                    try {
-                        handle.task().close();
-                    } catch (Throwable _) {
                     }
                 }, "Stopping resting regeneration tick...", "Resting regeneration tick stopped."
         );
@@ -126,10 +113,6 @@ public final class RegenerationModule implements IBootstrapModule {
                 )
         );
         return true;
-    }
-
-    public record RegenerationTickHandle(Task task) {
-
     }
 
 }

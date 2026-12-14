@@ -3,8 +3,8 @@ package top.ourisland.creepersiarena.paper.api;
 import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
 
 import java.util.Objects;
 import java.util.function.Function;
@@ -33,7 +33,7 @@ public final class CiaIdPdcCodec {
     public static <T extends CiaResourceId> @Nullable T read(
             @NonNull PersistentDataContainer container,
             @NonNull NamespacedKey field,
-            @NonNull Function<CiaKey, T> factory
+            @NonNull Function<ContentId, T> factory
     ) {
         Objects.requireNonNull(container, "container is marked non-null but is null");
         Objects.requireNonNull(field, "field is marked non-null but is null");
@@ -42,7 +42,7 @@ public final class CiaIdPdcCodec {
         if (raw == null) {
             return null;
         }
-        return factory.apply(CiaKey.parse(raw));
+        return factory.apply(ContentId.parse(raw));
     }
 
 }

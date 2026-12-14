@@ -26,6 +26,20 @@ stays hidden even when allow-lobby-job-selection is true. The respawn flag only 
 waiting and selection. Final victory at the round limit goes to the last round winner. A
 simultaneous elimination favors red unless the mining target was already met.
 
+### Changes to verify after the session cutover
+
+The table above describes the baseline. PlayerEvents now accepts deaths at NORMAL. Battle credit and
+Steal elimination run in the session's death transition. The Battle MONITOR listener still arms
+recovery. A new MONITOR quit listener cancels that player's recovery. Compare kill credit,
+cancellation, mining eligibility and recovery timing across the two event sequences before accepting
+parity. In particular, check a mining attempt between the native death event and publication of the
+next roster.
+
+Steal tracks the player object that received each bar. Reconnecting with the same UUID requires a
+fresh bar even if no frame observed the disconnect. Rendering waits for all tracked region and
+entity operations, including work registered by their callbacks. The first failure is retained until
+the batch settles, including immediate rejection.
+
 ### Recorded client sequence
 
 On Paper build 273 both clients joined hall. The waiting bar counted down 3, 2, 1. Team assignment
@@ -71,10 +85,10 @@ network equivalence is claimed.
 | Rotation                 | BattleReducerTest checks the bar update, hide, result, Hub and rotation order and suppresses duplicate rotation. ModeScenario toggles the two gates and checks live viewers and game actions.                                                             |
 | Recovery                 | ModeScenario records a resolved death, invokes the respawn entry point and uses entity scheduler ticks. It checks a disabled pair of gates, a cancelled start, health limits of four and six, resistance, restoration to twenty and cancellation at stop. |
 
-Battle credits a valid kill before querying the feedback ability. ModeScenario makes the feedback
-check throw once, observes the original error and requires the next tick to report the target
-reached. Disabling feedback for another kill must leave the one-time announcement suppressed. The
-production replay separately checks successful delivery to the killer only.
+Battle records a valid kill before delivering feedback. ModeScenario makes delivery throw once,
+observes the original error and requires the next tick to report the target reached. Disabling
+feedback for another kill must leave the one-time announcement suppressed. The production replay
+separately checks successful delivery to the killer only.
 
 A pending recovery now belongs to the match and the exact player session. Departure closes the task.
 A later connection with the same UUID cannot consume a previous recovery. This changes the lifetime
@@ -129,12 +143,75 @@ Use the [isolated adapter procedure](event-decision-model.md#running-the-isolate
 with both
 clients. [ModeScenario](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/ModeScenario.kt)
 runs the registered gameplay listeners, real player operations and manual logical ticks. It provides
-temporary sessions, ability switches, empty job services and a rest observer. The clients occupy
-separate regions for the mining checks, then share one region for mode effects. The probe verifies
-ownership before touching either player. Production Folia support remains gated on cross-region
-gameplay and full plugin integration.
+a synchronous driver for SessionPlayerModes, ability switches, empty job services and a rest
+observer. It invokes the production reducer directly on the shared owner. The probe therefore does
+not cover mailbox pressure or asynchronous dispatch between regions. The clients occupy separate
+regions for the mining checks, then share one region for mode effects. The probe verifies ownership
+before touching either player. Production Folia support remains gated on cross-region gameplay and
+full plugin integration.
+
+The following results predate the session cutover. The migrated scenario has compiled but has yet to
+run on either server.
 
 Paper 26.3 build 273 and Folia 26.3 build 30 both reported MODE MATRIX PASS, RESPAWN PASS, LIFECYCLE
 PASS and OWNERSHIP PASS with two protocol clients. On Folia neither initial location owned the
 other. The clean Gradle 9.9.3 build ran 213 tests across the active projects with zero failures,
 errors or skips.
+
+## Full plugin integration rehearsal
+
+Build the production jar and the separate test artifact with
+`./gradlew clean build :cia-paper-plugin:foliaCandidate :cia-paper-adapter:probeJar --no-build-cache`.
+Use the production jar on Paper and only
+`cia-paper-plugin/build/integration/folia/cia-folia-test.jar` on a disposable Folia server. The
+candidate task compares every file with the production jar and allows one added line in
+`paper-plugin.yml`. The probe runs separately.
+
+On 2026-12-14 two protocol clients joined the embedded Steal mode on Paper 26.3 and Folia 26.3. The
+disposable configuration used a three-second countdown, two five-second rounds, a winning score of
+two and a Battle progress target of 100. The second run moved the blue team spawns roughly 8,000
+blocks along both horizontal axes, leaving the tour and objectives in place. Client teleport packets
+confirmed the separate destinations on both engines. After Steal, the operator selected Battle, both
+clients joined and one dealt lethal damage to the other. The operator reloaded twice before both
+clients disconnected and the server stopped.
+
+The first Folia attempt exposed global access to blocks, potions, fireworks and entity cleanup.
+Scheduling only the mutations then let spectator and job prompts overtake tour messages. After
+scheduling the corresponding player transitions, both layouts on both engines matched the Paper
+reference for the 48 extracted Steal message fragments per team, the 3/2/1 countdown, two horns and
+three final celebration updates per client. Only the attacker received Battle progress. Both
+received map completion and each server logged one rotation and a clean shutdown.
+
+A second scenario killed a player during Battle rotation, rejoined both players and applied lethal
+environmental damage to one player in the new arena. Both servers returned both players to the hub
+after the first death. On the second death, each client trace showed the death lobby, health
+increasing from 4 to 20 in steps of 2 and a transfer back into the arena. Folia also sent a world
+spawn position before the lobby transfer. See [respawn ordering](player-lifecycle.md).
+
+The operator triggered accelerated time with a disposable duration of 70 ticks and global tick rate
+changes disabled. Both instances reported an active mutation with 70 ticks remaining, then an
+inactive mutation with zero remaining. Kicking one player produced exactly one KICK detach in each
+log. The other player quit normally.
+
+The clients did not mine an objective during this run. The isolated probe covers mining decisions.
+Full plugin verification of skill triggers, resting regeneration, global tick rate changes and the
+first Folia respawn location remains open. These runs used the v2 extension loader with the original
+session host.
+
+### Isolated session host replay
+
+A disposable startup module left the original host idle and drove the session coordinator directly
+on Paper and Folia. Both clients on each server saw 47 Steal fragments in reference order. Direct
+joins bypassed the command acknowledgement that accounts for the 48th fragment in the production
+replay. Both runs included the 3/2/1 countdown, two horns and three final celebration updates. A
+synthetic Battle death input produced attacker-only progress, map completion for both clients and
+rotation back to the hub. This exercise bypassed Bukkit death events and production command routing.
+It predates the mining roster changes.
+
+### Production cutover status
+
+The bootstrap now starts the configured player mode through the coordinator. The logical clock,
+connection events, admin switches and player commands use that session. The preceding traces predate
+this change. Lobby interactions, skills, regeneration, attribution and the mode listeners now
+consume roster snapshots. Only the session reducer changes participation or score. Production
+compilation alone provides no gameplay evidence for these changes.

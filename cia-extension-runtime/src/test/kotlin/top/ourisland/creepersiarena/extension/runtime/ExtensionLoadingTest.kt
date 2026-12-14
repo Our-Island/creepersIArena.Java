@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import org.slf4j.helpers.NOPLogger.NOP_LOGGER
 import top.ourisland.creepersiarena.content.dsl.ContentBuilder
 import top.ourisland.creepersiarena.content.dsl.content
 import top.ourisland.creepersiarena.extension.api.*
 import top.ourisland.creepersiarena.game.api.*
+import top.ourisland.creepersiarena.game.runtime.GameDefinitionRegistry
+import top.ourisland.creepersiarena.game.runtime.GameSessionManager
 import java.io.File
 import java.nio.file.Path
 import java.util.*
@@ -217,6 +220,65 @@ class ExtensionLoadingTest(@TempDir dataDirectory: Path) {
         val replacement = Provider()
         registry.activate(descriptor(replacement), replacement)
         registry.unload(owner)
+    }
+
+    private data object State : GameState
+
+    @Test
+    fun modeUnloadWaitsForOutstandingEffectsThenSessionCleanupBeforeDisable() = runTest {
+        val rendering = CompletableDeferred<Unit>()
+        val released = CompletableFuture<Void>()
+        val mode = object : GameModeDefinition<State> {
+            override fun id() = GameModeId(ContentId(Namespace("example"), "test"))
+
+            override fun createSession(context: Creation) = object : GameSessionLogic<State> {
+                private val phase = PhaseInstanceId(UUID.randomUUID())
+
+                override fun initialState() = State
+
+                override fun reduce(state: State, input: Envelope) =
+                    Transition(state, listOf(Work), true)
+
+                override fun snapshot(state: State, revision: Long) =
+                    SessionSnapshot(context.session, revision, phase, emptyMap())
+            }
+        }
+        val extension = object : ICiaExtension by Provider() {
+            override fun onLoad(context: ExtensionContext) = ExtensionDefinition(
+                modes = listOf(mode),
+                skills = emptyList(),
+                effects = listOf(EffectBinding(Work::class.java) { _, _ ->
+                    rendering.complete(Unit)
+                    finished
+                }),
+                sessionCleanup = SessionCleanup { creation, last ->
+                    assertEquals(creation.session, last.session())
+                    log += "cleanup ${last.revision()}"
+                    released
+                },
+            )
+        }
+        registry.activate(descriptor(extension), extension)
+        val manager = GameSessionManager(
+            this, GameDefinitionRegistry(registry::mode), { listOf(ArenaId("first")) },
+            registry, NOP_LOGGER, registry,
+        )
+        val active = manager.start(mode.id())
+        active.send(Other)
+        rendering.await()
+        val unloading = launch { registry.unload(owner, manager::unregister) }
+        testScheduler.runCurrent()
+        assertNull(registry.definition(owner))
+        assertTrue(log.isEmpty())
+
+        finished.complete(null)
+        testScheduler.runCurrent()
+        assertEquals(listOf("cleanup 1"), log)
+        assertFalse(unloading.isCompleted)
+        released.complete(null)
+        unloading.join()
+        assertEquals(listOf("cleanup 1", "disable", "enable"), log)
+        manager.close()
     }
 
     @Test

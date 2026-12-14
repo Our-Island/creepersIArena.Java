@@ -1,20 +1,21 @@
 package top.ourisland.creepersiarena.core.utils
 
 import net.kyori.adventure.text.Component
-import top.ourisland.creepersiarena.api.identity.CiaKey
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.api.skill.ISkillDefinition
 import top.ourisland.creepersiarena.api.skill.SkillId
-import top.ourisland.creepersiarena.core.utils.LangKeyResolver.skillBase
+import top.ourisland.creepersiarena.game.api.ContentId
 import java.util.function.IntFunction
 import java.util.stream.Collectors
 import java.util.stream.IntStream
 
 /**
- * Utility for generating language keys (i18n keys) used by the plugin and for resolving multi-line lore components from
+ * Utility for generating language keys (i18n keys) used by the plugin and for resolving multi-line
+ * lore components from
  * those keys via [I18n].
  *
- * This object centralizes translation-key naming rules so job/skill UI code does not have to hand-roll string
+ * This object centralizes translation-key naming rules so job/skill UI code does not have to
+ * hand-roll string
  * concatenation. It also defines how strict runtime registry ids such as `cia:creeper` or
  * `extension:mage/fireball` are mapped to stable translation segments.
  *
@@ -27,12 +28,15 @@ import java.util.stream.IntStream
  *   - `cia.job.<job>.skill.<skill>.lore.<line>`
  *
  * ## Skill id mapping
- * Skill ids are strict namespaced resources. A skill must share its namespace with its owning job and its resource path
- * must be nested below the job path, for example `cia:creeper/crossbow`. The typed [SkillId] and [JobId] values are
+ * Skill ids are strict namespaced resources. A skill must share its namespace with its owning job
+ * and its resource path
+ * must be nested below the job path, for example `cia:creeper/crossbow`. The typed [SkillId] and
+ * [JobId] values are
  * validated before translation keys are generated.
  *
  * ## Lore resolving
- * Lore is resolved by querying [I18n.has] for numbered line keys in ascending order starting from `1`. Resolution stops
+ * Lore is resolved by querying [I18n.has] for numbered line keys in ascending order starting from
+ * `1`. Resolution stops
  * at the first missing line. Each present line is converted into a [Component] via [I18n.langNP].
  *
  * This is a pure static utility and is not instantiable.
@@ -79,8 +83,8 @@ object LangKeyResolver {
             "Skill ${skillId.asString()} and job ${jobId.asString()} must share a namespace"
         }
 
-        val skillPath = skillId.path().value()
-        val jobPath = jobId.path().value()
+        val skillPath = skillId.path()
+        val jobPath = jobId.path()
         val prefix = "$jobPath/"
         require(skillPath.startsWith(prefix) && skillPath.length > prefix.length) {
             "Skill ${skillId.asString()} must be nested below job ${jobId.asString()}"
@@ -116,7 +120,8 @@ object LangKeyResolver {
      * 3. Stop at the first missing key according to [I18n.has].
      * 4. Convert each present key into a [Component] using [I18n.langNP].
      *
-     * This contract matches the plugin's current resource layout, where lore lines are stored as consecutive numbered
+     * This contract matches the plugin's current resource layout, where lore lines are stored as
+     * consecutive numbered
      * keys with no gaps.
      *
      * @param maxLines maximum number of lines to probe; values below `1` are treated as `1`
@@ -125,16 +130,20 @@ object LangKeyResolver {
      * @return translated lore components in display order
      */
     @JvmStatic
-    fun resolveLore(maxLines: Int, lineKey: IntFunction<String>, vararg loreArgs: Any?): List<Component> {
+    fun resolveLore(
+        maxLines: Int,
+        lineKey: IntFunction<String>,
+        vararg loreArgs: Any?
+    ): List<Component> {
         val max = maxOf(1, maxLines)
 
         return IntStream.rangeClosed(1, max)
-            .mapToObj { i -> lineKey.apply(i) }
-            .takeWhile(I18n::has)
-            .map { key ->
-                if (loreArgs.isEmpty()) I18n.langNP(key) else I18n.langNP(key, *loreArgs)
-            }
-            .collect(Collectors.toList())
+                .mapToObj { i -> lineKey.apply(i) }
+                .takeWhile(I18n::has)
+                .map { key ->
+                    if (loreArgs.isEmpty()) I18n.langNP(key) else I18n.langNP(key, *loreArgs)
+                }
+                .collect(Collectors.toList())
     }
 
     /**
@@ -161,7 +170,8 @@ object LangKeyResolver {
     /**
      * Builds the base translation prefix for a job id.
      *
-     * Built-in ids in the `cia` namespace collapse to `cia.job.<path>`, while extension namespaces are preserved as
+     * Built-in ids in the `cia` namespace collapse to `cia.job.<path>`, while extension namespaces
+     * are preserved as
      * `cia.job.<namespace>.<path>`.
      *
      * @param jobId runtime job id
@@ -193,9 +203,9 @@ object LangKeyResolver {
     fun jobLore(jobId: JobId, line: Int): String =
         "${jobBase(jobId)}.lore.$line"
 
-    private fun translationSegment(key: CiaKey): String {
-        val path = key.path().value().replace('/', '.')
-        return if (key.namespace().value() == "cia") path else "${key.namespace().value()}.$path"
+    private fun translationSegment(key: ContentId): String {
+        val path = key.path.replace('/', '.')
+        return if (key.namespace.value == "cia") path else "${key.namespace.value}.$path"
     }
 
 }

@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.api.game.death;
 
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.skill.SkillId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,7 +30,7 @@ class DeathCauseIdTest {
     void customFactoryKeepsExplicitNamespace() {
         assertEquals(
                 "my-addon:special/cause",
-                DeathCauseId.custom(CiaNamespace.parse("my-addon"), "special/cause").asString()
+                DeathCauseId.custom(new Namespace("my-addon"), "special/cause").asString()
         );
     }
 

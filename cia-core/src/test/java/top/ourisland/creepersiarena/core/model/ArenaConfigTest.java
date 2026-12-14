@@ -2,8 +2,8 @@ package top.ourisland.creepersiarena.core.model;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig;
+import top.ourisland.creepersiarena.game.api.ArenaId;
 
 import java.util.List;
 
@@ -24,7 +24,7 @@ class ArenaConfigTest {
         yaml.set("arena.hall.settings.redstone-blocks", List.of(List.of(5, 65, 5)));
 
         var config = ArenaConfig.fromYaml(yaml);
-        var hall = config.get(ArenaId.parse("hall"));
+        var hall = config.get(new ArenaId("hall"));
 
         assertNotNull(hall);
         assertEquals("cia:steal", hall.mode().asString());

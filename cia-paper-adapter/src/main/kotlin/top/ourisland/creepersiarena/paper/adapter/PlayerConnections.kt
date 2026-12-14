@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerKickEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.slf4j.Logger
+import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.game.api.PlayerId
 import top.ourisland.creepersiarena.game.api.player.Connection
 import top.ourisland.creepersiarena.game.runtime.player.Departure
@@ -21,7 +22,8 @@ class PlayerConnections(
     private val scope: CoroutineScope,
     private val scheduler: PaperScheduler,
     private val coordinator: GameCoordinator,
-    private val logger: Logger
+    private val logger: Logger,
+    private val preferredJob: (Player) -> JobId? = { null },
 ) : Listener {
 
     private class Login(player: Player) {
@@ -34,33 +36,53 @@ class PlayerConnections(
     private val logins = ConcurrentHashMap<PlayerId, Login>()
 
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onJoin(event: PlayerJoinEvent) {
-        val player = event.player
+    fun onJoin(event: PlayerJoinEvent) =
+        attach(event.player, restoring = false)
+
+    fun restore(online: Collection<Player>) {
+        online.forEach { attach(it, restoring = true) }
+    }
+
+    private fun attach(player: Player, restoring: Boolean) {
         val id = PlayerId(player.uniqueId)
         val login = Login(player)
+        val chosen = logins.compute(id) { _, existing ->
+            when {
+                existing == null -> login
+                restoring || existing.entity.get() === player -> existing
+                else -> login
+            }
+        }
+        if (chosen !== login) return
 
-        logins[id] = login
+        fun abandon() {
+            logins.remove(id, login)
+            login.connection.complete(null)
+        }
 
         val task = scheduler.withEntity(id.value, 1) { entity ->
-            if (logins[id] !== login || login.entity.get() !== entity) {
-                login.connection.complete(null)
+            if (logins[id] !== login || login.entity.get() !== entity || !player.isOnline) {
+                abandon()
                 return@withEntity
             }
 
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    login.connection.complete(coordinator.login(id))
+                    val job = preferredJob(player)
+                    val connection = coordinator.loginIfCurrent(id, job) { logins[id] === login }
+                    login.connection.complete(connection)
                 } catch (error: Throwable) {
-                    login.connection.complete(null)
+                    abandon()
                     ensureActive()
                     logger.error("Login failed for {}", id, error)
                 }
+            }.invokeOnCompletion { failure ->
+                if (failure != null) abandon()
             }
         }
 
         task.completion().whenComplete { result, error ->
-            if (result != TaskResult.COMPLETED)
-                login.connection.complete(null)
+            if (result != TaskResult.COMPLETED) abandon()
             if (error != null || result == TaskResult.REJECTED)
                 logger.error("Login task failed for {}", id, error)
         }

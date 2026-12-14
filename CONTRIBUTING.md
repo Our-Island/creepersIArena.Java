@@ -23,7 +23,7 @@ corresponding tests under `src/test`.
 |--------------------------------|------------------------------------------------------------------------------------------|
 | `cia-game-api`                 | Platform-independent identifiers, commands, transitions, effects, sessions and snapshots |
 | `cia-game-runtime`             | Session manager, ordered command processing, effect dispatch and lifecycle scopes        |
-| `cia-paper-api`                | Paper capabilities and the v1 entry point and context                                    |
+| `cia-paper-api`                | Paper capabilities, content registration and platform events                           |
 | `cia-paper-adapter`            | Paper implementations of platform contracts                                              |
 | `cia-extension-api`            | JVM extension SPI, metadata, registration and service contracts                          |
 | `cia-extension-runtime`        | Descriptor parsing, isolated loading, registration ownership and unloading               |
@@ -39,10 +39,9 @@ capabilities instead of importing core services. The root build checks direct pr
 and bytecode boundaries during `check`. The plugin project verifies the embedded extension against
 its standalone artifact.
 
-The current production loader consumes descriptor version 1. The Java and Kotlin examples also
-exercise the definition-based SPI through ServiceLoader in isolation. The session engine is tested
-without starting a server. The plugin continues to use one game flow until its platform and content
-migration is complete.
+The production loader accepts version 2 providers. Default Content and the Java and Kotlin
+examples use the same SPI. The session engine has isolated tests and a separate Paper adapter
+probe. Production keeps one gameplay path during the migration.
 
 Resource files are part of the plugin contract. Changes to
 `cia-paper-plugin/src/main/resources/paper-plugin.yml`,
@@ -92,23 +91,15 @@ reading and validation live in
 `cia-extension-runtime/src/main/java/top/ourisland/creepersiarena/core/extension/metadata`.
 Descriptor reading must not load classes or run extension lifecycle code.
 
-CIA extension runtime loading lives in
-`cia-extension-runtime/src/main/java/top/ourisland/creepersiarena/core/extension/loading`. The
-loader may scan `extensions/*.cia.jar`, create one class loader per extension jar, discover
-`ICiaExtension` through `ServiceLoader`, and call `onLoad`, `onEnable`, and `onDisable`. Keep
-loading behavior separate from descriptor parsing so metadata-only tools can inspect jars without
-executing extension code.
+[ExtensionRuntime](cia-extension-runtime/src/main/kotlin/top/ourisland/creepersiarena/extension/runtime/ExtensionRuntime.kt)
+loads the providers from `extensions/*.cia.jar`. Each extension has its own class loader.
+The Paper host supplies platform services and processes resource requests before enable.
 
-For v1 Java extensions, use `cia-paper-api` as a compile-only dependency and select its
-`metadataProcessor`
-configuration on the annotation processor path. Pass `-Acia.extension.version=<version>` to javac.
-See [Default Content](cia-default-content/build.gradle.kts) for the Gradle configuration.
-
-For v2, follow the [Java example](cia-example-extension-java/build.gradle.kts) or the
+Follow the [Java example](cia-example-extension-java/build.gradle.kts) or the
 [Kotlin example](cia-example-extension-kotlin/build.gradle.kts). Both processors consume
-cia.extension.version. Each main JAR contains its generated descriptor and ServiceLoader entry. Test
-them separately because they share an ID and namespace. The Java legacy classifier targets the
-current production loader. Run `./gradlew :cia-extension-runtime:test` to check the v2 JARs.
+`cia.extension.version`. Each main JAR contains its generated descriptor and ServiceLoader entry.
+Test them separately because they share an ID and namespace. Run
+`./gradlew :cia-extension-runtime:test` to check the example JARs.
 
 Runtime registries must preserve component ownership. Jobs, skills, modes, listeners, and
 extension-installed resources should be traceable back to `core`, a CIA extension id. When adding a
@@ -1199,6 +1190,9 @@ try {
     plugin.getLogger().severe("Failed to reload creepersIArena configuration: " + exception.getMessage());
     throw exception;
 }
+## Runtime and verification
+
+[ServerTickSource](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
 ```
 
 Bad:

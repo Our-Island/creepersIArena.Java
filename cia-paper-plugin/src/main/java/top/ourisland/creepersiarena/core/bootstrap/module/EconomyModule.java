@@ -47,18 +47,4 @@ public final class EconomyModule implements IBootstrapModule {
         }, "Loading economy runtime...", "Economy runtime loaded.");
     }
 
-    @Override
-    public StageTask stop(BootstrapRuntime rt) {
-        return StageTask.of(() -> {
-            var wallet = rt.getService(WalletService.class);
-            if (wallet != null) {
-                try {
-                    wallet.flushAll();
-                } catch (Exception e) {
-                    rt.log().warn("[Economy] Failed to flush wallet data: {}", e.getMessage(), e);
-                }
-            }
-        }, "Saving wallet data...", "Wallet data saved.");
-    }
-
 }

@@ -17,9 +17,6 @@ import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
-import top.ourisland.creepersiarena.api.game.player.PlayerSession
-import top.ourisland.creepersiarena.api.game.player.PlayerState.HUB
-import top.ourisland.creepersiarena.api.game.player.PlayerState.IN_GAME
 
 internal class ModeScenarioInputs : Listener {
 
@@ -68,7 +65,21 @@ internal class ModeScenarioInputs : Listener {
         check(event.isCancelled == expected)
     }
 
-    fun ready(player: Player, session: PlayerSession) {
+    fun drag(player: Player, slot: Int, expected: Boolean) {
+        val view = player.openInventory
+        val item = ItemStack.of(Material.APPLE)
+        val event = InventoryDragEvent(
+            view,
+            null,
+            item,
+            false,
+            mapOf(slot to item)
+        )
+        event.callEvent()
+        check(event.isCancelled == expected)
+    }
+
+    fun ready(player: Player, match: ModeScenarioSteal) {
         val view = player.openInventory
         val button = checkNotNull(player.inventory.getItem(0))
         check(button.type == Material.GRAY_DYE)
@@ -76,34 +87,25 @@ internal class ModeScenarioInputs : Listener {
             view.getInventory(it) == view.bottomInventory && view.convertSlot(it) == 0
         }
 
-        fun drag(slot: Int, expected: Boolean) {
-            val item = ItemStack.of(Material.APPLE)
-            val event = InventoryDragEvent(
-                view,
-                null,
-                item,
-                false,
-                mapOf(slot to item)
-            )
-            event.callEvent()
-            check(event.isCancelled == expected)
-        }
-
-        drag(0, true)
-        drag(hotbar, false)
-        session.state(IN_GAME)
-        drag(0, false)
-        session.state(HUB)
+        drag(player, 0, true)
+        drag(player, hotbar, false)
 
         val click = InventoryClickEvent(
-            view, InventoryType.SlotType.QUICKBAR, hotbar,
-            ClickType.LEFT, InventoryAction.PICKUP_ALL
+            view,
+            InventoryType.SlotType.QUICKBAR,
+            hotbar,
+            ClickType.LEFT,
+            InventoryAction.PICKUP_ALL
         )
         click.callEvent()
-        check(click.isCancelled && StealPlayerState.ready(session))
-        val swap = PlayerSwapHandItemsEvent(player, ItemStack.empty(), button)
+        check(click.isCancelled && match.member(player).participation != null)
+        val swap = PlayerSwapHandItemsEvent(
+            player,
+            ItemStack.empty(),
+            button
+        )
         swap.callEvent()
-        check(swap.isCancelled && !StealPlayerState.ready(session))
+        check(swap.isCancelled && match.member(player).participation == null)
 
         fun interact(action: Action, hand: EquipmentSlot) {
             PlayerInteractEvent(
@@ -117,7 +119,7 @@ internal class ModeScenarioInputs : Listener {
         }
         interact(Action.PHYSICAL, EquipmentSlot.HAND)
         interact(Action.RIGHT_CLICK_AIR, EquipmentSlot.OFF_HAND)
-        check(!StealPlayerState.ready(session))
+        check(match.member(player).participation == null)
         interact(Action.RIGHT_CLICK_AIR, EquipmentSlot.HAND)
         check(player.inventory.getItem(0)?.type == Material.GREEN_DYE)
     }

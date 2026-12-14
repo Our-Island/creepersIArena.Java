@@ -6,12 +6,13 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.NonNull;
-import top.ourisland.creepersiarena.api.ICiaExtensionContext;
 import top.ourisland.creepersiarena.api.config.StrictConfig;
 import top.ourisland.creepersiarena.api.economy.CurrencyId;
 import top.ourisland.creepersiarena.api.economy.ICurrency;
 import top.ourisland.creepersiarena.api.economy.ICurrencyRegistry;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentIds;
+import top.ourisland.creepersiarena.extension.api.ExtensionContext;
+import top.ourisland.creepersiarena.paper.api.PaperContent;
 
 public final class DefaultCurrencies {
 
@@ -23,21 +24,22 @@ public final class DefaultCurrencies {
     private DefaultCurrencies() {
     }
 
-    public static void register(@NonNull ICiaExtensionContext context) {
+    public static void register(@NonNull ExtensionContext context) {
+        var paper = context.requireService(PaperContent.class);
         var registry = context.requireService(ICurrencyRegistry.class);
-        var yml = YamlConfiguration.loadConfiguration(context.plugin()
+        var yml = YamlConfiguration.loadConfiguration(paper.plugin()
                 .getDataFolder()
                 .toPath()
                 .resolve("config.yml")
                 .toFile());
         var root = StrictConfig.section(yml, ROOT_PATH, ROOT_PATH);
 
-        registerCurrency(context, registry, root, "gunpowder", GUNPOWDER, "火药", Material.GUNPOWDER);
-        registerCurrency(context, registry, root, "tnt", TNT, "TNT", Material.TNT);
+        registerCurrency(paper, registry, root, "gunpowder", GUNPOWDER, "火药", Material.GUNPOWDER);
+        registerCurrency(paper, registry, root, "tnt", TNT, "TNT", Material.TNT);
     }
 
     private static void registerCurrency(
-            ICiaExtensionContext context,
+            PaperContent paper,
             ICurrencyRegistry registry,
             ConfigurationSection root,
             String key,
@@ -55,7 +57,7 @@ public final class DefaultCurrencies {
         );
 
         registry.registerCurrency(
-                context.owner(),
+                paper.owner(),
                 new ConfiguredCurrency(id, Component.text(displayName), new ItemStack(icon))
         );
     }

@@ -382,9 +382,21 @@ public final class JdbcDatabaseService implements IDatabaseService {
     }
 
     public void shutdown() {
+        shutdown(null);
+    }
+
+    public void shutdown(Runnable flush) {
         ready(false);
-        workers.close();
-        closeDataSource();
+        try {
+            var result = flush == null ? null : workers.finish(flush);
+            workers.close();
+            if (result != null) {
+                if (!result.isDone()) throw new IllegalStateException("Final database flush timed out");
+                result.join();
+            }
+        } finally {
+            closeDataSource();
+        }
     }
 
     public void ready(boolean value) {

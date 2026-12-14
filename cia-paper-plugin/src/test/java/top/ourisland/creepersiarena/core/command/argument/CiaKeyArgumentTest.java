@@ -4,7 +4,7 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.identity.CiaKey;
+import top.ourisland.creepersiarena.game.api.ContentId;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,7 +21,7 @@ class CiaKeyArgumentTest {
 
         var parsed = CiaKeyArgument.ciaKey().parse(reader);
 
-        assertEquals(CiaKey.parse("cia:creeper/crossbow"), parsed);
+        assertEquals(ContentId.parse("cia:creeper/crossbow"), parsed);
         assertEquals(reader.getString().length(), reader.getCursor());
     }
 

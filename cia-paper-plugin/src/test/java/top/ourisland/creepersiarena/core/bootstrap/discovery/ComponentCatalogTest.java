@@ -3,21 +3,16 @@ package top.ourisland.creepersiarena.core.bootstrap.discovery;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.annotation.CiaModeDef;
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef;
-import top.ourisland.creepersiarena.api.game.GameSession;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
-import top.ourisland.creepersiarena.api.game.mode.IGameMode;
-import top.ourisland.creepersiarena.api.game.mode.ModeLogic;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.IJob;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.api.skill.*;
 import top.ourisland.creepersiarena.api.skill.event.ITrigger;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.List;
 
@@ -27,46 +22,55 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ComponentCatalogTest {
 
     @Test
-    void tracksOwnersForRegisteredJobsSkillsAndModes() {
+    void tracksOwnersForRegisteredJobsAndSkills() {
         var namespaces = new NamespaceRegistry();
-        var owner = RegistrationOwnerAuthority.issue(ExtensionId.parse("ext-one"), CiaNamespace.parse("test"));
+        var owner = RegistrationOwnerAuthority.issue(
+                new ExtensionId("ext-one"),
+                new Namespace("test")
+        );
         namespaces.claim(owner);
         var catalog = new ComponentCatalog(namespaces);
         var job = new TestJob();
         var skill = new TestSkill();
-        var mode = new TestMode();
 
         catalog.registerJob(owner, job);
         catalog.registerSkill(owner, skill);
-        catalog.registerMode(owner, mode);
 
         assertEquals(List.of(job), catalog.jobs());
         assertEquals(List.of(skill), catalog.skills());
-        assertEquals(List.of(mode), catalog.modes());
         assertEquals(owner, catalog.ownerOfJob(JobId.parse("test:job")));
         assertEquals(owner, catalog.ownerOfSkill(SkillId.parse("test:job/primary")));
-        assertEquals(owner, catalog.ownerOfMode(GameModeId.parse("test:mode")));
     }
 
     @Test
     void validatesSkillNamespacePathAndJobOwnershipAtRuntime() {
         var namespaces = new NamespaceRegistry();
-        var alpha = RegistrationOwnerAuthority.issue(ExtensionId.parse("alpha-extension"), CiaNamespace.parse("alpha"));
-        var beta = RegistrationOwnerAuthority.issue(ExtensionId.parse("beta-extension"), CiaNamespace.parse("beta"));
+        var alpha = RegistrationOwnerAuthority.issue(
+                new ExtensionId("alpha-extension"),
+                new Namespace("alpha")
+        );
+        var beta = RegistrationOwnerAuthority.issue(
+                new ExtensionId("beta-extension"),
+                new Namespace("beta")
+        );
         namespaces.claim(alpha);
         namespaces.claim(beta);
         var catalog = new ComponentCatalog(namespaces);
         catalog.registerJob(alpha, manualJob("alpha:job"));
         catalog.registerJob(beta, manualJob("beta:job"));
 
-        assertThrows(IllegalArgumentException.class, () -> catalog.registerSkill(
-                alpha,
-                new ManualSkill("alpha:job/foreign", "beta:job")
-        ));
-        assertThrows(IllegalArgumentException.class, () -> catalog.registerSkill(
-                alpha,
-                new ManualSkill("alpha:unrelated/skill", "alpha:job")
-        ));
+        assertThrows(
+                IllegalArgumentException.class, () -> catalog.registerSkill(
+                        alpha,
+                        new ManualSkill("alpha:job/foreign", "beta:job")
+                )
+        );
+        assertThrows(
+                IllegalArgumentException.class, () -> catalog.registerSkill(
+                        alpha,
+                        new ManualSkill("alpha:unrelated/skill", "alpha:job")
+                )
+        );
     }
 
     private static IJob manualJob(String id) {
@@ -82,7 +86,7 @@ class ComponentCatalogTest {
             }
 
             @Override
-            public ItemStack[] armorTemplate() {
+            public ItemStack[] armorTemplate(TeamId team) {
                 return new ItemStack[4];
             }
         };
@@ -97,7 +101,7 @@ class ComponentCatalogTest {
         }
 
         @Override
-        public ItemStack[] armorTemplate() {
+        public ItemStack[] armorTemplate(TeamId team) {
             return new ItemStack[4];
         }
 
@@ -129,15 +133,6 @@ class ComponentCatalogTest {
 
     }
 
-    @CiaModeDef(id = "test:mode")
-    private static final class TestMode implements IGameMode {
-
-        @Override
-        public ModeLogic createLogic(GameSession session, GameRuntime runtime) {
-            return new ModeLogic(null, null);
-        }
-
-    }
 
     private record ManualSkill(
             SkillId id,

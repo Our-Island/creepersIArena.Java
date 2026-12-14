@@ -15,7 +15,7 @@ public final class CiaConfigPaths {
         Objects.requireNonNull(id, "id is marked non-null but is null");
         return "%s.%s".formatted(
                 id.namespace().value(),
-                id.path().value().replace('/', '.')
+                id.path().replace('/', '.')
         );
     }
 

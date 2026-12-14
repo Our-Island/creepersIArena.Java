@@ -1,14 +1,13 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
 import org.bukkit.World;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
 import top.ourisland.creepersiarena.core.bootstrap.ListenerBinder;
 import top.ourisland.creepersiarena.core.bootstrap.StageTask;
 import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 import top.ourisland.creepersiarena.core.game.flow.PlayerStateRulesListener;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyEntryListener;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyManager;
@@ -72,17 +71,14 @@ public final class LobbyModule implements IBootstrapModule {
 
         binder.register(
                 "LobbyEntryListener", () -> new LobbyEntryListener(
-                        rt.plugin(),
-                        rt.log(),
                         rt.requireService(LobbyService.class),
-                        rt.requireService(PlayerSessionStore.class),
-                        rt.requireService(PlayerActions.class)
+                        rt.requireService(SessionRoster.class)
                 )
         );
 
         binder.register(
                 "PlayerStateRulesListener", () -> new PlayerStateRulesListener(
-                        rt.requireService(PlayerSessionStore.class),
+                        rt.requireService(SessionRoster.class),
                         rt.requireService(LobbyService.class),
                         rt.requireService(ConfigManager.class)
                 )

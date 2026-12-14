@@ -1,6 +1,6 @@
 package top.ourisland.creepersiarena.api.database;
 
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
 
 import java.sql.Connection;
 

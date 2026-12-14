@@ -1,8 +1,12 @@
 package top.ourisland.creepersiarena.core.command;
 
 import com.mojang.brigadier.tree.CommandNode;
+import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
 
+import java.lang.reflect.Proxy;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -12,19 +16,55 @@ class CommandTreeRegistrationTest {
 
     @Test
     void buildsOnlyTheCurrentPlayerAndAdminRoots() {
-        var roots = new CiaCommandRoots(null);
+        var roots = roots();
 
         var player = roots.playerRoot().build();
         var admin = roots.adminRoot(CiaCommandConstants.ADMIN_ROOT_LITERAL).build();
 
         assertEquals("cia", player.getName());
         assertEquals("ciaa", admin.getName());
-        assertEquals(Set.of(
-                "help", "join", "leave", "job", "team", "language", "pref", "balance", "store", "particles"
-        ), childNames(player));
-        assertEquals(Set.of(
-                "help", "game", "ability", "database", "economy", "store", "language", "reload", "extension", "config"
-        ), childNames(admin));
+        assertEquals(
+                Set.of(
+                        "help",
+                        "join",
+                        "leave",
+                        "job",
+                        "team",
+                        "language",
+                        "pref",
+                        "balance",
+                        "store",
+                        "particles"
+                ), childNames(player)
+        );
+        assertEquals(
+                Set.of(
+                        "help",
+                        "game",
+                        "ability",
+                        "database",
+                        "economy",
+                        "store",
+                        "language",
+                        "reload",
+                        "extension",
+                        "config"
+                ), childNames(admin)
+        );
+    }
+
+    private static CiaCommandRoots roots() {
+        var plugin = (Plugin) Proxy.newProxyInstance(
+                Plugin.class.getClassLoader(),
+                new Class<?>[]{Plugin.class},
+                (_, method, _) -> {
+                    if (method.getName().equals("getSLF4JLogger")) {
+                        return LoggerFactory.getLogger(CommandTreeRegistrationTest.class);
+                    }
+                    throw new AssertionError(method);
+                }
+        );
+        return new CiaCommandRoots(new BootstrapRuntime(plugin, () -> fail("Unexpected reload")));
     }
 
     private static Set<String> childNames(CommandNode<?> node) {
@@ -36,14 +76,23 @@ class CommandTreeRegistrationTest {
 
     @Test
     void retainsEveryGroupedCommandPath() {
-        var roots = new CiaCommandRoots(null);
+        var roots = roots();
         var player = roots.playerRoot().build();
         var admin = roots.adminRoot(CiaCommandConstants.ADMIN_ROOT_LITERAL).build();
 
-        assertChildren(player.getChild("pref"), Set.of("language", "particles", "scoreboard", "reset"));
+        assertChildren(
+                player.getChild("pref"),
+                Set.of("language", "particles", "scoreboard", "reset")
+        );
         assertChildren(player.getChild("particles"), Set.of("off", "select"));
-        assertChildren(admin.getChild("game"), Set.of("mode", "arena", "skip", "cooldown", "regen", "mutation", "entrance"));
-        assertChildren(admin.getChild("ability"), Set.of("list", "reload", "info", "enable", "disable"));
+        assertChildren(
+                admin.getChild("game"),
+                Set.of("mode", "arena", "skip", "cooldown", "regen", "mutation", "entrance")
+        );
+        assertChildren(
+                admin.getChild("ability"),
+                Set.of("list", "reload", "info", "enable", "disable")
+        );
         assertChildren(admin.getChild("database"), Set.of("status", "ping", "tables"));
         assertChildren(admin.getChild("economy"), Set.of("balance", "give", "take", "set"));
         assertChildren(admin.getChild("extension"), Set.of("list", "info", "dump"));
@@ -59,7 +108,7 @@ class CommandTreeRegistrationTest {
         assertTrue(CiaCommandConstants.PLAYER_ROOT_ALIASES.isEmpty());
         assertTrue(CiaCommandConstants.ADMIN_ROOT_ALIASES.isEmpty());
 
-        var roots = new CiaCommandRoots(null);
+        var roots = roots();
         var player = roots.playerRoot().build();
         var admin = roots.adminRoot(CiaCommandConstants.ADMIN_ROOT_LITERAL).build();
 

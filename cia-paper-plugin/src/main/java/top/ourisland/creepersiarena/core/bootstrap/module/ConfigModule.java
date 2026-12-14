@@ -23,12 +23,10 @@ public final class ConfigModule implements IBootstrapModule {
     @Override
     public StageTask install(BootstrapRuntime rt) {
         return StageTask.of(() -> {
-            var configManager = new ConfigManager(rt.plugin(), rt.log());
+            var configManager = rt.requireService(ConfigManager.class);
 
             configManager.reloadAll();
             I18n.init(configManager, rt.log());
-
-            rt.putService(ConfigManager.class, configManager);
         }, "Loading configs...", "Finished loading configs.");
     }
 

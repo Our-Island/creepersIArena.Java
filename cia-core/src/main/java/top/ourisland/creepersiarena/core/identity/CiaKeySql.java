@@ -1,7 +1,7 @@
 package top.ourisland.creepersiarena.core.identity;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
+import top.ourisland.creepersiarena.game.api.ContentId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -21,7 +21,7 @@ public final class CiaKeySql {
             @NonNull PreparedStatement statement,
             int namespaceIndex,
             int pathIndex,
-            CiaKey key
+            ContentId key
     ) throws SQLException {
         Objects.requireNonNull(statement, "statement is marked non-null but is null");
         if (key == null) {
@@ -36,15 +36,15 @@ public final class CiaKeySql {
             @NonNull PreparedStatement statement,
             int namespaceIndex,
             int pathIndex,
-            @NonNull CiaKey key
+            @NonNull ContentId key
     ) throws SQLException {
         Objects.requireNonNull(statement, "statement is marked non-null but is null");
         Objects.requireNonNull(key, "key is marked non-null but is null");
         statement.setString(namespaceIndex, key.namespace().value());
-        statement.setString(pathIndex, key.path().value());
+        statement.setString(pathIndex, key.path());
     }
 
-    public static CiaKey read(
+    public static ContentId read(
             @NonNull ResultSet result,
             String namespaceColumn,
             String pathColumn
@@ -53,14 +53,14 @@ public final class CiaKeySql {
         return read(result.getString(namespaceColumn), result.getString(pathColumn));
     }
 
-    public static CiaKey read(String namespace, String path) {
+    public static ContentId read(String namespace, String path) {
         if (namespace == null || path == null) {
             throw new IllegalArgumentException("CIA id namespace/path columns must both be non-null");
         }
-        return CiaKey.of(CiaNamespace.parse(namespace), path);
+        return new ContentId(new Namespace(namespace), path);
     }
 
-    public static CiaKey read(
+    public static ContentId read(
             @NonNull ResultSet result,
             int namespaceIndex,
             int pathIndex
@@ -69,7 +69,7 @@ public final class CiaKeySql {
         return read(result.getString(namespaceIndex), result.getString(pathIndex));
     }
 
-    public static CiaKey readNullable(String namespace, String path) {
+    public static ContentId readNullable(String namespace, String path) {
         if (namespace == null && path == null) {
             return null;
         }

@@ -1,6 +1,6 @@
 package top.ourisland.creepersiarena.api.extension.annotation;
 
-import top.ourisland.creepersiarena.api.extension.CiaExtensionLoadOrder;
+import top.ourisland.creepersiarena.extension.api.LoadOrder;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -10,8 +10,9 @@ import java.lang.annotation.Target;
 /**
  * Compile-time metadata for a CIA extension entry point.
  * <p>
- * Annotate exactly one {@code ICiaExtension} implementation in an extension module. The CIA annotation processor
- * generates both {@code cia-extension.yml} and the {@code ServiceLoader} provider file used by the runtime loader.
+ * Annotate exactly one {@code ICiaExtension} implementation in an extension module. The CIA
+ * annotation processor generates both {@code cia-extension.yml} and the {@code ServiceLoader}
+ * provider file used by the runtime loader.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.SOURCE)
@@ -50,11 +51,11 @@ public @interface CiaExtensionInfo {
      *
      * @return descriptor API version
      */
-    int apiVersion() default 1;
+    int apiVersion() default 2;
 
     /**
-     * Supported CreepersIArena version or version range. When empty, the generated descriptor uses the extension
-     * version.
+     * Supported CreepersIArena version or version range. When empty, the generated descriptor uses
+     * the extension version.
      *
      * @return supported CreepersIArena version expression
      */
@@ -86,6 +87,6 @@ public @interface CiaExtensionInfo {
      *
      * @return load order
      */
-    CiaExtensionLoadOrder loadOrder() default CiaExtensionLoadOrder.NORMAL;
+    LoadOrder loadOrder() default LoadOrder.NORMAL;
 
 }

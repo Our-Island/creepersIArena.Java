@@ -39,7 +39,7 @@ public final class ServiceRegistry {
      */
     <T> T require(@NonNull Class<T> type) {
         Objects.requireNonNull(type, "type is marked non-null but is null");
-        return get(type);
+        return Objects.requireNonNull(get(type), () -> "Missing service " + type.getName());
     }
 
     /**

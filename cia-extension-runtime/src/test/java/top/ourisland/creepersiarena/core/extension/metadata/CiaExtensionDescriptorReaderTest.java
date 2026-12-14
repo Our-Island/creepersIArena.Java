@@ -2,8 +2,8 @@ package top.ourisland.creepersiarena.core.extension.metadata;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor;
-import top.ourisland.creepersiarena.api.extension.CiaExtensionLoadOrder;
+import top.ourisland.creepersiarena.extension.api.Descriptor;
+import top.ourisland.creepersiarena.extension.api.LoadOrder;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,24 +44,24 @@ class CiaExtensionDescriptorReaderTest {
 
         var descriptor = reader.read(jar);
 
-        assertEquals("custom-warrior", descriptor.id().value());
-        assertEquals("custom", descriptor.namespace().value());
-        assertEquals("Custom Warrior", descriptor.name());
-        assertEquals("1.0.0", descriptor.version());
-        assertEquals("com.example.CustomWarriorExtension", descriptor.mainClass());
-        assertEquals(1, descriptor.apiVersion());
-        assertEquals("[0.1.0,0.2.0)", descriptor.ciaVersion());
-        assertEquals(CiaExtensionLoadOrder.EARLY, descriptor.loadOrder());
-        assertEquals(2, descriptor.authors().size());
-        assertEquals("Our Island", descriptor.authors().getFirst());
-        assertEquals("cia-default-content", descriptor.requiredDependencyIds().getFirst().value());
-        assertEquals("some-other-extension", descriptor.optionalDependencyIds().getFirst().value());
+        assertEquals("custom-warrior", descriptor.getId().value());
+        assertEquals("custom", descriptor.getNamespace().value());
+        assertEquals("Custom Warrior", descriptor.getName());
+        assertEquals("1.0.0", descriptor.getVersion());
+        assertEquals("com.example.CustomWarriorExtension", descriptor.getMainClass());
+        assertEquals(1, descriptor.getApiVersion());
+        assertEquals("[0.1.0,0.2.0)", descriptor.getCiaVersion());
+        assertEquals(LoadOrder.EARLY, descriptor.getOrder());
+        assertEquals(2, descriptor.getAuthors().size());
+        assertEquals("Our Island", descriptor.getAuthors().getFirst());
+        assertEquals("cia-default-content", descriptor.getRequired().getFirst().value());
+        assertEquals("some-other-extension", descriptor.getOptional().getFirst().value());
     }
 
     private Path createJar(String descriptor) throws IOException {
         var jar = Files.createTempFile(tempDir, "extension-", ".cia.jar");
         try (var output = new JarOutputStream(Files.newOutputStream(jar))) {
-            output.putNextEntry(new JarEntry(CiaExtensionDescriptor.DESCRIPTOR_ENTRY));
+            output.putNextEntry(new JarEntry(Descriptor.DESCRIPTOR_ENTRY));
             output.write(descriptor.getBytes(StandardCharsets.UTF_8));
             output.closeEntry();
         }
@@ -84,11 +84,12 @@ class CiaExtensionDescriptorReaderTest {
                   optional: []
                 """);
 
-        CiaExtensionDescriptor descriptor = reader.read(jar);
+        Descriptor descriptor = reader.read(jar);
 
-        assertEquals(CiaExtensionLoadOrder.NORMAL, descriptor.loadOrder());
-        assertTrue(descriptor.authors().isEmpty());
-        assertTrue(descriptor.dependencies().isEmpty());
+        assertEquals(LoadOrder.NORMAL, descriptor.getOrder());
+        assertTrue(descriptor.getAuthors().isEmpty());
+        assertTrue(descriptor.getRequired().isEmpty());
+        assertTrue(descriptor.getOptional().isEmpty());
     }
 
     @Test
@@ -102,7 +103,7 @@ class CiaExtensionDescriptorReaderTest {
 
         var ex = assertThrows(CiaExtensionDescriptorException.class, () -> reader.read(jar));
 
-        assertTrue(ex.getMessage().contains(CiaExtensionDescriptor.DESCRIPTOR_ENTRY));
+        assertTrue(ex.getMessage().contains(Descriptor.DESCRIPTOR_ENTRY));
     }
 
     @Test

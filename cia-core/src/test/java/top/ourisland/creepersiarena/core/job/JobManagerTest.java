@@ -3,12 +3,13 @@ package top.ourisland.creepersiarena.core.job;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.IJob;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.List;
 
@@ -19,7 +20,10 @@ class JobManagerTest {
     @Test
     void resolvesOnlyStrictTypedJobIdsAndKeepsOwner() {
         var namespaces = new NamespaceRegistry();
-        var owner = RegistrationOwnerAuthority.issue(ExtensionId.parse("default-content"), CiaNamespace.parse("cia"));
+        var owner = RegistrationOwnerAuthority.issue(
+                new ExtensionId("default-content"),
+                new Namespace("cia")
+        );
         namespaces.claim(owner);
         var manager = new JobManager(namespaces);
         var job = new CreeperLikeJob();
@@ -36,7 +40,10 @@ class JobManagerTest {
     @Test
     void duplicateRegistrationFailsInsteadOfReplacing() {
         var namespaces = new NamespaceRegistry();
-        var owner = RegistrationOwnerAuthority.issue(ExtensionId.parse("default-content"), CiaNamespace.parse("cia"));
+        var owner = RegistrationOwnerAuthority.issue(
+                new ExtensionId("default-content"),
+                new Namespace("cia")
+        );
         namespaces.claim(owner);
         var manager = new JobManager(namespaces);
         manager.register(owner, new CreeperLikeJob());
@@ -53,7 +60,7 @@ class JobManagerTest {
         }
 
         @Override
-        public ItemStack[] armorTemplate() {
+        public ItemStack[] armorTemplate(TeamId team) {
             return new ItemStack[4];
         }
 

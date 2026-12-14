@@ -8,11 +8,11 @@ import top.ourisland.creepersiarena.api.ability.AbilityId
 import top.ourisland.creepersiarena.api.economy.CurrencyId
 import top.ourisland.creepersiarena.api.economy.cosmetic.CosmeticId
 import top.ourisland.creepersiarena.api.economy.store.StoreId
-import top.ourisland.creepersiarena.api.game.arena.ArenaId
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.core.command.CommandParsers
 import top.ourisland.creepersiarena.core.command.model.ConfigTarget
+import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.GameModeId
 
 private typealias Context = CommandContext<CommandSourceStack>
 
@@ -43,13 +43,13 @@ object CiaArguments {
         CosmeticId.of(CiaKeyArgument.get(ctx, name))
 
     fun modeId(ctx: Context, name: String) =
-        GameModeId.of(CiaKeyArgument.get(ctx, name))
+        GameModeId(CiaKeyArgument.get(ctx, name))
 
     fun abilityId(ctx: Context, name: String) =
         AbilityId.of(CiaKeyArgument.get(ctx, name))
 
     fun arenaId(ctx: Context, name: String) =
-        ArenaId.parse(StringArgumentType.getString(ctx, name))
+        ArenaId(StringArgumentType.getString(ctx, name))
 
     fun teamId(ctx: Context, name: String) =
         CommandParsers.parseTeamId(StringArgumentType.getString(ctx, name))

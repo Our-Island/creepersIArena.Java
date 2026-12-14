@@ -4,12 +4,22 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.slf4j.helpers.NOPLogger.NOP_LOGGER
+import top.ourisland.creepersiarena.api.ability.AbilityDecision
+import top.ourisland.creepersiarena.api.ability.CoreAbilities
+import top.ourisland.creepersiarena.api.game.mode.context.JoinSource
 import top.ourisland.creepersiarena.api.game.team.TeamId
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_PROGRESS_FEEDBACK
 import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.config.BattleModeConfig
 import top.ourisland.creepersiarena.game.api.*
+import top.ourisland.creepersiarena.game.api.player.AbilityRule
+import top.ourisland.creepersiarena.game.api.player.PlayerModeConfig
+import top.ourisland.creepersiarena.game.api.player.PlayerSettings
+import top.ourisland.creepersiarena.game.api.player.Point
 import top.ourisland.creepersiarena.game.runtime.GameDefinitionRegistry
 import top.ourisland.creepersiarena.game.runtime.GameSessionManager
+import top.ourisland.creepersiarena.game.runtime.player.*
 import java.util.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 
 class BattleScoreTest {
@@ -83,65 +93,109 @@ class BattleScoreTest {
         assertEquals(50, next.progress)
     }
 
-    private fun fighter() =
-        Participation(PlayerId(UUID.randomUUID()), UUID.randomUUID(), UUID.randomUUID())
-
     @Test
     fun killUsesCurrentRosterAndBothParticipationGenerations() = runTest {
-        val killer = fighter()
-        val victim = fighter()
-        val third = fighter()
-        val mode = object : GameModeDefinition<BattleScoring.State> {
-
-            override fun id() =
-                GameModeId(ContentId(Namespace("cia"), "battle"))
-
-            override fun createSession(context: Creation) =
-                BattleScoring(context.session, config)
-
+        val killer = PlayerId(UUID.randomUUID())
+        val victim = PlayerId(UUID.randomUUID())
+        val third = PlayerId(UUID.randomUUID())
+        val mode = GameModeId(ContentId(Namespace("cia"), "battle"))
+        val anchor = Point(UUID.randomUUID(), 0.0, 64.0, 0.0)
+        val settings = PlayerSettings(
+            anchor, anchor, anchor, 0, 1, emptyList(),
+            mapOf(
+                CoreAbilities.RESPAWN_COUNTDOWN to AbilityRule(AbilityDecision.ALLOW),
+                BATTLE_PROGRESS_FEEDBACK to AbilityRule(AbilityDecision.ALLOW, setOf("BATTLE")),
+            ),
+        )
+        val connections = PlayerLifecycleManager()
+        val registry = GameDefinitionRegistry().apply {
+            register(SessionPlayerModes(connections).define(mode) {
+                PlayerModeConfig(settings, BattleRules(config, emptyMap()))
+            })
         }
-        val registry = GameDefinitionRegistry().apply { register(mode) }
+        val feedback = mutableListOf<BattleProgress>()
+        val deliver = CompletableDeferred<Unit>()
         val manager = GameSessionManager(
             this,
             registry,
             { listOf(ArenaId("test")) },
-            { _, _ -> null },
-            NOP_LOGGER
+            { _, effect ->
+                if (effect is BattleProgress) {
+                    deliver.await()
+                    feedback += effect
+                }
+                null
+            },
+            NOP_LOGGER,
         )
-
+        val coordinator = GameCoordinator(connections, manager) {}
         try {
-            val session = manager.start(mode.id())
-            session.send(BattleScoring.Join(killer, red))
-            session.send(BattleScoring.Join(victim, blue))
-            session.send(BattleScoring.Join(third, red))
-            val before = session.snapshot() as BattleScoring.View
-            val kill = session.prepare(BattleScoring.Kill(victim), killer)
-            val late = session.prepare(BattleScoring.Kill(victim), killer)
+            val session = coordinator.start(mode)
+            fun roster() = session.snapshot() as RosterSnapshot<*>
+            fun member(id: PlayerId) = roster().members.getValue(id)
+            fun score() = (roster().mode as BattleState).score
+            fun token(id: PlayerId) = requireNotNull(member(id).participation)
 
-            assertEquals(Receipt(Outcome.ACCEPTED, 4), session.send(kill))
-            assertEquals(Receipt(Outcome.DUPLICATE, 4), session.send(kill))
-            assertEquals(Outcome.REJECTED, session.send(BattleScoring.Kill(third), killer).outcome)
-            assertEquals(Outcome.REJECTED, session.send(BattleScoring.Kill(killer), killer).outcome)
-            val after = session.snapshot() as BattleScoring.View
-            assertEquals(0, before.score.killsFor(1))
-            assertEquals(1, after.score.killsFor(1))
-            assertEquals(75, after.score.progress)
+            suspend fun act(player: PlayerId, action: PlayerAction) {
+                val receipt = session.send(PlayerInput(member(player), action))
+                assertEquals(Outcome.ACCEPTED, receipt.outcome)
+            }
 
-            session.send(BattleScoring.Leave, victim)
-            session.send(BattleScoring.Leave, third)
-            val replacement = victim.copy(generation = UUID.randomUUID())
-            session.send(BattleScoring.Join(replacement, blue))
-            assertEquals(Outcome.REJECTED, session.send(late).outcome)
-            val current = BattleScoring.Kill(replacement)
-            assertEquals(Outcome.ACCEPTED, session.send(current, killer).outcome)
-            session.send(BattleScoring.Leave, killer)
-            assertEquals(Outcome.STALE, session.send(current, killer).outcome)
-            val final = session.snapshot() as BattleScoring.View
-            assertEquals(2, final.score.killsFor(1))
-            assertEquals(175, final.score.progress)
+            suspend fun join(player: PlayerId, team: TeamId?) {
+                coordinator.login(player)
+                if (team != null) act(player, PlayerAction.SelectTeam(team))
+                act(player, PlayerAction.Join(JoinSource.HUB_REQUEST))
+            }
+
+            join(killer, null)
+            join(victim, null)
+            join(third, red)
+            assertEquals(red, member(killer).team)
+            assertEquals(blue, member(victim).team)
+            val attacker = token(killer)
+            val target = token(victim)
+            val before = score()
+            act(victim, PlayerAction.Damage(attacker, false))
+            val death = PlayerInput(member(victim), PlayerAction.Death())
+            val kill = session.prepare(death, target)
+            val late = session.prepare(death, target)
+            assertEquals(Outcome.ACCEPTED, session.send(kill).outcome)
+            assertEquals(Outcome.DUPLICATE, session.send(kill).outcome)
+            assertEquals(0, before.killsFor(1))
+            assertEquals(1, score().killsFor(1))
+            assertEquals(75, score().progress)
+
+            act(third, PlayerAction.Death(attacker))
+            assertEquals(75, score().progress)
+            coordinator.disconnect(member(third).connection, Departure.QUIT)
+            coordinator.disconnect(member(victim).connection, Departure.QUIT)
+            join(victim, blue)
+            assertEquals(Outcome.STALE, session.send(late).outcome)
+            act(victim, PlayerAction.Death(attacker))
+            assertEquals(2, score().killsFor(1))
+            assertEquals(175, score().progress)
+            deliver.complete(Unit)
+            testScheduler.runCurrent()
+            assertEquals(
+                listOf(
+                    BattleProgress(attacker, 75, config.mapProgressTarget),
+                    BattleProgress(attacker, 175, config.mapProgressTarget),
+                ),
+                feedback,
+            )
+
+            act(victim, PlayerAction.ObservedRespawn)
+            repeat(config.respawnTimeSeconds) { session.send(LogicalStep()) }
+            assertEquals(blue, member(victim).team)
+            assertEquals(PlayerState.IN_GAME, member(victim).state)
+            coordinator.disconnect(member(killer).connection, Departure.QUIT)
+            join(killer, red)
+            act(victim, PlayerAction.Death(attacker))
+            assertEquals(175, score().progress)
         } finally {
-            manager.close()
+            coordinator.close()
         }
+        assertEquals(2, feedback.size)
     }
 
 }

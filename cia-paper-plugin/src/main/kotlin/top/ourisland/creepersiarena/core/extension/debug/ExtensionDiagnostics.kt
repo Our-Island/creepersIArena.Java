@@ -1,15 +1,14 @@
 package top.ourisland.creepersiarena.core.extension.debug
 
-import top.ourisland.creepersiarena.api.identity.ExtensionId
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog
-import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionLoadFailure
-import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionManager
-import top.ourisland.creepersiarena.core.extension.loading.LoadedCiaExtension
-import top.ourisland.creepersiarena.core.game.ModeRegistry
+import top.ourisland.creepersiarena.core.extension.loading.PaperExtensions
+import top.ourisland.creepersiarena.core.extension.loading.PaperRegistration
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent
 import top.ourisland.creepersiarena.core.job.JobManager
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry
+import top.ourisland.creepersiarena.extension.api.ExtensionId
+import top.ourisland.creepersiarena.extension.runtime.ExtensionRuntime
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -22,45 +21,42 @@ object ExtensionDiagnostics {
     @JvmStatic
     fun infoLines(rt: BootstrapRuntime, rawId: String): List<String> {
         val id = try {
-            ExtensionId.parse(rawId)
+            ExtensionId(rawId)
         } catch (exception: IllegalArgumentException) {
             return listOf(exception.message ?: "Invalid extension id: $rawId")
         }
 
-        val manager = rt.requireService(CiaExtensionManager::class.java)
+        val manager = rt.requireService(PaperExtensions::class.java)
 
-        val loaded = manager.loadedExtension(id)
+        val loaded = manager.registrations.find { it.source.descriptor.id == id }
         if (loaded != null) return loadedInfoLines(rt, loaded)
 
-        val failure = manager.loadFailure(id)
-        if (failure != null) return failureInfoLines(failure)
-
-        return listOf("CIA extension not found: ${id.value()}")
+        return listOf("CIA extension not found: ${id.value}")
     }
 
     private fun loadedInfoLines(
         rt: BootstrapRuntime,
-        loaded: LoadedCiaExtension
+        loaded: PaperRegistration
     ): List<String> {
-        val descriptor = loaded.descriptor()
-        val snapshot = loaded.registrations()
+        val descriptor = loaded.source.descriptor
+        val snapshot = loaded.snapshot()
         val lines = ArrayList<String>()
 
-        lines.add("id=${descriptor.id().value()}")
-        lines.add("namespace=${descriptor.namespace().value()}")
-        lines.add("status=${if (loaded.enabled()) "ENABLED" else "LOADED"}")
-        lines.add("name=${descriptor.name()}")
-        lines.add("version=${descriptor.version()}")
-        lines.add("main=${descriptor.mainClass()}")
-        lines.add("api-version=${descriptor.apiVersion()}")
-        lines.add("cia-version=${descriptor.ciaVersion()}")
-        lines.add("load-order=${descriptor.loadOrder()}")
-        lines.add("authors=${descriptor.authors()}")
-        lines.add("required-dependencies=${descriptor.requiredDependencyIds()}")
-        lines.add("optional-dependencies=${descriptor.optionalDependencyIds()}")
-        lines.add("jar=${loaded.jarPath()}")
-        lines.add("data-folder=${loaded.context().dataFolder()}")
-        lines.add("loaded-at=${loaded.loadedAt()}")
+        lines.add("id=${descriptor.id.value}")
+        lines.add("namespace=${descriptor.namespace.value}")
+        lines.add("status=ENABLED")
+        lines.add("name=${descriptor.name}")
+        lines.add("version=${descriptor.version}")
+        lines.add("main=${descriptor.mainClass}")
+        lines.add("api-version=${descriptor.apiVersion}")
+        lines.add("cia-version=${descriptor.ciaVersion}")
+        lines.add("load-order=${descriptor.order}")
+        lines.add("authors=${descriptor.authors}")
+        lines.add("required-dependencies=${descriptor.required}")
+        lines.add("optional-dependencies=${descriptor.optional}")
+        lines.add("jar=${loaded.source.jar}")
+        lines.add("data-folder=${loaded.context.dataFolder()}")
+        lines.add("loaded-at=${loaded.loadedAt}")
 
         appendList(lines, "registered-jobs", snapshot.jobs())
         appendList(lines, "registered-skills", snapshot.skills())
@@ -70,18 +66,8 @@ object ExtensionDiagnostics {
         appendList(lines, "merged-yaml-resources", snapshot.mergedYamlResources())
         appendList(lines, "merged-properties-resources", snapshot.mergedPropertiesResources())
 
-        appendOwnerRuntimeView(rt, descriptor.id(), lines)
+        appendOwnerRuntimeView(rt, descriptor.id, lines)
         return lines
-    }
-
-    private fun failureInfoLines(failure: CiaExtensionLoadFailure): List<String> {
-        return listOf(
-            "id=${failure.id().value()}",
-            "status=FAILED",
-            "jar=${failure.jarPath()}",
-            "failed-at=${failure.failedAt()}",
-            "message=${failure.message()}"
-        )
     }
 
     private fun appendList(
@@ -114,7 +100,9 @@ object ExtensionDiagnostics {
         appendList(
             lines,
             "catalog-modes",
-            ownedIds(catalog.registeredModes(), extensionId) { it.toString() })
+            rt.requireService(ExtensionRuntime::class.java).definition(extensionId)
+                    ?.modes.orEmpty().map { it.id().asString() },
+        )
     }
 
     private fun sorted(values: List<String>): List<String> =
@@ -134,7 +122,7 @@ object ExtensionDiagnostics {
 
     @JvmStatic
     fun writeDump(rt: BootstrapRuntime): Path {
-        val target = rt.plugin()
+        val target = rt.plugin
                 .dataFolder
                 .toPath()
                 .resolve("extension-cache/extensions-dump.txt")
@@ -158,31 +146,23 @@ object ExtensionDiagnostics {
 
         lines.add("# CreepersIArena extension dump")
         lines.add("generated-at=${DateTimeFormatter.ISO_INSTANT.format(Instant.now())}")
-        lines.add("plugin=${rt.plugin().name} version=${rt.plugin().pluginMeta.version}")
+        lines.add("plugin=${rt.plugin.name} version=${rt.plugin.pluginMeta.version}")
         lines.add("")
         lines.add("## Extensions")
         lines.addAll(listLines(rt))
         lines.add("")
 
-        val manager = rt.requireService(CiaExtensionManager::class.java)
+        val manager = rt.requireService(PaperExtensions::class.java)
 
-        manager.loadedExtensions()
+        manager.registrations
                 .sortedBy {
-                    it.descriptor().id().value()
+                    it.source.descriptor.id.value
                 }
                 .forEach {
-                    lines.add("## Extension ${it.descriptor().id().value()}")
+                    lines.add("## Extension ${it.source.descriptor.id.value}")
                     lines.addAll(loadedInfoLines(rt, it))
                     lines.add("")
                 }
-
-        if (manager.loadFailures().isNotEmpty()) {
-            lines.add("## Failed extensions")
-            manager.loadFailures().forEach {
-                lines.addAll(failureInfoLines(it))
-                lines.add("")
-            }
-        }
 
         lines.add("## Runtime registry owners")
         appendRuntimeOwners(rt, lines)
@@ -192,24 +172,24 @@ object ExtensionDiagnostics {
 
     @JvmStatic
     fun listLines(rt: BootstrapRuntime): List<String> {
-        val manager = rt.requireService(CiaExtensionManager::class.java)
+        val manager = rt.requireService(PaperExtensions::class.java)
         val lines = ArrayList<String>()
 
         lines.add(
-            "CIA extensions: loaded=${manager.loadedExtensions().size} failed=${manager.loadFailures().size}"
+            "CIA extensions: loaded=${manager.registrations.size} failed=0"
         )
 
-        manager.loadedExtensions()
-                .sortedBy { it.descriptor().id().value() }
+        manager.registrations
+                .sortedBy { it.source.descriptor.id.value }
                 .forEach {
-                    val descriptor = it.descriptor()
-                    val snapshot = it.registrations()
+                    val descriptor = it.source.descriptor
+                    val snapshot = it.snapshot()
 
                     lines.add(
-                        "- ${descriptor.id().value()}" +
-                                " namespace=${descriptor.namespace().value()}" +
-                                " [${if (it.enabled()) "ENABLED" else "LOADED"}]" +
-                                " version=${descriptor.version()}" +
+                        "- ${descriptor.id.value}" +
+                                " namespace=${descriptor.namespace.value}" +
+                                " [ENABLED]" +
+                                " version=${descriptor.version}" +
                                 " jobs=${snapshot.jobs().size}" +
                                 " skills=${snapshot.skills().size}" +
                                 " modes=${snapshot.modes().size}" +
@@ -218,11 +198,7 @@ object ExtensionDiagnostics {
                     )
                 }
 
-        manager.loadFailures().forEach {
-            lines.add("- ${it.id().value()} [FAILED] ${it.message()}")
-        }
-
-        if (manager.loadedExtensions().isEmpty() && manager.loadFailures().isEmpty()) {
+        if (manager.registrations.isEmpty()) {
             lines.add("No CIA extensions have been discovered.")
         }
 
@@ -238,7 +214,6 @@ object ExtensionDiagnostics {
             appendGrouped(lines, "catalog.modules", catalog.registeredModules()) { it.toString() }
             appendGrouped(lines, "catalog.jobs", catalog.registeredJobs()) { it.toString() }
             appendGrouped(lines, "catalog.skills", catalog.registeredSkills()) { it.toString() }
-            appendGrouped(lines, "catalog.modes", catalog.registeredModes()) { it.toString() }
         }
 
         val jobs = rt.getService(JobManager::class.java)
@@ -251,9 +226,8 @@ object ExtensionDiagnostics {
             appendGrouped(lines, "runtime.skills", skills.registeredSkills()) { it.toString() }
         }
 
-        val games = rt.getService(ModeRegistry::class.java)
-        if (games != null) {
-            appendGrouped(lines, "runtime.modes", games.registeredModes()) { it.toString() }
+        rt.getService(ExtensionRuntime::class.java)?.let { runtime ->
+            appendList(lines, "runtime.modes", sorted(runtime.playerModes.map { it.asString() }))
         }
     }
 
@@ -269,7 +243,7 @@ object ExtensionDiagnostics {
 
         for (component in components) {
             grouped
-                    .getOrPut(component.owner().extensionId().value()) { ArrayList() }
+                    .getOrPut(component.owner().extensionId().value) { ArrayList() }
                     .add(keyFn(component.id()))
         }
 

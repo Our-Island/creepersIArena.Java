@@ -1,13 +1,15 @@
 package top.ourisland.creepersiarena.game.runtime.player
 
+import top.ourisland.creepersiarena.api.ability.AbilityId
 import top.ourisland.creepersiarena.api.ability.CoreAbilities
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.api.player.*
+import java.util.function.Function
 
 class RosterSnapshot<S : GameState> internal constructor(
     private val session: GameSessionId,
     private val revision: Long,
-    private val phase: PhaseInstanceId,
+    private val rules: PlayerRules<S>,
     override val mode: S,
     override val settings: PlayerSettings,
     members: Map<PlayerId, Member>,
@@ -30,8 +32,44 @@ class RosterSnapshot<S : GameState> internal constructor(
     override fun revision() =
         revision
 
+    private val phase = rules.phase(mode)
+
     override fun phase() =
         phase
+
+    fun teams(member: Member) =
+        rules.teams(mode, member)
+
+    val phaseName
+        get() = rules.phaseName(mode)
+
+    fun ability(member: Member?, id: AbilityId) =
+        rules.ability(mode, member, id)
+
+    override fun enabled(member: Member?, ability: AbilityId) =
+        rules.enabled(this, member, ability)
+
+    fun allowSkillTicks(member: Member) =
+        rules.allowSkillTicks(mode, member)
+
+    fun acceptsLobbyInput(member: Member) =
+        rules.acceptsLobbyInput(mode, member)
+
+    fun allowEntrance(member: Member) =
+        rules.allowEntrance(mode, member)
+
+    fun showJobs(member: Member) =
+        rules.showJobs(mode, member)
+
+    internal fun selectionAfterLeave(member: Member) =
+        LobbySelection(member.job, rules.teamAfterLeave(member), member.page)
+
+    fun respawnPlan(member: Member) =
+        if (member.dead && member.state == PlayerState.HUB) {
+            RespawnPlan(settings.hub, Destination.Hub)
+        } else {
+            rules.plan(this, member)
+        }
 
     override fun players(): Map<PlayerId, PlayerSnapshot> =
         attached
@@ -42,45 +80,46 @@ fun PlayerSettings.respawnPlan(
     decision: Respawn,
     enabled: Boolean,
     spawn: Point
-): RespawnPlan = when (decision) {
-    Respawn.Hub ->
-        RespawnPlan(hub, Destination.Hub)
+): RespawnPlan =
+    when (decision) {
+        Respawn.Hub ->
+            RespawnPlan(hub, Destination.Hub)
 
-    is Respawn.Spectate -> {
-        val point = decision.point ?: death
-        RespawnPlan(point, Destination.Spectate(point))
+        is Respawn.Spectate -> {
+            val point = decision.point ?: death
+            RespawnPlan(point, Destination.Spectate(point))
+        }
+
+        is Respawn.Countdown -> when {
+            !enabled && disabledRespawn == DisabledRespawn.HUB ->
+                RespawnPlan(
+                    hub,
+                    Destination.Hub
+                )
+
+            !enabled && disabledRespawn == DisabledRespawn.SPECTATE ->
+                RespawnPlan(
+                    spectator,
+                    Destination.Spectate(spectator),
+                    nextTick = true
+                )
+
+            !enabled || decision.seconds <= 0 ->
+                RespawnPlan(
+                    spawn,
+                    Destination.Game,
+                    nextTick = true
+                )
+
+            else -> RespawnPlan(
+                death,
+                null,
+                decision.seconds
+            )
+        }
     }
 
-    is Respawn.Countdown -> when {
-        !enabled && disabledRespawn == DisabledRespawn.HUB ->
-            RespawnPlan(
-                hub,
-                Destination.Hub
-            )
-
-        !enabled && disabledRespawn == DisabledRespawn.SPECTATE ->
-            RespawnPlan(
-                spectator,
-                Destination.Spectate(spectator),
-                nextTick = true
-            )
-
-        !enabled || decision.seconds <= 0 ->
-            RespawnPlan(
-                spawn,
-                Destination.Game,
-                nextTick = true
-            )
-
-        else -> RespawnPlan(
-            death,
-            null,
-            decision.seconds
-        )
-    }
-}
-
-fun <S : GameState> PlayerRules<S>.plan(
+private fun <S : GameState> PlayerRules<S>.plan(
     view: RosterSnapshot<S>,
     member: Member
 ): RespawnPlan {
@@ -93,7 +132,7 @@ fun <S : GameState> PlayerRules<S>.plan(
                 else -> view.settings.disabledRespawn == DisabledRespawn.IMMEDIATE_RESPAWN
             })
     val spawn = when {
-        immediate -> spawn(view.mode, member)
+        immediate -> spawn(view, member)
         else -> null
     }
     return view.settings.respawnPlan(
@@ -107,56 +146,49 @@ class SessionPlayerModes(private val connections: PlayerLifecycleManager) : Play
 
     override fun <S : GameState> define(
         id: GameModeId,
-        settings: PlayerSettings,
-        rules: PlayerRules<S>
-    ) = PlayerMode(
-        id,
-        settings,
-        connections,
-        rules
-    )
+        factory: Function<Creation, PlayerModeConfig<S>>
+    ): GameModeDefinition<RosterSnapshot<S>> =
+        Definition(id, connections, factory)
+
+    class Definition<S : GameState> internal constructor(
+        private val id: GameModeId,
+        private val connections: PlayerLifecycleManager,
+        private val factory: Function<Creation, PlayerModeConfig<S>>,
+    ) : GameModeDefinition<RosterSnapshot<S>> {
+
+        override fun id() =
+            id
+
+        override fun createSession(context: Creation): GameSessionLogic<RosterSnapshot<S>> {
+            val (settings, rules) = factory.apply(context)
+            return PlayerSessionLogic(context, connections, settings, rules)
+        }
+
+    }
 
 }
 
-class PlayerMode<S : GameState>(
-    private val id: GameModeId,
-    private val settings: PlayerSettings,
+private class PlayerSessionLogic<S : GameState>(
+    private val context: Creation,
     private val connections: PlayerLifecycleManager,
+    private val settings: PlayerSettings,
     private val rules: PlayerRules<S>
-) : GameModeDefinition<RosterSnapshot<S>> {
+) : GameSessionLogic<RosterSnapshot<S>> {
 
-    override fun id() =
-        id
+    override fun initialState() = RosterSnapshot(
+        context.session,
+        0,
+        rules,
+        rules.initial(context),
+        settings,
+        emptyMap(),
+        CombatHistory()
+    )
 
-    override fun createSession(context: Creation) =
-        object : GameSessionLogic<RosterSnapshot<S>> {
+    override fun reduce(state: RosterSnapshot<S>, input: Envelope) =
+        PlayerReducer(state, rules, connections, input).reduce()
 
-            override fun initialState(): RosterSnapshot<S> {
-                val state = rules.initial(context)
-                return RosterSnapshot(
-                    context.session,
-                    0,
-                    rules.phase(state),
-                    state,
-                    settings,
-                    emptyMap(),
-                    CombatHistory()
-                )
-            }
-
-            override fun reduce(state: RosterSnapshot<S>, input: Envelope) =
-                PlayerReducer(
-                    state,
-                    rules,
-                    connections,
-                    input
-                ).reduce()
-
-            override fun snapshot(state: RosterSnapshot<S>, revision: Long) =
-                state.also {
-                    check(it.revision() == revision)
-                }
-
-        }
+    override fun snapshot(state: RosterSnapshot<S>, revision: Long) =
+        state.also { check(it.revision() == revision) }
 
 }

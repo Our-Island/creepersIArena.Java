@@ -3,8 +3,9 @@ package top.ourisland.creepersiarena.api.game.arena;
 import org.bukkit.Location;
 import org.bukkit.World;
 import top.ourisland.creepersiarena.api.config.IArenaConfigView;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.region.Region2D;
+import top.ourisland.creepersiarena.game.api.ArenaId;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 import java.util.*;
 import java.util.regex.Pattern;

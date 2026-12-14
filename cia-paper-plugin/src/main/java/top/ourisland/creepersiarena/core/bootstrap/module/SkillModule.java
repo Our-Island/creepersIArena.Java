@@ -1,8 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap.module;
 
-import top.ourisland.creepersiarena.api.ability.CoreAbilities;
-import top.ourisland.creepersiarena.api.ability.IAbilityGate;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService;
 import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore;
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime;
@@ -13,7 +10,7 @@ import top.ourisland.creepersiarena.core.bootstrap.annotation.CiaBootstrapModule
 import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog;
 import top.ourisland.creepersiarena.core.command.AdminRuntimeState;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
-import top.ourisland.creepersiarena.core.game.ModeView;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 import top.ourisland.creepersiarena.core.game.mutation.MutationService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.job.listener.SkillUiListener;
@@ -47,13 +44,12 @@ public final class SkillModule implements IBootstrapModule {
     public StageTask install(BootstrapRuntime rt) {
         return StageTask.of(
                 () -> {
-                    var sessionStore = rt.requireService(PlayerSessionStore.class);
+                    var players = rt.requireService(SessionRoster.class);
                     var catalog = rt.requireService(ComponentCatalog.class);
 
                     var skillCodec = new SkillItemCodec(rt.plugin());
                     var skillStore = new InMemorySkillStateStore();
                     var skillRegistry = new SkillRegistry(
-                            sessionStore,
                             rt.requireService(NamespaceRegistry.class),
                             catalog::ownerOfJob
                     );
@@ -69,21 +65,12 @@ public final class SkillModule implements IBootstrapModule {
                                 }
                                 return runtimeState.cooldownFactor();
                             },
-                            () -> {
-                                var abilities = rt.getService(IAbilityGate.class);
-                                return abilities != null && abilities.isEnabledForGame(
-                                        CoreAbilities.SKILL_COOLDOWN,
-                                        "skill_cooldown"
-                                );
-                            },
-                            () -> rt.requireService(ConfigManager.class).skillConfig(),
-                            () -> rt.getService(IAbilityGate.class)
+                            () -> rt.requireService(ConfigManager.class).skillConfig()
                     );
 
                     var skillRenderer = new SkillHotbarRenderer(skillCodec, skillStore);
                     var tickTask = new SkillTickTask(
-                            sessionStore,
-                            () -> rt.getService(ModeView.class),
+                            players,
                             skillRegistry,
                             skillRuntime,
                             rt.plugin(),
@@ -99,13 +86,12 @@ public final class SkillModule implements IBootstrapModule {
                                 return mutation == null
                                         ? 1
                                         : mutation.maxLogicalStepsPerRun();
-                            },
-                            () -> rt.getService(IAbilityGate.class)
+                            }
                     );
 
                     rt.putService(ISkillStateStore.class, skillStore);
                     rt.putService(SkillTicks.class, tickTask::nowTick);
-                    rt.putService(PlayerSkills.class, skillRegistry::skillsOf);
+                    rt.putService(JobSkills.class, skillRegistry);
                     rt.putService(SkillHotbar.class, skillRenderer::render);
                     rt.putAllServices(Map.of(
                             SkillItemCodec.class, skillCodec,
@@ -127,21 +113,7 @@ public final class SkillModule implements IBootstrapModule {
                     var skillTick = PaperTasks.of(rt.plugin()).repeatTicks(1L, 1L, tickTask::tick);
                     rt.trackTask(skillTick);
 
-                    rt.putService(SkillTickHandle.class, new SkillTickHandle(skillTick));
                 }, "Starting skill tick task...", "Skill tick task started."
-        );
-    }
-
-    @Override
-    public StageTask stop(BootstrapRuntime rt) {
-        return StageTask.of(
-                () -> {
-                    var h = rt.getService(SkillTickHandle.class);
-                    try {
-                        h.task().close();
-                    } catch (Throwable _) {
-                    }
-                }, "Stopping skill tick task...", "Skill tick task stopped."
         );
     }
 
@@ -164,7 +136,7 @@ public final class SkillModule implements IBootstrapModule {
 
         binder.register(
                 "SkillUiListener", () -> new SkillUiListener(
-                        rt.requireService(PlayerSessionStore.class),
+                        rt.requireService(SessionRoster.class),
                         rt.requireService(SkillItemCodec.class),
                         rt.requireService(SkillRuntime.class),
                         rt.plugin(),
@@ -174,10 +146,6 @@ public final class SkillModule implements IBootstrapModule {
         );
 
         return true;
-    }
-
-    public record SkillTickHandle(Task task) {
-
     }
 
 }

@@ -47,7 +47,7 @@ val allowedProjects = mapOf(
     "paper-api" to setOf("game-api", "extension-api"),
     "paper-adapter" to setOf("game-api", "game-runtime", "paper-api"),
     "extension-api" to setOf("game-api"),
-    "extension-runtime" to setOf("extension-api", "game-api", "game-runtime", "paper-api"),
+    "extension-runtime" to setOf("extension-api", "game-api", "game-runtime"),
     "kotlin-api" to setOf("extension-api", "game-api"),
     "core" to setOf(
         "game-api",
@@ -87,7 +87,7 @@ subprojects {
                 }.distinct()
             }
             val isolated = module in setOf(
-                "game-api", "game-runtime", "extension-api", "kotlin-api",
+                "game-api", "game-runtime", "extension-api", "extension-runtime", "kotlin-api",
                 "example-extension-java", "example-extension-kotlin"
             )
             val classpath = providers.provider {
@@ -121,15 +121,16 @@ subprojects {
                     "io/papermc/paper/threadedregions/scheduler/",
                     "org/bukkit/scheduler/"
                 )
+                val platform = listOf(
+                    "org/bukkit/",
+                    "io/papermc/",
+                    "com/destroystokyo/paper/"
+                )
                 val denied = when (module) {
-                    "game-api", "game-runtime", "extension-api", "kotlin-api",
-                    "example-extension-java", "example-extension-kotlin" -> listOf(
-                        "org/bukkit/",
-                        "io/papermc/",
-                        "com/destroystokyo/paper/"
-                    )
+                    "game-api", "game-runtime", "extension-api", "extension-runtime", "kotlin-api",
+                    "example-extension-java", "example-extension-kotlin" -> platform
 
-                    "core", "paper-plugin", "paper-api", "extension-runtime" -> schedulers
+                    "core", "paper-plugin", "paper-api" -> schedulers
                     "default-content" ->
                         schedulers + "top/ourisland/creepersiarena/core/"
 
@@ -138,7 +139,10 @@ subprojects {
                 if (denied.isNotEmpty()) {
                     output.get().asFileTree.matching { include("**/*.class") }.forEach { file ->
                         val bytes = file.readText(Charsets.ISO_8859_1)
-                        for (prefix in denied) {
+                        val reducer =
+                            file.nameWithoutExtension.substringBefore('$').endsWith("Reducer")
+                        val restricted = if (reducer) denied + platform else denied
+                        for (prefix in restricted) {
                             check(prefix !in bytes) { "$file references $prefix" }
                         }
                     }

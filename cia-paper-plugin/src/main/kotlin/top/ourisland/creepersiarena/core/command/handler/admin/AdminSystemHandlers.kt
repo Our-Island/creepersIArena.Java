@@ -43,10 +43,14 @@ class AdminSystemHandlers(
 
     fun reload(sender: CommandSender) {
         val st = rt.requireService(AdminRuntimeState::class.java)
-        st.reset()
-
-        rt.reloadPlugin()
-        messenger.success(sender, "Reloaded plugin runtime state.")
+        val reply = rt.replyTo(sender)
+        rt.reloadPlugin().whenComplete { _, failure ->
+            if (failure == null) st.reset()
+            reply {
+                if (failure == null) messenger.success(sender, "Reloaded plugin runtime state.")
+                else messenger.error(sender, failure.message ?: "Plugin reload failed.")
+            }
+        }
     }
 
 }

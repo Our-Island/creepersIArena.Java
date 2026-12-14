@@ -16,6 +16,7 @@ class PlayerDataService(
 
         @Volatile
         var loaded = false
+
     }
 
     private val players = PlayerRepository(database)
@@ -70,15 +71,25 @@ class PlayerDataService(
 
     fun flushDirtyAsync() {
         database
-                .runAsync {
-                    participants.forEach { it.flushAll() }
-                }
+                .runAsync(::flushParticipants)
                 .whenComplete { _, failure ->
                     if (failure != null) logger.warn(
                         "[PlayerData] Failed to flush participant data",
                         failure
                     )
                 }
+    }
+
+    fun flushParticipants() {
+        var failure: Exception? = null
+        participants.forEach {
+            try {
+                it.flushAll()
+            } catch (error: Exception) {
+                if (failure == null) failure = error else failure.addSuppressed(error)
+            }
+        }
+        failure?.let { throw it }
     }
 
 }

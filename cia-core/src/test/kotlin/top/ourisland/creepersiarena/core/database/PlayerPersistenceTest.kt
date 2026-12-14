@@ -16,7 +16,6 @@ import top.ourisland.creepersiarena.api.economy.store.StoreId
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId
 import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.core.ability.AbilityContextFactory
 import top.ourisland.creepersiarena.core.ability.AbilityGate
 import top.ourisland.creepersiarena.core.ability.AbilityService
@@ -32,6 +31,7 @@ import top.ourisland.creepersiarena.core.game.death.PersistentStatsRepository
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
 import top.ourisland.creepersiarena.core.player.PlayerDataParticipant
 import top.ourisland.creepersiarena.core.player.PlayerDataService
+import top.ourisland.creepersiarena.game.api.GameModeId
 import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.CountDownLatch
@@ -83,7 +83,7 @@ class PlayerPersistenceTest {
         )
         val gate = AbilityGate(
             AbilityService(logger, file, { null }, namespaces),
-            AbilityContextFactory(logger) { null },
+            AbilityContextFactory { null },
         )
         val currencies = CurrencyRegistry(logger, namespaces)
         currencies.registerCurrency(owner, object : ICurrency {

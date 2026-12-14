@@ -2,13 +2,10 @@ package top.ourisland.creepersiarena.core.bootstrap.discovery;
 
 import org.bukkit.plugin.Plugin;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.annotation.CiaModeDef;
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef;
-import top.ourisland.creepersiarena.api.game.mode.IGameMode;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 import top.ourisland.creepersiarena.api.job.IJob;
 import top.ourisland.creepersiarena.api.metadata.JobMetadata;
-import top.ourisland.creepersiarena.api.metadata.ModeMetadata;
 import top.ourisland.creepersiarena.api.metadata.SkillMetadata;
 import top.ourisland.creepersiarena.api.skill.ISkillDefinition;
 import top.ourisland.creepersiarena.core.bootstrap.IBootstrapModule;
@@ -93,7 +90,6 @@ public final class AnnotationComponentScanner {
             }
             for (var type : types) registerJob(type, catalog, owner);
             for (var type : types) registerSkill(type, catalog, owner);
-            for (var type : types) registerMode(type, catalog, owner);
         } catch (ReflectiveOperationException ex) {
             throw new IllegalStateException("Unable to instantiate annotated CIA component", ex);
         }
@@ -197,29 +193,6 @@ public final class AnnotationComponentScanner {
             );
         }
         catalog.registerSkill(owner, skill);
-    }
-
-    private void registerMode(
-            Class<?> type,
-            ComponentCatalog catalog,
-            RegistrationOwner owner
-    ) throws ReflectiveOperationException {
-        if (!type.isAnnotationPresent(CiaModeDef.class)) {
-            return;
-        }
-        requireConcreteImplementation(type, CiaModeDef.class, IGameMode.class);
-        var mode = (IGameMode) instantiate(type);
-        var annotatedId = ModeMetadata.of(type).id();
-        if (!annotatedId.equals(mode.mode())) {
-            throw new IllegalArgumentException(
-                    "Annotated mode id %s does not match runtime id %s on %s".formatted(
-                            annotatedId,
-                            mode.mode(),
-                            type.getName()
-                    )
-            );
-        }
-        catalog.registerMode(owner, mode);
     }
 
     private String toClassName(Path root, Path path) {

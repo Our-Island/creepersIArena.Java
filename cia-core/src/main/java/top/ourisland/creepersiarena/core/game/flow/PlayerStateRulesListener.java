@@ -11,19 +11,19 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.api.game.player.PlayerState;
 import top.ourisland.creepersiarena.core.config.ConfigManager;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService;
+import top.ourisland.creepersiarena.game.api.PlayerState;
 
 public final class PlayerStateRulesListener implements Listener {
 
-    private final PlayerSessionStore store;
+    private final SessionRoster store;
     private final LobbyService lobbyService;
     private final ConfigManager configManager;
 
     public PlayerStateRulesListener(
-            PlayerSessionStore store,
+            SessionRoster store,
             LobbyService lobbyService,
             ConfigManager configManager
     ) {
@@ -40,19 +40,19 @@ public final class PlayerStateRulesListener implements Listener {
         var p = e.getPlayer();
         if (p.getGameMode() != GameMode.ADVENTURE) return;
 
-        var s = store.get(p);
+        var s = store.state(p);
         if (s == null) return;
 
         Location to = e.getTo();
 
-        if (s.state() == PlayerState.HUB) {
+        if (s == PlayerState.HUB) {
             var region = lobbyService.lobbyRegion("hub");
             if (region != null && !region.contains(to)) {
                 e.setTo(region.clampXZ(to));
             }
         }
 
-        if (s.state() == PlayerState.RESPAWN) {
+        if (s == PlayerState.RESPAWN) {
             var region = lobbyService.lobbyRegion("death");
             if (region != null && !region.contains(to)) {
                 e.setTo(region.clampXZ(to));
@@ -73,8 +73,7 @@ public final class PlayerStateRulesListener implements Listener {
     }
 
     private PlayerState state(Player p) {
-        var s = store.get(p);
-        return s == null ? null : s.state();
+        return store.state(p);
     }
 
     @EventHandler(ignoreCancelled = true)

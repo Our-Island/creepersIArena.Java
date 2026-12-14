@@ -1,30 +1,45 @@
 package top.ourisland.creepersiarena.extension.runtime
 
 import org.slf4j.Logger
+import top.ourisland.creepersiarena.api.identity.RegistrationOwner
 import top.ourisland.creepersiarena.core.extension.loading.ExtensionCandidate
 import top.ourisland.creepersiarena.core.extension.loading.ExtensionDiscovery
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
-import top.ourisland.creepersiarena.extension.api.Descriptor
-import top.ourisland.creepersiarena.extension.api.ExtensionId
-import top.ourisland.creepersiarena.extension.api.ICiaExtension
-import top.ourisland.creepersiarena.extension.api.LoadOrder
+import top.ourisland.creepersiarena.extension.api.*
 import top.ourisland.creepersiarena.game.api.ArenaId
 import top.ourisland.creepersiarena.game.api.GameModeId
-import top.ourisland.creepersiarena.game.api.Namespace
+import top.ourisland.creepersiarena.game.api.GameSessionId
+import top.ourisland.creepersiarena.game.api.Receipt
+import top.ourisland.creepersiarena.game.api.player.ActiveRoster
 import top.ourisland.creepersiarena.game.api.player.PlayerModes
+import top.ourisland.creepersiarena.game.api.player.RosterView
 import top.ourisland.creepersiarena.game.runtime.GameDefinitionRegistry
 import top.ourisland.creepersiarena.game.runtime.GameEffectDispatcher
 import top.ourisland.creepersiarena.game.runtime.GameSessionManager
-import top.ourisland.creepersiarena.game.runtime.player.DeathResult
-import top.ourisland.creepersiarena.game.runtime.player.PlayerEffect
-import top.ourisland.creepersiarena.game.runtime.player.PlayerLifecycleManager
-import top.ourisland.creepersiarena.game.runtime.player.SessionPlayerModes
+import top.ourisland.creepersiarena.game.runtime.player.*
 import java.nio.file.Path
 import java.util.*
+import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createDirectories
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+class ExtensionSource internal constructor(
+    val descriptor: Descriptor,
+    val owner: RegistrationOwner,
+    val jar: Path,
+    val loader: ClassLoader,
+)
+
+interface ExtensionHost {
+
+    fun bind(source: ExtensionSource, context: ExtensionContext): (Class<*>) -> Any?
+
+    fun prepare(definitions: Map<ExtensionId, ExtensionDefinition>)
+
+}
 
 class ExtensionRuntime(
     parent: CoroutineScope,
@@ -36,22 +51,35 @@ class ExtensionRuntime(
     private val namespaces: NamespaceRegistry = NamespaceRegistry(),
     val connections: PlayerLifecycleManager = PlayerLifecycleManager(),
     playerEffects: GameEffectDispatcher? = null,
+    private val host: ExtensionHost? = null,
+    private val fileContext: CoroutineContext = Dispatchers.IO,
+    hub: suspend (HubArrival) -> Unit = { error("Hub presentation unavailable") },
+    private val disabledModes: () -> Set<GameModeId> = { emptySet() },
 ) {
 
-    private val discovery = ExtensionDiscovery(2, runtimeVersion)
+    private val discovery = ExtensionDiscovery(Descriptor.CURRENT_API_VERSION, runtimeVersion)
     private val registry = ExtensionRegistry(
         dataDirectory,
         if (playerEffects == null) services
-        else services + (PlayerModes::class.java to SessionPlayerModes(connections))
+        else services + mapOf(
+            PlayerModes::class.java to SessionPlayerModes(connections),
+            ActiveRoster::class.java to ActiveRoster(::roster),
+        ),
+        fileContext,
+        connections,
     )
     private val lifecycle = Mutex()
     private val loaded = linkedMapOf<ExtensionId, Loaded>()
     private var closed = false
 
     val revision: Long get() = registry.revision
+    val playerModes: Set<GameModeId> get() = registry.playerModes - disabledModes()
+
     val sessions = GameSessionManager(
         parent,
-        GameDefinitionRegistry(registry::mode),
+        GameDefinitionRegistry { mode ->
+            if (mode in disabledModes()) null else registry.mode(mode)
+        },
         arenas,
         { id, effect ->
             when (effect) {
@@ -62,8 +90,19 @@ class ExtensionRuntime(
                 else -> registry.dispatch(id, effect)
             }
         },
-        logger
+        logger,
+        hooks = registry,
     )
+
+    private fun roster(): RosterView<*>? = sessions.active()?.snapshot() as? RosterView<*>
+
+    val coordinator = GameCoordinator(connections, sessions, hub)
+
+    suspend fun step(expected: GameSessionId? = sessions.active()?.context?.session): Receipt? {
+        val session = sessions.active() ?: return null
+        if (session.context.session != expected) return null
+        return registry.step(session)
+    }
 
     fun definition(owner: ExtensionId) = registry.definition(owner)
 
@@ -73,7 +112,7 @@ class ExtensionRuntime(
 
     suspend fun load(directory: Path): List<Descriptor> = lifecycle.withLock {
         check(!closed && loaded.isEmpty()) { "Unload previous extensions before loading" }
-        val candidates = withContext(Dispatchers.IO) {
+        val candidates = withContext(fileContext) {
             discovery.scan(directory.createDirectories())
         }
         val claimed = mutableListOf<ExtensionCandidate>()
@@ -82,18 +121,21 @@ class ExtensionRuntime(
                 namespaces.claim(candidate.owner)
                 claimed += candidate
             }
-            for (candidate in candidates) {
+            val providers = candidates.map { candidate ->
                 currentCoroutineContext().ensureActive()
-                val descriptor = candidate.metadata()
+                val descriptor = candidate.descriptor
                 val loader = CiaExtensionClassLoader(
                     arrayOf(candidate.jarPath.toUri().toURL()),
                     javaClass.classLoader
                 )
-                loaded[descriptor.id] = Loaded(candidate, loader, descriptor)
-                val provider = loader.provider(descriptor)
-                registry.activate(descriptor, provider)
+                loaded[descriptor.id] = Loaded(candidate, loader)
+                descriptor to loader.provider(descriptor)
             }
-            loaded.values.map { it.descriptor }
+            registry.activate(providers, host) { id ->
+                val (candidate, loader) = loaded.getValue(id)
+                ExtensionSource(candidate.descriptor, candidate.owner, candidate.jarPath, loader)
+            }
+            loaded.values.map { it.candidate.descriptor }
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
                 try {
@@ -114,17 +156,19 @@ class ExtensionRuntime(
         unloadOne(owner)
     }
 
-    suspend fun close() = lifecycle.withLock {
+    suspend fun close(beforeUnload: () -> Unit = {}) = lifecycle.withLock {
         closed = true
         try {
-            unloadAll()
+            try {
+                withTimeout(10.seconds) { coordinator.stopSessions() }
+            } finally {
+                beforeUnload()
+            }
         } finally {
-            if (loaded.isEmpty()) {
-                try {
-                    sessions.close()
-                } finally {
-                    connections.close()
-                }
+            try {
+                unloadAll()
+            } finally {
+                if (loaded.isEmpty()) connections.close()
             }
         }
     }
@@ -137,6 +181,7 @@ class ExtensionRuntime(
             } catch (error: Throwable) {
                 val first = failure
                 if (first == null) failure = error
+                else if (first !== error) first.addSuppressed(error)
             }
         }
         failure?.let { throw it }
@@ -144,14 +189,14 @@ class ExtensionRuntime(
 
     private suspend fun unloadOne(owner: ExtensionId) {
         val entry = loaded[owner] ?: return
-        check(loaded.values.none { owner in it.descriptor.required }) {
+        check(loaded.values.none { owner in it.candidate.descriptor.required }) {
             "A loaded extension requires ${owner.value}"
         }
         try {
             registry.unload(owner) { sessions.unregister(it) }
         } finally {
             if (!registry.reserved(owner)) {
-                withContext(Dispatchers.IO) {
+                withContext(fileContext) {
                     entry.loader.close()
                 }
                 namespaces.release(entry.candidate.owner)
@@ -163,24 +208,9 @@ class ExtensionRuntime(
     private data class Loaded(
         val candidate: ExtensionCandidate,
         val loader: CiaExtensionClassLoader,
-        val descriptor: Descriptor
     )
 
 }
-
-private fun ExtensionCandidate.metadata() = Descriptor(
-    ExtensionId(descriptor.id.value),
-    Namespace(descriptor.namespace.value),
-    descriptor.name,
-    descriptor.version,
-    descriptor.mainClass,
-    descriptor.apiVersion,
-    descriptor.ciaVersion,
-    LoadOrder.valueOf(descriptor.loadOrder.name),
-    descriptor.authors,
-    descriptor.requiredDependencyIds().map { ExtensionId(it.value) },
-    descriptor.optionalDependencyIds().map { ExtensionId(it.value) }
-)
 
 private fun CiaExtensionClassLoader.provider(descriptor: Descriptor): ICiaExtension {
     val type = ICiaExtension::class.java

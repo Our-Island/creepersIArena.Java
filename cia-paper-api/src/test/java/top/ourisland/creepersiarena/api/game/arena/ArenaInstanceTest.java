@@ -3,10 +3,11 @@ package top.ourisland.creepersiarena.api.game.arena;
 import org.bukkit.Location;
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.config.IArenaConfigView;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.region.Bounds2D;
 import top.ourisland.creepersiarena.api.region.Region2D;
 import top.ourisland.creepersiarena.api.testsupport.TestBukkit;
+import top.ourisland.creepersiarena.game.api.ArenaId;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +27,7 @@ class ArenaInstanceTest {
         groups.put("BLUE", List.of(blueSpawn));
 
         var arena = new ArenaInstance(
-                ArenaId.parse("arena-one"),
+                new ArenaId("arena-one"),
                 "cia.arena.one",
                 GameModeId.parse("cia:battle"),
                 anchor,
@@ -64,17 +65,19 @@ class ArenaInstanceTest {
         groups.put("Red", List.of(new Location(null, 1, 65, 1)));
         groups.put(" red ", List.of(new Location(null, 2, 65, 2)));
 
-        assertThrows(IllegalArgumentException.class, () -> new ArenaInstance(
-                ArenaId.parse("arena-one"),
-                "cia.arena.one",
-                GameModeId.parse("cia:battle"),
-                new Location(null, 0, 64, 0),
-                new Region2D(TestBukkit.world(), Bounds2D.of(0, 0, 10, 10)),
-                List.of(),
-                Map.of(),
-                groups,
-                IArenaConfigView.EMPTY
-        ));
+        assertThrows(
+                IllegalArgumentException.class, () -> new ArenaInstance(
+                        new ArenaId("arena-one"),
+                        "cia.arena.one",
+                        GameModeId.parse("cia:battle"),
+                        new Location(null, 0, 64, 0),
+                        new Region2D(TestBukkit.world(), Bounds2D.of(0, 0, 10, 10)),
+                        List.of(),
+                        Map.of(),
+                        groups,
+                        IArenaConfigView.EMPTY
+                )
+        );
     }
 
 }

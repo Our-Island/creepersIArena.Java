@@ -1,10 +1,10 @@
 package top.ourisland.creepersiarena.core.identity;
 
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 import top.ourisland.creepersiarena.api.job.JobId;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,7 +34,7 @@ class OwnedRegistryTest {
     }
 
     private static RegistrationOwner owner(String extensionId, String namespace) {
-        return RegistrationOwnerAuthority.issue(ExtensionId.parse(extensionId), CiaNamespace.parse(namespace));
+        return RegistrationOwnerAuthority.issue(new ExtensionId(extensionId), new Namespace(namespace));
     }
 
     @Test

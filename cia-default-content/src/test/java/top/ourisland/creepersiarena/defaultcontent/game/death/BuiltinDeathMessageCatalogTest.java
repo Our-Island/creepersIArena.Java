@@ -6,7 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId;
 import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel;
 import top.ourisland.creepersiarena.api.game.death.StandardDeathCauses;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -23,11 +23,14 @@ class BuiltinDeathMessageCatalogTest {
         var catalog = BuiltinDeathMessageCatalog.load(null, getClass().getClassLoader());
 
         assertTrue(catalog.templates(StandardDeathCauses.VOID, true).stream()
-                .anyMatch(template -> template.startsWith("{label}") && template.contains("{killer}")));
+                .anyMatch(template -> template.startsWith("{label}")
+                        && template.contains("{killer}")));
         assertTrue(catalog.templates(StandardDeathCauses.CONTACT, false).stream()
                 .anyMatch(template -> template.startsWith("{suicide}") && template.contains("扎")));
-        assertTrue(catalog.templates(DefaultContentDeathCauses.creeperExplosionEnemy(), true).stream()
-                .anyMatch(template -> template.startsWith("{label}") && template.contains("苦力怕")));
+        assertTrue(catalog.templates(DefaultContentDeathCauses.creeperExplosionEnemy(), true)
+                .stream()
+                .anyMatch(template -> template.startsWith("{label}")
+                        && template.contains("苦力怕")));
     }
 
     @Test
@@ -36,7 +39,12 @@ class BuiltinDeathMessageCatalogTest {
 
         assertEquals(
                 catalog.templates(StandardDeathCauses.GENERIC, true),
-                catalog.templates(DeathCauseId.custom(CiaNamespace.parse("external-addon"), "skill/example/custom"), true)
+                catalog.templates(
+                        DeathCauseId.custom(
+                                new Namespace("external-addon"),
+                                "skill/example/custom"
+                        ), true
+                )
         );
     }
 
@@ -56,7 +64,7 @@ class BuiltinDeathMessageCatalogTest {
         var messages = yaml.getConfigurationSection("messages");
         assertNotNull(messages);
 
-        Set<String> standardIds = Set.of(
+        var standardIds = Set.of(
                 StandardDeathCauses.GENERIC.asString(),
                 StandardDeathCauses.CONTACT.asString(),
                 StandardDeathCauses.DIRECT_HIT.asString(),
@@ -65,7 +73,7 @@ class BuiltinDeathMessageCatalogTest {
                 StandardDeathCauses.FALL.asString(),
                 StandardDeathCauses.DROWNING.asString()
         );
-        Set<String> messageIds = messages.getKeys(false);
+        var messageIds = messages.getKeys(false);
 
         assertTrue(messageIds.containsAll(standardIds));
         messageIds.stream()
@@ -75,7 +83,10 @@ class BuiltinDeathMessageCatalogTest {
 
     private YamlConfiguration loadBundledYaml() throws Exception {
         var yaml = new YamlConfiguration();
-        try (var input = getClass().getClassLoader().getResourceAsStream("default-content/death-messages.yml")) {
+        try (
+                var input = getClass().getClassLoader()
+                        .getResourceAsStream("default-content/death-messages.yml")
+        ) {
             assertNotNull(input);
             try (var reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
                 yaml.load(reader);
@@ -87,7 +98,10 @@ class BuiltinDeathMessageCatalogTest {
     @Test
     void rejectsLegacyCiaNamespaceForStandardPools(@TempDir Path tempDir) throws Exception {
         String legacyYaml;
-        try (var input = getClass().getClassLoader().getResourceAsStream("default-content/death-messages.yml")) {
+        try (
+                var input = getClass().getClassLoader()
+                        .getResourceAsStream("default-content/death-messages.yml")
+        ) {
             assertNotNull(input);
             legacyYaml = new String(input.readAllBytes(), StandardCharsets.UTF_8)
                     .replace("core:accident/", "cia:accident/");

@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.api.skill;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -11,7 +11,7 @@ import org.jspecify.annotations.NonNull;
  * Domain-specific globally namespaced resource identifier.
  */
 public record SkillId(
-        @NonNull CiaKey key
+        @NonNull ContentId key
 ) implements CiaResourceId {
 
     public SkillId {
@@ -19,18 +19,18 @@ public record SkillId(
     }
 
     public static @NonNull SkillId parse(String raw) {
-        return new SkillId(CiaKey.parse(raw));
+        return new SkillId(ContentId.parse(raw));
     }
 
-    public static @NonNull SkillId of(CiaKey key) {
+    public static @NonNull SkillId of(ContentId key) {
         return new SkillId(key);
     }
 
     public static @NonNull SkillId of(
-            CiaNamespace namespace,
+            Namespace namespace,
             String path
     ) {
-        return new SkillId(CiaKey.of(namespace, path));
+        return new SkillId(new ContentId(namespace, path));
     }
 
     @Override

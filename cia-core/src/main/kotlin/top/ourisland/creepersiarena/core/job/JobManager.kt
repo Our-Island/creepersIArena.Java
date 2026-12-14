@@ -5,6 +5,7 @@ import top.ourisland.creepersiarena.api.job.IJob
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry
+import top.ourisland.creepersiarena.core.identity.RegisteredComponent
 
 class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
 
@@ -31,6 +32,9 @@ class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
     private fun Collection<IJob>.registrations() =
         map { OwnedRegistry.Registration(it.id(), it) }
 
+    fun replaceAllRegistered(entries: Collection<RegisteredComponent<JobId, IJob>>) =
+        jobs.replaceAllValidated(entries)
+
     fun clearOwner(owner: RegistrationOwner) =
         jobs.clearOwner(owner)
 
@@ -40,7 +44,7 @@ class JobManager(namespaces: NamespaceRegistry = NamespaceRegistry()) {
     fun getRegisteredJob(id: JobId?) =
         id?.let(jobs::get)
 
-    fun registeredJobs() =
+    fun registeredJobs(): List<RegisteredComponent<JobId, IJob>> =
         jobs.entries()
 
     fun ownerOf(id: JobId?) =

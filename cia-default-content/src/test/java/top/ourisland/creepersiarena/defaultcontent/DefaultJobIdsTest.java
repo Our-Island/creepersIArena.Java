@@ -10,7 +10,7 @@ class DefaultJobIdsTest {
     @Test
     void exposesDefaultJobIdsOutsideCoreApi() {
         assertEquals(DefaultJobIds.CREEPER, JobId.parse("cia:creeper"));
-        assertEquals("moison", DefaultJobIds.MOISON.path().value());
+        assertEquals("moison", DefaultJobIds.MOISON.path());
         assertEquals("cia:ysahan", DefaultJobIds.YSAHAN.asString());
     }
 

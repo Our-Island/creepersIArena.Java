@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ksp)
 }
 
 base {
@@ -10,7 +11,7 @@ base {
 dependencies {
     compileOnly(project(":cia-paper-api"))
 
-    annotationProcessor(
+    ksp(
         project(
             mapOf(
                 "path" to ":cia-paper-api",
@@ -36,8 +37,8 @@ tasks.jar {
     archiveExtension.set("cia.jar")
 }
 
-tasks.compileJava {
-    options.compilerArgs.add("-Acia.extension.version=${project.version}")
+ksp {
+    arg("cia.extension.version", project.version.toString())
 }
 
 val javaVersionInt = libs.versions.java.get().toInt()

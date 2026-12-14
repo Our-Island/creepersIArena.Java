@@ -3,7 +3,6 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
@@ -14,7 +13,6 @@ import top.ourisland.creepersiarena.api.game.arena.ArenaInstance;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * Steal-owned arena-scoped configuration. Custom modes should define equivalent readers in their own extension jar.
@@ -187,22 +185,6 @@ public record StealArenaConfig(
                 .anyMatch(cuboid -> cuboid.contains(block));
     }
 
-    public void resetRedstoneTargets() {
-        forEachRedstoneTarget(block -> block.setType(Material.DEEPSLATE_REDSTONE_ORE, false));
-    }
-
-    public void forEachRedstoneTarget(Consumer<Block> consumer) {
-        if (consumer == null) return;
-        redstoneBlocks.forEach(cuboid -> cuboid.forEachBlock(consumer));
-    }
-
-    public void setSelectionBarriers(boolean enabled) {
-        var material = enabled ? Material.BARRIER : Material.AIR;
-        selectionBarriers.forEach(cuboid ->
-                cuboid.forEachBlock(block -> block.setType(material, false))
-        );
-    }
-
     public record BlockCuboid(
             Location from,
             Location to
@@ -224,37 +206,6 @@ public record StealArenaConfig(
                 int b
         ) {
             return value >= Math.min(a, b) && value <= Math.max(a, b);
-        }
-
-        public void forEachBlock(Consumer<Block> consumer) {
-            var world = from.getWorld();
-            if (world == null || consumer == null) return;
-
-            int minX = Math.min(from.getBlockX(), to.getBlockX());
-            int maxX = Math.max(from.getBlockX(), to.getBlockX());
-            int minY = Math.min(from.getBlockY(), to.getBlockY());
-            int maxY = Math.max(from.getBlockY(), to.getBlockY());
-            int minZ = Math.min(from.getBlockZ(), to.getBlockZ());
-            int maxZ = Math.max(from.getBlockZ(), to.getBlockZ());
-
-            for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
-                for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
-                    var chunk = world.getChunkAt(cx, cz);
-
-                    int startX = Math.max(minX, cx << 4);
-                    int endX = Math.min(maxX, (cx << 4) + 15);
-                    int startZ = Math.max(minZ, cz << 4);
-                    int endZ = Math.min(maxZ, (cz << 4) + 15);
-
-                    for (int x = startX; x <= endX; x++) {
-                        for (int z = startZ; z <= endZ; z++) {
-                            for (int y = minY; y <= maxY; y++) {
-                                consumer.accept(chunk.getBlock(x & 15, y, z & 15));
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         public int blockCount() {

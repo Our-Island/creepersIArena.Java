@@ -1,6 +1,8 @@
 package top.ourisland.creepersiarena.api.identity;
 
 import org.jspecify.annotations.NonNull;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 /**
  * Opaque registration capability for one extension namespace.
@@ -13,7 +15,7 @@ public interface RegistrationOwner {
 
     @NonNull ExtensionId extensionId();
 
-    @NonNull CiaNamespace namespace();
+    @NonNull Namespace namespace();
 
     /**
      * Returns whether both references represent the exact same runtime-issued authority.

@@ -7,13 +7,18 @@ import top.ourisland.creepersiarena.api.ability.*
 import top.ourisland.creepersiarena.api.ability.AbilityDecision.*
 import top.ourisland.creepersiarena.api.config.StrictConfig
 import top.ourisland.creepersiarena.api.identity.CiaConfigPaths
-import top.ourisland.creepersiarena.api.identity.CiaNamespace
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner
 import top.ourisland.creepersiarena.core.config.model.detached
-import top.ourisland.creepersiarena.core.game.ModeView
+import top.ourisland.creepersiarena.core.config.readYaml
+import top.ourisland.creepersiarena.core.game.SessionRoster
+import top.ourisland.creepersiarena.core.game.disabledRespawn
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent
+import top.ourisland.creepersiarena.game.api.Creation
+import top.ourisland.creepersiarena.game.api.Namespace
+import top.ourisland.creepersiarena.game.api.player.AbilityRule
+import top.ourisland.creepersiarena.game.runtime.player.RosterSnapshot
 import top.ourisland.creepersiarena.paper.adapter.BukkitAbilityConfigView
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -23,7 +28,7 @@ import java.util.function.Supplier
 class AbilityService(
     private val logger: Logger,
     private val file: Path,
-    private val modeView: Supplier<ModeView?>,
+    private val players: Supplier<SessionRoster?>,
     namespaces: NamespaceRegistry,
 ) : IAbilityRegistry, IAbilityAdmin {
 
@@ -32,7 +37,10 @@ class AbilityService(
     private val disabled = ConcurrentHashMap.newKeySet<AbilityId>()
 
     @Volatile
-    private var snapshot = YamlConfiguration.loadConfiguration(file.toFile())
+    private var published = file.readYaml()
+
+    private val loading = ThreadLocal<YamlConfiguration>()
+    private val snapshot get() = loading.get() ?: published
 
     override fun registerAbility(owner: RegistrationOwner, ability: IAbility) =
         registerAbility(owner, *arrayOf(ability))
@@ -63,10 +71,26 @@ class AbilityService(
     }
 
     override fun setAdminEnabled(abilityId: AbilityId, enabled: Boolean) {
-        if (enabled)
-            disabled.remove(abilityId)
-        else
-            disabled.add(abilityId)
+        val changed = when {
+            enabled -> disabled.remove(abilityId)
+            else -> disabled.add(abilityId)
+        }
+        if (changed) refreshSession()
+    }
+
+    private fun refreshSession() {
+        players.get()?.updateAbilities(
+            ::rules,
+            config(CoreAbilities.RESPAWN_COUNTDOWN).disabledRespawn(),
+        )
+    }
+
+    fun rules(game: Creation): Map<AbilityId, AbilityRule> {
+        val context = AbilityContext.builder()
+                .modeId(game.mode)
+                .arenaId(game.arena)
+                .build()
+        return rules(context)
     }
 
     override fun adminEnabled(abilityId: AbilityId) =
@@ -93,7 +117,7 @@ class AbilityService(
                         "Missing ability namespace section $path"
                     }
                     val namespace = try {
-                        CiaNamespace.parse(it)
+                        Namespace(it)
                     } catch (failure: IllegalArgumentException) {
                         throw IllegalArgumentException(
                             "Invalid ability namespace at $path",
@@ -106,7 +130,7 @@ class AbilityService(
     }
 
     private fun collectIds(
-        namespace: CiaNamespace,
+        namespace: Namespace,
         section: ConfigurationSection,
         path: String,
         ids: MutableSet<AbilityId>,
@@ -149,78 +173,67 @@ class AbilityService(
     override fun config(abilityId: AbilityId): IAbilityConfigView =
         BukkitAbilityConfigView(abilityId, section(abilityId)?.detached())
 
-    fun configured(id: AbilityId?, context: AbilityContext?): AbilityDecision {
-        if (id == null) return DENY
-        val section = section(id) ?: return DENY
+    fun rules(context: AbilityContext): Map<AbilityId, AbilityRule> =
+        abilityIds().associateWith { rule(it, context) }
+
+    private fun rule(id: AbilityId, context: AbilityContext?): AbilityRule {
+        val section = section(id) ?: return AbilityRule(DENY)
         val view = BukkitAbilityConfigView(id, section)
-        if (!view.enabled(false) || !adminEnabled(id)) return DENY
-        var state = if (view.defaultActive(false)) ALLOW else PASS
-
-        if (context == null) return state
-        context.modeId()?.let {
-            state = section.overrideAt(
-                "modes.${CiaConfigPaths.section(it)}",
-                context.phase(),
-                state
-            )
+        if (!view.enabled(false) || !adminEnabled(id))
+            return AbilityRule(DENY)
+        var decision = when {
+            view.defaultActive(false) -> ALLOW
+            else -> PASS
         }
-
-        if (state == DENY) return DENY
-        context.arenaId()?.let {
-            state = section.overrideAt(
-                "arenas.${it.value()}",
-                context.phase(),
-                state
-            )
-        }
-
-        return state
-    }
-
-    private fun ConfigurationSection.overrideAt(
-        key: String,
-        phase: String?,
-        previous: AbilityDecision,
-    ): AbilityDecision {
-        val path = "$currentPath.$key"
-        val rule = StrictConfig.section(this, key, path) ?: return previous
-        val enabled = if (rule.contains("enabled")) {
-            StrictConfig.bool(
-                rule,
-                "enabled",
-                false,
-                "$path.enabled"
-            )
-        } else null
-        if (enabled == false)
-            return DENY
-        val phases = StrictConfig.stringList(
-            rule,
-            "phases",
-            emptyList(),
-            "$path.phases"
+        var allowed: Set<String>? = null
+        val paths = listOfNotNull(
+            context?.modeId()?.let { "modes.${CiaConfigPaths.section(it)}" },
+            context?.arenaId()?.let { "arenas.${it.value}" },
         )
-        if (phases.isNotEmpty() && phase !in phases) return DENY
-        return if (enabled == true)
-            ALLOW
-        else
-            previous
+        paths.forEach {
+            val path = "${section.currentPath}.$it"
+            val override = StrictConfig.section(
+                section,
+                it,
+                path
+            ) ?: return@forEach
+            if (override.contains("enabled")) {
+                if (!StrictConfig.bool(
+                        override,
+                        "enabled",
+                        false,
+                        "$path.enabled"
+                    )
+                )
+                    return AbilityRule(DENY)
+                decision = ALLOW
+            }
+            val phases = StrictConfig.stringList(
+                override,
+                "phases",
+                emptyList(),
+                "$path.phases"
+            )
+            if (phases.isNotEmpty()) allowed = allowed?.intersect(phases) ?: phases.toSet()
+        }
+        return AbilityRule(decision, allowed)
     }
 
     override fun isEnabled(id: AbilityId?, context: AbilityContext?): Boolean {
-        var state = configured(id, context)
-        if (state == DENY || id == null) return false
-        val manager = modeView.get()
-        if (manager != null) {
-            for (policy in manager.modePolicies()) {
-                state = state.combine(evaluate(id, "mode", "mode policy") {
-                    policy.evaluateAbility(id, context)
-                })
-                if (state == DENY) return false
-            }
+        if (id == null) return false
+        var state = rule(id, context).at(context?.phase())
+        if (state == DENY) return false
+        val session = players.get()?.active()
+        val roster = session?.snapshot() as? RosterSnapshot<*>
+        if (roster != null) {
+            val member = context?.player()?.let { roster.member(it.uniqueId) }
+            state = state.combine(evaluate(id, "mode", "mode policy") {
+                roster.ability(member, id)
+            })
+            if (state == DENY) return false
         }
         policies.forEach { entry ->
-            val owner = entry.owner().extensionId().value()
+            val owner = entry.owner().extensionId().value
             state = state.combine(evaluate(id, owner, "policy") {
                 entry.value().evaluate(id, context)
             })
@@ -247,10 +260,48 @@ class AbilityService(
         DENY
     }
 
+    fun checkpoint(): Runnable {
+        val previous = published
+        return Runnable {
+            if (published !== previous) applySettings(previous)
+        }
+    }
+
     override fun reload() {
-        snapshot = YamlConfiguration.loadConfiguration(file.toFile())
-        abilities.entries().forEach {
-            it.value().reload(config(it.id()))
+        reloadProviders()
+        refreshSession()
+    }
+
+    fun reloadProviders() = applySettings(file.readYaml())
+
+    @Synchronized
+    private fun applySettings(candidate: YamlConfiguration) {
+        check(loading.get() == null) { "Recursive ability reload" }
+        val providers = abilities.entries().map { it.value() }
+        val updated = ArrayDeque<IAbility>()
+        loading.set(candidate)
+        try {
+            players.get()?.active()?.let { session ->
+                rules(session.context)
+                config(CoreAbilities.RESPAWN_COUNTDOWN).disabledRespawn()
+            }
+            for (provider in providers) {
+                updated.addFirst(provider)
+                provider.reload(config(provider.id()))
+            }
+            published = candidate
+        } catch (failure: Throwable) {
+            loading.set(published)
+            for (provider in updated) {
+                try {
+                    provider.reload(config(provider.id()))
+                } catch (rollback: Throwable) {
+                    if (rollback !== failure) failure.addSuppressed(rollback)
+                }
+            }
+            throw failure
+        } finally {
+            loading.remove()
         }
     }
 

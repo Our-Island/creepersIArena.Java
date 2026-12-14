@@ -4,12 +4,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.slf4j.Logger;
-import top.ourisland.creepersiarena.api.game.arena.ArenaId;
 import top.ourisland.creepersiarena.api.game.arena.ArenaInstance;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.region.Bounds2D;
 import top.ourisland.creepersiarena.api.region.Region2D;
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig;
+import top.ourisland.creepersiarena.game.api.ArenaId;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -22,7 +22,7 @@ public final class ArenaManager {
     private final World world;
     private final Logger logger;
 
-    private final Map<ArenaId, ArenaInstance> arenas = new LinkedHashMap<>();
+    private volatile Map<ArenaId, ArenaInstance> arenas = Map.of();
     private final SpawnpointSelector spawnpointSelector = new SpawnpointSelector();
 
     public ArenaManager(
@@ -35,17 +35,22 @@ public final class ArenaManager {
         this.logger = logger;
     }
 
+    public Runnable checkpoint() {
+        var previous = arenas;
+        return () -> arenas = previous;
+    }
+
     public void reload(@NonNull ArenaConfig arenaConfig) {
         Objects.requireNonNull(arenaConfig, "arenaConfig is marked non-null but is null");
         logger.info("[Arena] Starting to (re)load arenas...");
-        arenas.clear();
+        Map<ArenaId, ArenaInstance> loaded = new LinkedHashMap<>();
 
         Map<GameModeId, Integer> counts = new LinkedHashMap<>();
 
         arenaConfig.arenas().values().stream()
                 .map(this::toInstance)
                 .forEach(inst -> {
-                    var existing = arenas.putIfAbsent(inst.id(), inst);
+                    var existing = loaded.putIfAbsent(inst.id(), inst);
                     if (existing != null) {
                         throw new IllegalArgumentException("Duplicate arena id: " + inst.id());
                     }
@@ -62,9 +67,10 @@ public final class ArenaManager {
                     );
                 });
 
+        arenas = Collections.unmodifiableMap(loaded);
         logger.info(
                 "[Arena] Finished (re)loading arenas (arenas={} byType={})",
-                arenas.size(),
+                loaded.size(),
                 counts
         );
     }
@@ -122,7 +128,7 @@ public final class ArenaManager {
     }
 
     public Collection<ArenaInstance> arenas() {
-        return Collections.unmodifiableCollection(arenas.values());
+        return arenas.values();
     }
 
     public @NonNull Location anySpawnForModeOrFallback(

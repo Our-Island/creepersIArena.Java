@@ -2,6 +2,7 @@ package top.ourisland.creepersiarena.core.command.handler.player
 
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import top.ourisland.creepersiarena.api.game.mode.context.JoinSource
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
@@ -11,9 +12,9 @@ import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
 import top.ourisland.creepersiarena.core.command.message.CommandUsage
 import top.ourisland.creepersiarena.core.command.service.LeaveService
-import top.ourisland.creepersiarena.core.game.flow.JoinFromHubPlan
-import top.ourisland.creepersiarena.core.game.flow.PlayerActions
+import top.ourisland.creepersiarena.core.command.service.request
 import top.ourisland.creepersiarena.core.job.JobManager
+import top.ourisland.creepersiarena.game.runtime.player.PlayerAction
 
 class PlayerGameHandlers(
     context: CommandHandlerContext,
@@ -27,20 +28,19 @@ class PlayerGameHandlers(
         if (playerOpt.isEmpty) return
         val p = playerOpt.get()
 
-        val flow = rt.requireService(PlayerActions::class.java)
-        when (val plan = flow.requestJoinFromHub(p)) {
-            JoinFromHubPlan.NotPlayer -> messenger.error(p, "Only players can use this command.")
-            JoinFromHubPlan.NoActiveGame -> messenger.warn(p, "There is no active game right now.")
-            is JoinFromHubPlan.NotInHub -> messenger.warnMini(
+        rt.request(
+            p,
+            PlayerAction.Join(JoinSource.HUB_REQUEST),
+            {
+                messenger.warn(p, "There is no active game right now.")
+            }
+        ) { member, _, accepted ->
+            if (accepted) messenger.success(p, "Joined the game.")
+            else messenger.warnMini(
                 p,
-                "You can only join from <aqua>HUB</aqua>. <dark_gray>(current: ${
-                    CommandMessenger.escape(
-                        plan.state.toString()
-                    )
-                })</dark_gray>"
+                "You can only join from <aqua>HUB</aqua>. " +
+                        "<dark_gray>(current: ${member.state})</dark_gray>"
             )
-
-            JoinFromHubPlan.Joined -> messenger.success(p, "Joined the game.")
         }
     }
 
@@ -65,29 +65,35 @@ class PlayerGameHandlers(
             return
         }
 
-        val flow = rt.requireService(PlayerActions::class.java)
-        if (!flow.lobbySelectJob(player, jobId)) {
-            messenger.warn(sender, "You can only choose a job in hub or respawn.")
-            return
+        fun denied() =
+            messenger.warn(
+                player,
+                "You can only choose a job in hub or respawn."
+            )
+        rt.request(player, PlayerAction.SelectJob(jobId), { denied() }) { _, _, accepted ->
+            if (accepted)
+                messenger.successMini(player, "Job selected: ${messenger.id(jobId.asString())}")
+            else denied()
         }
-
-        messenger.successMini(player, "Job selected: ${messenger.id(jobId.asString())}")
     }
 
-    fun jobUsage(sender: CommandSender) {
+    fun jobUsage(sender: CommandSender) =
         jobOverview(sender)
-    }
 
     fun jobOverview(sender: CommandSender) {
-        if (sender is Player) {
-            val flow = rt.getService(PlayerActions::class.java)
-            if (flow != null && flow.refreshLobbyKit(sender)) {
-                messenger.success(sender, "Refreshed job selector.")
-                messenger.hint(sender, "Use the selector item, or run /cia job <job_id> directly.")
-                return
-            }
+        if (sender !is Player) return listJobs(sender)
+        rt.request(
+            sender,
+            PlayerAction.RefreshKit,
+            { listJobs(sender) }
+        ) { _, _, accepted ->
+            if (!accepted) return@request listJobs(sender)
+            messenger.success(sender, "Refreshed job selector.")
+            messenger.hint(sender, "Use the selector item, or run /cia job <job_id> directly.")
         }
+    }
 
+    private fun listJobs(sender: CommandSender) {
         val jobs = rt.getService(JobManager::class.java)
         if (jobs == null || jobs.registeredJobs().isEmpty()) {
             messenger.warn(sender, "No jobs are registered.")
@@ -109,7 +115,7 @@ class PlayerGameHandlers(
                                 "<dark_gray>|</dark_gray> owner " + messenger.id(
                             job.owner()
                                     .extensionId()
-                                    .value()
+                                    .value
                         )
                     )
                 }
@@ -123,18 +129,18 @@ class PlayerGameHandlers(
         if (playerOpt.isEmpty) return
         val p = playerOpt.get()
 
-        val flow = rt.requireService(PlayerActions::class.java)
-        val ok = flow.lobbySelectTeam(p, teamId)
-        if (!ok) {
-            messenger.warn(sender, "The active mode does not allow team selection here.")
-            return
+        fun denied() =
+            messenger.warn(
+                p,
+                "The active mode does not allow team selection here."
+            )
+        rt.request(p, PlayerAction.SelectTeam(teamId), { denied() }) { _, _, accepted ->
+            if (!accepted) denied()
+            else {
+                val team = teamId?.let { messenger.id(it.toString()) } ?: "<gold>random</gold>"
+                messenger.successMini(p, "Team selected: $team")
+            }
         }
-
-        messenger.successMini(
-            p,
-            "Team selected: " + (teamId?.let { messenger.id(it.toString()) }
-                ?: "<gold>random</gold>")
-        )
     }
 
     fun teamUsage(sender: CommandSender) {

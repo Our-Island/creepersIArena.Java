@@ -18,7 +18,7 @@ public final class LobbyManager {
     private final World world;
     private final Logger logger;
 
-    private final Map<String, LobbyInstance> lobbies = new LinkedHashMap<>();
+    private volatile Map<String, LobbyInstance> lobbies = Map.of();
 
     public LobbyManager(
             @NonNull World world,
@@ -30,19 +30,22 @@ public final class LobbyManager {
         this.logger = logger;
     }
 
+    public Runnable checkpoint() {
+        var previous = lobbies;
+        return () -> lobbies = previous;
+    }
+
     public void reload(@NonNull GlobalConfig globalConfig) {
         Objects.requireNonNull(globalConfig, "globalConfig is marked non-null but is null");
         logger.info("[Lobby] Starting to (re)load lobbies...");
-        lobbies.clear();
+        var loaded = new LinkedHashMap<String, LobbyInstance>();
 
         for (var e : globalConfig.lobbies().entrySet()) {
             String lobbyId = e.getKey();
             GlobalConfig.Lobby lob = e.getValue();
 
-            // anchor
             Location anchor = new Location(world, lob.x() + 0.5, lob.y(), lob.z() + 0.5);
 
-            // region (2D)
             double minX = Math.min(lob.fromX(), lob.toX());
             double maxX = Math.max(lob.fromX(), lob.toX());
             double minZ = Math.min(lob.fromZ(), lob.toZ());
@@ -51,7 +54,6 @@ public final class LobbyManager {
             Bounds2D b = Bounds2D.of(minX, minZ, maxX, maxZ);
             Region2D region = new Region2D(world, b);
 
-            // entry zone (3D, optional)
             EntryZone entryZone = null;
             var entry = lob.entry();
             if (entry != null && entry.timeMs() > 0) {
@@ -69,7 +71,7 @@ public final class LobbyManager {
                 );
             }
 
-            lobbies.put(lobbyId, new LobbyInstance(lobbyId, anchor, region, entryZone));
+            loaded.put(lobbyId, new LobbyInstance(lobbyId, anchor, region, entryZone));
 
             logger.info(
                     "[Lobby] Lobby loaded: id={} anchor=({}, {}, {}) bounds=[({}, {}) -> ({}, {})]",
@@ -79,13 +81,14 @@ public final class LobbyManager {
             );
         }
 
-        if (!lobbies.containsKey("hub")) {
+        if (!loaded.containsKey("hub")) {
             logger.warn("[Lobby] Lobby 'hub' is not configured in config.yml (lobbies.hub).");
         }
-        if (!lobbies.containsKey("death")) {
+        if (!loaded.containsKey("death")) {
             logger.warn("[Lobby] Lobby 'death' is not configured in config.yml (lobbies.death).");
         }
 
+        lobbies = Map.copyOf(loaded);
         logger.info("[Lobby] Finished (re)loading lobbies. (lobbies={})", lobbies.size());
     }
 

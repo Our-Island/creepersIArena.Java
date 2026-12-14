@@ -55,7 +55,10 @@ class AbilityAdminHandlers(
             return
         }
         admin.reload()
-        messenger.success(sender, "Ability runtime reloaded, including registered ability settings.")
+        messenger.success(
+            sender,
+            "Ability runtime reloaded, including registered ability settings."
+        )
     }
 
     fun enableAbility(sender: CommandSender, id: AbilityId) {
@@ -66,7 +69,10 @@ class AbilityAdminHandlers(
         }
 
         admin.setAdminEnabled(id, true)
-        messenger.successMini(sender, "Ability enabled by admin override: ${messenger.id(id.asString())}")
+        messenger.successMini(
+            sender,
+            "Ability enabled by admin override: ${messenger.id(id.asString())}"
+        )
         abilityInfo(sender, id)
     }
 
@@ -81,22 +87,22 @@ class AbilityAdminHandlers(
         messenger.panel(
             sender,
             CommandPanel.builder("Ability Info")
-                .row("<gray>Ability:</gray> ${messenger.id(id.asString())}")
-                .row("<gray>Registered:</gray> ${messenger.yesNo(registered != null)}")
-                .row(
-                    "<gray>Owner:</gray> " +
-                            if (registered == null) {
-                                "<dark_gray>n/a</dark_gray>"
-                            } else {
-                                messenger.id(registered.owner().extensionId().value())
-                            }
-                )
-                .row("<gray>Config exists:</gray> ${messenger.yesNo(view.exists())}")
-                .row("<gray>Config enabled:</gray> ${messenger.bool(view.enabled(false))}")
-                .row("<gray>Default active:</gray> ${messenger.yesNo(view.defaultActive(false))}")
-                .row("<gray>Admin override:</gray> ${messenger.bool(admin.adminEnabled(id))}")
-                .row("<gray>Effective now:</gray> ${messenger.bool(effective)}")
-                .build()
+                    .row("<gray>Ability:</gray> ${messenger.id(id.asString())}")
+                    .row("<gray>Registered:</gray> ${messenger.yesNo(registered != null)}")
+                    .row(
+                        "<gray>Owner:</gray> " +
+                                if (registered == null) {
+                                    "<dark_gray>n/a</dark_gray>"
+                                } else {
+                                    messenger.id(registered.owner().extensionId().value)
+                                }
+                    )
+                    .row("<gray>Config exists:</gray> ${messenger.yesNo(view.exists())}")
+                    .row("<gray>Config enabled:</gray> ${messenger.bool(view.enabled(false))}")
+                    .row("<gray>Default active:</gray> ${messenger.yesNo(view.defaultActive(false))}")
+                    .row("<gray>Admin override:</gray> ${messenger.bool(admin.adminEnabled(id))}")
+                    .row("<gray>Effective now:</gray> ${messenger.bool(effective)}")
+                    .build()
         )
     }
 
@@ -108,7 +114,10 @@ class AbilityAdminHandlers(
         }
 
         admin.setAdminEnabled(id, false)
-        messenger.successMini(sender, "Ability disabled by admin override: ${messenger.id(id.asString())}")
+        messenger.successMini(
+            sender,
+            "Ability disabled by admin override: ${messenger.id(id.asString())}"
+        )
         abilityInfo(sender, id)
     }
 
@@ -116,22 +125,37 @@ class AbilityAdminHandlers(
         messenger.panel(
             sender,
             CommandPanel.builder("Ability Commands")
-                .row(CommandUsage("/ciaa ability list", "List all known abilities.").toMiniRow())
-                .row(CommandUsage("/ciaa ability info <ability>", "Show one ability's runtime state.").toMiniRow())
-                .row(
-                    CommandUsage(
-                        "/ciaa ability enable <ability>",
-                        "Enable an ability through admin override."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/ciaa ability disable <ability>",
-                        "Disable an ability through admin override."
-                    ).toMiniRow()
-                )
-                .row(CommandUsage("/ciaa ability reload", "Reload ability settings.").toMiniRow())
-                .build()
+                    .row(
+                        CommandUsage(
+                            "/ciaa ability list",
+                            "List all known abilities."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa ability info <ability>",
+                            "Show one ability's runtime state."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa ability enable <ability>",
+                            "Enable an ability through admin override."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa ability disable <ability>",
+                            "Disable an ability through admin override."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa ability reload",
+                            "Reload ability settings."
+                        ).toMiniRow()
+                    )
+                    .build()
         )
     }
 

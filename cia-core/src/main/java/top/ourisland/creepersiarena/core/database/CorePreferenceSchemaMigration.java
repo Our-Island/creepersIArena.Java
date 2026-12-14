@@ -2,7 +2,7 @@ package top.ourisland.creepersiarena.core.database;
 
 import top.ourisland.creepersiarena.api.database.DatabaseType;
 import top.ourisland.creepersiarena.api.database.IDatabaseMigration;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
 
 import java.sql.Connection;
 

@@ -2,11 +2,15 @@ package top.ourisland.creepersiarena.extension.runtime
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.slf4j.helpers.NOPLogger.NOP_LOGGER
+import top.ourisland.creepersiarena.extension.api.ExtensionContext
+import top.ourisland.creepersiarena.extension.api.ExtensionDefinition
 import top.ourisland.creepersiarena.extension.api.ExtensionId
 import top.ourisland.creepersiarena.extension.api.ICiaExtension
 import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.GameModeId
 import top.ourisland.creepersiarena.game.api.Outcome
 import top.ourisland.creepersiarena.game.api.PlayerId
 import java.io.File
@@ -24,15 +28,63 @@ class ExtensionRuntimeTest {
     @TempDir
     lateinit var directory: Path
 
+    @Test
+    fun failedHostPreparationReleasesItsBindingsBeforeClosingTheProvider() = runTest {
+        val sample = System.getProperty("cia.samples").substringBefore(File.pathSeparator)
+        Path.of(sample).copyTo(directory.resolve("example.cia.jar"))
+        val owner = ExtensionId("example")
+        val released = mutableListOf<URLClassLoader>()
+        val host = object : ExtensionHost {
+            override fun bind(
+                source: ExtensionSource,
+                context: ExtensionContext,
+            ): (Class<*>) -> Any? {
+                val loader = source.loader as URLClassLoader
+                context.own {
+                    assertNotNull(loader.findResource("cia-extension.yml"))
+                    released += loader
+                }
+                return { null }
+            }
+
+            override fun prepare(definitions: Map<ExtensionId, ExtensionDefinition>) {
+                assertEquals(1, definitions.getValue(owner).modes.size)
+                if (released.isEmpty()) error("host preparation failed")
+            }
+        }
+        val runtime = ExtensionRuntime(
+            this,
+            System.getProperty("cia.version"),
+            NOP_LOGGER,
+            { emptyList() },
+            directory.resolve("extension-data"),
+            host = host,
+        )
+        val failure = assertThrows<IllegalStateException> { runtime.load(directory) }
+        assertEquals("host preparation failed", failure.message)
+        assertNull(runtime.definition(owner))
+        assertEquals(0, runtime.revision)
+        assertNull(released.single().findResource("cia-extension.yml"))
+
+        runtime.load(directory)
+        assertNotNull(runtime.definition(owner))
+        runtime.close()
+        assertEquals(2, released.size)
+        assertNotSame(released.first(), released.last())
+        assertNull(released.last().findResource("cia-extension.yml"))
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun generatedProvidersRunInRealSessionsAndReleaseTheirLoader() = runTest {
+        val disabled = mutableSetOf<GameModeId>()
         val host = ExtensionRuntime(
             this,
             System.getProperty("cia.version"),
             NOP_LOGGER,
             { listOf(ArenaId("test")) },
-            directory.resolve("extension-data")
+            directory.resolve("extension-data"),
+            disabledModes = { disabled },
         )
         val target = directory.resolve("example.cia.jar")
         val owner = ExtensionId("example")
@@ -55,6 +107,12 @@ class ExtensionRuntimeTest {
                     assertNotNull(loader.findResource("cia-extension.yml"))
 
                     val session = host.sessions.start(mode.id())
+                    assertFalse(mode.id() in host.playerModes)
+                    disabled += mode.id()
+                    assertThrows<IllegalArgumentException> { host.sessions.start(mode.id()) }
+                    assertSame(session, host.sessions.active())
+                    disabled.clear()
+
                     val command =
                         definition.skills.single().executor.command(PlayerId(UUID.randomUUID()))
 

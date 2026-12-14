@@ -3,17 +3,25 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.battle
 import org.bukkit.entity.Player
 import org.bukkit.entity.Projectile
 import org.bukkit.event.EventHandler
-import org.bukkit.event.EventPriority.*
+import org.bukkit.event.EventPriority.HIGH
+import org.bukkit.event.EventPriority.HIGHEST
 import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
-import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent
-import top.ourisland.creepersiarena.paper.api.ActiveGameView
+import top.ourisland.creepersiarena.game.api.PlayerState
+import top.ourisland.creepersiarena.game.api.player.ActiveRoster
+import top.ourisland.creepersiarena.game.api.player.RosterView
 
-class BattleGameplayListener(private val games: ActiveGameView) : Listener {
+class BattleGameplayListener(private val games: ActiveRoster) : Listener {
 
-    private val match get() = games.events(BattleMatch::class.java)
+    private val match get() = games.current()?.takeIf { it.mode is BattleState }
+
+    private fun RosterView<*>.fighter(player: Player): Fighter? {
+        val member = member(player.uniqueId) ?: return null
+        if (member.state != PlayerState.IN_GAME || member.participation == null) return null
+        return Fighter(player.uniqueId, member.team)
+    }
 
     @EventHandler(priority = HIGH, ignoreCancelled = true)
     fun onPvp(event: EntityDamageByEntityEvent) {
@@ -41,13 +49,6 @@ class BattleGameplayListener(private val games: ActiveGameView) : Listener {
     fun onBlockPlace(event: BlockPlaceEvent) {
         if (match?.fighter(event.player) != null)
             event.isCancelled = true
-    }
-
-    @EventHandler(priority = MONITOR)
-    fun onDeathResolved(event: ArenaPlayerDeathResolvedEvent) {
-        val result = event.result()
-        if (result.hasKiller())
-            match?.kill(result.killer(), result.victim())
     }
 
 }

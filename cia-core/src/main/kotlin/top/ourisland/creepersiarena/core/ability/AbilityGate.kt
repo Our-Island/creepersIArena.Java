@@ -1,40 +1,24 @@
 package top.ourisland.creepersiarena.core.ability
 
 import org.bukkit.entity.Player
-import org.slf4j.Logger
 import top.ourisland.creepersiarena.api.ability.AbilityContext
 import top.ourisland.creepersiarena.api.ability.AbilityId
 import top.ourisland.creepersiarena.api.ability.IAbilityGate
-import top.ourisland.creepersiarena.core.game.ModeView
+import top.ourisland.creepersiarena.core.game.SessionRoster
+import top.ourisland.creepersiarena.game.runtime.player.RosterSnapshot
 import java.util.function.Supplier
 
-class AbilityContextFactory(
-    private val logger: Logger,
-    private val modeView: Supplier<ModeView?>,
-) {
+class AbilityContextFactory(private val players: Supplier<SessionRoster?>) {
 
     fun builder(player: Player?, reason: String?): AbilityContext.Builder {
-        val manager = modeView.get()
-        val builder = AbilityContext.builder()
-                .runtime(manager?.runtime())
-                .game(manager?.active())
+        val session = players.get()?.active()
+        val view = session?.snapshot() as? RosterSnapshot<*>
+        return AbilityContext.builder()
+                .modeId(session?.context?.mode)
+                .arenaId(session?.context?.arena)
+                .phase(view?.phaseName)
                 .player(player)
                 .reason(reason)
-        if (manager == null)
-            return builder
-
-        manager.modePolicies().forEach {
-            try {
-                it.contributeAbilityContext(builder)
-            } catch (failure: Throwable) {
-                logger.warn(
-                    "[Ability] mode context contribution failed: {}",
-                    failure.message,
-                    failure
-                )
-            }
-        }
-        return builder
     }
 
     fun forPlayer(player: Player?, reason: String?): AbilityContext =

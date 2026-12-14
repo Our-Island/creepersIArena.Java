@@ -13,6 +13,7 @@ import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities;
 import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
 import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys;
 import top.ourisland.creepersiarena.paper.api.AttributeUtils;
+import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +51,10 @@ public final class BuiltinDeathCleanupParticipant implements IDeathCleanupPartic
 
     private final ISkillStateStore skillStateStore;
 
-    public BuiltinDeathCleanupParticipant(ISkillStateStore skillStateStore) {
+    private final PaperTasks tasks;
+
+    public BuiltinDeathCleanupParticipant(ISkillStateStore skillStateStore, PaperTasks tasks) {
+        this.tasks = tasks;
         this.skillStateStore = skillStateStore;
     }
 
@@ -87,15 +91,12 @@ public final class BuiltinDeathCleanupParticipant implements IDeathCleanupPartic
     }
 
     private void cleanupOwnedSkillEntities(Player player) {
-        var playerId = player.getUniqueId();
-        var playerIdRaw = playerId.toString();
-        player.getWorld().getEntities().stream()
-                .filter(entity -> !(entity instanceof Player))
-                .filter(entity -> isOwnedBuiltinSkillEntity(entity, playerIdRaw))
-                .forEach(entity -> {
-                    clearEntityState(entity, playerIdRaw);
-                    entity.remove();
-                });
+        var owner = player.getUniqueId().toString();
+        SkillEntities.cleanup(player, tasks, entity -> {
+            if (!isOwnedBuiltinSkillEntity(entity, owner)) return;
+            clearEntityState(entity, owner);
+            entity.remove();
+        });
     }
 
     private static NamespacedKey key(String value) {

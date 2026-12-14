@@ -12,22 +12,18 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.core.game.flow.PlayerActions;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
 
 public final class LobbyUiListener implements Listener {
 
     private final LobbyItemCodec codec;
-    private final PlayerSessionStore store;
-    private final PlayerActions flow;
+    private final SessionRoster flow;
 
     public LobbyUiListener(
             LobbyItemCodec codec,
-            PlayerSessionStore store,
-            PlayerActions flow
+            SessionRoster flow
     ) {
         this.codec = codec;
-        this.store = store;
         this.flow = flow;
     }
 
@@ -49,9 +45,6 @@ public final class LobbyUiListener implements Listener {
         }
 
         var p = e.getPlayer();
-        if (store.get(p) == null) {
-            return;
-        }
 
         var item = e.getItem();
         if (!isLobbyUiItem(item)) {
@@ -72,24 +65,12 @@ public final class LobbyUiListener implements Listener {
     private void handleLobbyUiItem(Player p, ItemStack item) {
         p.playSound(p, "minecraft:ui.button.click", SoundCategory.UI, 1.0f, 1.0f);
 
-        var action = codec.readAction(item);
-        if (action != null) {
-            flow.onLobbyAction(p, action, codec.readJobPage(item), codec.readJobId(item));
-            return;
-        }
-
-        var jobId = codec.readJobId(item);
-        if (jobId != null) {
-            flow.onLobbySelectJob(p, jobId);
-        }
+        flow.click(p, codec.readAction(item), codec.readJobId(item));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) {
-            return;
-        }
-        if (store.get(p) == null) {
             return;
         }
         if (!flow.acceptsLobbyUiInput(p)) {
@@ -111,9 +92,6 @@ public final class LobbyUiListener implements Listener {
         if (!(e.getWhoClicked() instanceof Player p)) {
             return;
         }
-        if (store.get(p) == null) {
-            return;
-        }
         if (!flow.acceptsLobbyUiInput(p)) {
             return;
         }
@@ -128,9 +106,6 @@ public final class LobbyUiListener implements Listener {
     public void onSwap(PlayerSwapHandItemsEvent e) {
         var p = e.getPlayer();
 
-        if (store.get(p) == null) {
-            return;
-        }
         if (!flow.acceptsLobbyUiInput(p)) {
             return;
         }

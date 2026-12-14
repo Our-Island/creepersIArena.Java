@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining
 
+import top.ourisland.creepersiarena.game.api.player.TickObservation
 import java.util.*
 
 data class Ore(
@@ -96,7 +97,7 @@ class MiningRound(private val cooldownSeconds: Int) {
     data class Frame(
         val score: Int,
         val pending: Boolean
-    )
+    ) : TickObservation
 
     @Synchronized
     fun advance(target: Int, ending: Boolean): Frame {

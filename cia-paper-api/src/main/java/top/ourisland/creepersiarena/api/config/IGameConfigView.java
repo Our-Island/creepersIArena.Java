@@ -2,8 +2,8 @@ package top.ourisland.creepersiarena.api.config;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.jspecify.annotations.Nullable;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.identity.CiaConfigPaths;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 /**
  * Stable read-only view of runtime game configuration exposed to mode extensions.

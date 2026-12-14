@@ -3,8 +3,8 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.battle.config;
 import org.bukkit.configuration.ConfigurationSection;
 import top.ourisland.creepersiarena.api.config.IGameConfigView;
 import top.ourisland.creepersiarena.api.config.StrictConfig;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;

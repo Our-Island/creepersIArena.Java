@@ -3,12 +3,8 @@ package top.ourisland.creepersiarena.api.metadata;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef;
-import top.ourisland.creepersiarena.api.annotation.CiaModeDef;
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef;
-import top.ourisland.creepersiarena.api.game.GameSession;
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime;
-import top.ourisland.creepersiarena.api.game.mode.IGameMode;
-import top.ourisland.creepersiarena.api.game.mode.ModeLogic;
+import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.IJob;
 import top.ourisland.creepersiarena.api.skill.ISkillDefinition;
 import top.ourisland.creepersiarena.api.skill.ISkillExecutor;
@@ -23,15 +19,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class MetadataAnnotationTest {
 
     @Test
-    void readsJobModeAndSkillAnnotations() {
+    void readsJobAndSkillAnnotations() {
         var job = JobMetadata.of(TestJob.class);
-        var mode = ModeMetadata.of(TestMode.class);
         var skill = SkillMetadata.of(TestSkill.class);
 
         assertEquals("custom:job", job.id().asString());
         assertFalse(job.enabledByDefault());
-        assertEquals("custom:mode", mode.id().asString());
-        assertFalse(mode.enabledByDefault());
         assertEquals("custom:job/primary", skill.id().asString());
         assertEquals("custom:job", skill.job().asString());
         assertEquals(SkillType.ACTIVE, skill.type());
@@ -42,11 +35,13 @@ class MetadataAnnotationTest {
     @Test
     void missingAnnotationsFailFast() {
         assertThrows(IllegalStateException.class, () -> JobMetadata.of(UnannotatedJob.class));
-        assertThrows(IllegalStateException.class, () -> ModeMetadata.of(UnannotatedMode.class));
         assertThrows(IllegalStateException.class, () -> SkillMetadata.of(UnannotatedSkill.class));
     }
 
-    @CiaJobDef(id = "custom:job", enabledByDefault = false)
+    @CiaJobDef(
+            id = "custom:job",
+            enabledByDefault = false
+    )
     private static final class TestJob implements IJob {
 
         @Override
@@ -55,7 +50,7 @@ class MetadataAnnotationTest {
         }
 
         @Override
-        public ItemStack[] armorTemplate() {
+        public ItemStack[] armorTemplate(TeamId team) {
             return new ItemStack[4];
         }
 
@@ -73,30 +68,12 @@ class MetadataAnnotationTest {
         }
 
         @Override
-        public ItemStack[] armorTemplate() {
+        public ItemStack[] armorTemplate(TeamId team) {
             return new ItemStack[4];
         }
 
     }
 
-    @CiaModeDef(id = "custom:mode", enabledByDefault = false)
-    private static final class TestMode implements IGameMode {
-
-        @Override
-        public ModeLogic createLogic(GameSession session, GameRuntime runtime) {
-            return new ModeLogic(null, null);
-        }
-
-    }
-
-    private static final class UnannotatedMode implements IGameMode {
-
-        @Override
-        public ModeLogic createLogic(GameSession session, GameRuntime runtime) {
-            return new ModeLogic(null, null);
-        }
-
-    }
 
     @CiaSkillDef(
             id = "custom:job/primary",

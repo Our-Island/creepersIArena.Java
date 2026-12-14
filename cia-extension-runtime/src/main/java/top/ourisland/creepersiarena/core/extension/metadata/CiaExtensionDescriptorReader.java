@@ -1,10 +1,9 @@
 package top.ourisland.creepersiarena.core.extension.metadata;
 
-import top.ourisland.creepersiarena.api.extension.CiaExtensionDependency;
-import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor;
-import top.ourisland.creepersiarena.api.extension.CiaExtensionLoadOrder;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
+import top.ourisland.creepersiarena.extension.api.Descriptor;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.extension.api.LoadOrder;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -27,7 +26,6 @@ import org.jspecify.annotations.NonNull;
 public final class CiaExtensionDescriptorReader {
 
     private static final Pattern
-            EXTENSION_ID_PATTERN = Pattern.compile("[a-z0-9_.-]+"),
             KEY_VALUE_PATTERN = Pattern.compile("^([^:]+):(.*)$"),
             JAVA_CLASS_PATTERN = Pattern.compile(
                     "[A-Za-z_$][A-Za-z\\d_$]*(\\.[A-Za-z_$][A-Za-z\\d_$]*)+");
@@ -51,22 +49,22 @@ public final class CiaExtensionDescriptorReader {
      *
      * @return parsed descriptor
      */
-    public CiaExtensionDescriptor read(@NonNull Path jarPath) {
+    public Descriptor read(@NonNull Path jarPath) {
         Objects.requireNonNull(jarPath, "jarPath is marked non-null but is null");
         if (!Files.isRegularFile(jarPath)) {
             throw new CiaExtensionDescriptorException("Extension jar does not exist: " + jarPath);
         }
 
         try (var jar = new JarFile(jarPath.toFile())) {
-            var entry = jar.getJarEntry(CiaExtensionDescriptor.DESCRIPTOR_ENTRY);
+            var entry = jar.getJarEntry(Descriptor.DESCRIPTOR_ENTRY);
             if (entry == null || entry.isDirectory()) {
                 throw new CiaExtensionDescriptorException(
-                        "Missing " + CiaExtensionDescriptor.DESCRIPTOR_ENTRY + " in " + jarPath
+                        "Missing " + Descriptor.DESCRIPTOR_ENTRY + " in " + jarPath
                 );
             }
 
             try (var input = jar.getInputStream(entry)) {
-                return read(input, jarPath + "!" + CiaExtensionDescriptor.DESCRIPTOR_ENTRY);
+                return read(input, jarPath + "!" + Descriptor.DESCRIPTOR_ENTRY);
             }
         } catch (IOException ex) {
             throw new CiaExtensionDescriptorException(
@@ -84,13 +82,13 @@ public final class CiaExtensionDescriptorReader {
      *
      * @return parsed descriptor
      */
-    public CiaExtensionDescriptor read(
+    public Descriptor read(
             @NonNull InputStream input,
             String sourceName
     ) {
         Objects.requireNonNull(input, "input is marked non-null but is null");
         var source = sourceName == null || sourceName.isBlank()
-                ? CiaExtensionDescriptor.DESCRIPTOR_ENTRY
+                ? Descriptor.DESCRIPTOR_ENTRY
                 : sourceName;
 
         try {
@@ -237,7 +235,7 @@ public final class CiaExtensionDescriptorReader {
         return raw;
     }
 
-    private CiaExtensionDescriptor toDescriptor(RawDescriptor raw, String source) {
+    private Descriptor toDescriptor(RawDescriptor raw, String source) {
         var id = requireScalar(raw, source, "id");
         var namespace = requireScalar(raw, source, "namespace");
         var name = requireScalar(raw, source, "name");
@@ -248,26 +246,25 @@ public final class CiaExtensionDescriptorReader {
         var loadOrder = parseLoadOrder(
                 raw.scalars.getOrDefault(
                         "load.order",
-                        CiaExtensionLoadOrder.NORMAL.name()
+                        LoadOrder.NORMAL.name()
                 ), source
         );
 
-        validateExtensionId(id, source, "id");
+        var parsedId = parseExtensionId(id, source, "id");
         validateMainClass(main, source);
 
-        var dependencies = new ArrayList<CiaExtensionDependency>();
+        var required = new ArrayList<ExtensionId>();
         for (var dependency : raw.requiredDependencies) {
-            validateExtensionId(dependency, source, "required dependency");
-            dependencies.add(CiaExtensionDependency.required(ExtensionId.parse(dependency)));
+            required.add(parseExtensionId(dependency, source, "required dependency"));
         }
+        var optional = new ArrayList<ExtensionId>();
         for (var dependency : raw.optionalDependencies) {
-            validateExtensionId(dependency, source, "optional dependency");
-            dependencies.add(CiaExtensionDependency.optional(ExtensionId.parse(dependency)));
+            optional.add(parseExtensionId(dependency, source, "optional dependency"));
         }
 
-        CiaNamespace parsedNamespace;
+        Namespace parsedNamespace;
         try {
-            parsedNamespace = CiaNamespace.parse(namespace);
+            parsedNamespace = new Namespace(namespace);
         } catch (IllegalArgumentException exception) {
             throw new CiaExtensionDescriptorException(
                     source + ": invalid namespace: " + namespace,
@@ -279,17 +276,18 @@ public final class CiaExtensionDescriptorReader {
                     source + ": reserved namespace: " + namespace);
         }
 
-        return new CiaExtensionDescriptor(
-                ExtensionId.parse(id),
+        return new Descriptor(
+                parsedId,
                 parsedNamespace,
                 name,
                 version,
                 main,
                 apiVersion,
                 ciaVersion,
+                loadOrder,
                 raw.authors,
-                dependencies,
-                loadOrder
+                required,
+                optional
         );
     }
 
@@ -443,15 +441,15 @@ public final class CiaExtensionDescriptorReader {
         }
     }
 
-    private static CiaExtensionLoadOrder parseLoadOrder(String raw, String source) {
+    private static LoadOrder parseLoadOrder(String raw, String source) {
         try {
-            return CiaExtensionLoadOrder.parse(raw);
+            return LoadOrder.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             var allowed = String.join(
                     ", ",
-                    CiaExtensionLoadOrder.EARLY.name(),
-                    CiaExtensionLoadOrder.NORMAL.name(),
-                    CiaExtensionLoadOrder.LATE.name()
+                    LoadOrder.EARLY.name(),
+                    LoadOrder.NORMAL.name(),
+                    LoadOrder.LATE.name()
             );
             throw new CiaExtensionDescriptorException(
                     source + ": load.order must be one of " + allowed,
@@ -460,14 +458,16 @@ public final class CiaExtensionDescriptorReader {
         }
     }
 
-    private static void validateExtensionId(
+    private static ExtensionId parseExtensionId(
             String id,
             String source,
             String fieldName
     ) {
-        if (!EXTENSION_ID_PATTERN.matcher(id).matches()) {
+        try {
+            return new ExtensionId(id);
+        } catch (IllegalArgumentException ex) {
             throw new CiaExtensionDescriptorException(
-                    source + ": invalid " + fieldName + " '" + id + "'; expected [a-z0-9_.-]+"
+                    source + ": invalid " + fieldName + " '" + id + "'", ex
             );
         }
     }

@@ -15,35 +15,20 @@ import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.potion.PotionEffectType
 import top.ourisland.creepersiarena.api.ability.*
 import top.ourisland.creepersiarena.api.config.IArenaConfigView
-import top.ourisland.creepersiarena.api.game.GameSession
-import top.ourisland.creepersiarena.api.game.arena.ArenaId
 import top.ourisland.creepersiarena.api.game.arena.ArenaInstance
 import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId
 import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel
 import top.ourisland.creepersiarena.api.game.death.DeathResult
-import top.ourisland.creepersiarena.api.game.flow.action.GameAction
-import top.ourisland.creepersiarena.api.game.flow.decision.JoinDecision
-import top.ourisland.creepersiarena.api.game.flow.decision.RespawnDecision
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime
-import top.ourisland.creepersiarena.api.game.mode.ModeLogic
-import top.ourisland.creepersiarena.api.game.mode.context.*
-import top.ourisland.creepersiarena.api.game.player.PlayerSession
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
-import top.ourisland.creepersiarena.api.game.player.PlayerState.*
+import top.ourisland.creepersiarena.api.game.mode.context.JoinSource
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.region.Bounds2D
 import top.ourisland.creepersiarena.api.region.Region2D
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.*
-import top.ourisland.creepersiarena.defaultcontent.DefaultContentIdentityTestSupport
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds.BATTLE
 import top.ourisland.creepersiarena.defaultcontent.DefaultModeIds.STEAL
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleDefinition
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleGameplayListener
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleMatch
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleRespawnEffectsListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.*
 import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.config.BattleModeConfig
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.config.StealArenaConfig.BlockCuboid
@@ -52,62 +37,51 @@ import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTe
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.model.StealTeam.RED
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.Ore
-import top.ourisland.creepersiarena.paper.api.*
+import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.PlayerState.*
+import top.ourisland.creepersiarena.game.api.player.ActiveRoster
+import top.ourisland.creepersiarena.game.api.player.LobbySelection
+import top.ourisland.creepersiarena.game.api.player.ReadyRequests
+import top.ourisland.creepersiarena.game.runtime.player.PlayerAction.*
+import top.ourisland.creepersiarena.game.runtime.player.Presentation
+import top.ourisland.creepersiarena.paper.api.AttributeUtils
+import top.ourisland.creepersiarena.paper.api.LobbyKits
+import top.ourisland.creepersiarena.paper.api.PaperTasks
+import top.ourisland.creepersiarena.paper.api.point
+import java.util.concurrent.CompletableFuture
 
-class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate, IRestStateService {
+class ModeScenario(private val tasks: PaperTasks) : LobbyKits, IAbilityGate, IRestStateService {
 
-    private val sessions = PlayerSessionStore()
+    private var stealSession: ModeScenarioSteal? = null
     private val disabled = mutableSetOf<AbilityId>()
-    private val runtime = GameRuntime(
-        { error("Explicit mode settings required") },
-        sessions
-    ) {
-        when (it) {
-            JobLookup::class.java -> JobLookup { null }
-            PlayerSkills::class.java -> PlayerSkills { emptyList() }
-            SkillHotbar::class.java -> SkillHotbar { _, _, _ -> }
-            SkillTicks::class.java -> SkillTicks { 0 }
-            else -> this
-        }
-    }
-
-    private var endpoint: ModeLogic.Events? = null
     private var interruptions = 0
     private var feedbackFailure: Throwable? = null
     private lateinit var anchor: Location
     private lateinit var red: Player
     private lateinit var blue: Player
     private lateinit var players: List<Player>
-    private lateinit var game: GameSession
 
+    private var battleSession: ModeScenarioSession<BattleState>? = null
+    private var cleanup: CompletableFuture<Void>? = null
+    private val activeBattle = ActiveRoster { battleSession?.roster }
     private val respawns = BattleRespawnEffectsListener(
         tasks,
-        this,
+        activeBattle,
         this
     )
     private val inputs = ModeScenarioInputs()
     val listeners = listOf(
-        BattleGameplayListener(this),
+        BattleGameplayListener(activeBattle),
         respawns,
-        StealGameplayListener(this, sessions, this),
+        StealGameplayListener(
+            { stealSession?.view },
+            ReadyRequests { _, member -> checkNotNull(stealSession).toggle(member) },
+            this,
+        ),
         inputs
     )
     val running
-        get() = endpoint != null
-
-    private val activePhase
-        get() = events(StealMatch::class.java)?.state?.phase?.name
-
-    override fun active() =
-        if (running) game else null
-
-    override fun runtime() =
-        runtime
-
-    override fun <T : ModeLogic.Events> events(type: Class<T>): T? =
-        endpoint
-                ?.takeIf(type::isInstance)
-                ?.let(type::cast)
+        get() = stealSession != null || battleSession != null
 
     override fun contextBuilder(
         player: Player?,
@@ -139,36 +113,12 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
                 null
         }
 
-    override fun isEnabled(abilityId: AbilityId, context: AbilityContext): Boolean {
-        check(context.game === game && context.runtime === runtime)
-        val sync = abilityId == STEAL_SELECTION_BARRIERS
-                && context.reason == "steal_selection_barriers_sync"
-        if (!sync)
-            check(context.reason == abilityId.path().value())
-
-        val expectedPhase = when (abilityId) {
-            BATTLE_PROGRESS_FEEDBACK -> "BATTLE"
-            STEAL_SPECTATOR_TOUR -> StealPhase.SPECTATOR_TOUR.name
-            STEAL_CHOOSE_JOB_PHASE -> StealPhase.CHOOSE_JOB.name
-            STEAL_ROUND_BOSSBAR, STEAL_OBJECTIVE_FEEDBACK -> StealPhase.ROUND_PLAYING.name
-            STEAL_SELECTION_BARRIERS -> if (sync) activePhase else StealPhase.CHOOSE_JOB.name
-            STEAL_WAITING_BOSSBAR, STEAL_CELEBRATION_BOSSBAR -> activePhase
-            STEAL_CELEBRATION_FIREWORKS -> activePhase
-            else -> null
-        }
-
-        check(context.phase == expectedPhase) {
-            "Unexpected phase for $abilityId: ${context.phase}"
-        }
-
-        if (abilityId == BATTLE_PROGRESS_FEEDBACK)
-            feedbackFailure?.let { throw it }
-        return abilityId !in disabled
-    }
+    override fun isEnabled(abilityId: AbilityId, context: AbilityContext) =
+        error("Unexpected live ability lookup for $abilityId")
 
     override fun applyHubKit(
         player: Player,
-        session: PlayerSession,
+        selection: LobbySelection,
         teams: List<TeamId>,
         showJobs: Boolean
     ) {
@@ -176,8 +126,8 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
         player.inventory.clear()
     }
 
-    override fun applyJobSelectionKit(player: Player, session: PlayerSession) {
-        check(session.state() == IN_GAME)
+    override fun applyJobSelectionKit(player: Player, selection: LobbySelection) {
+        check(stealSession?.member(player)?.state == IN_GAME)
     }
 
     override fun breakRest(player: Player?, reason: String?) {
@@ -192,7 +142,6 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
         error("Unexpected global rest reset")
 
     fun exercise(participants: List<Player>, location: Location) {
-        DefaultContentIdentityTestSupport.install()
         players = participants
         red = players.first()
         blue = players.last()
@@ -204,91 +153,121 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             switchFeatures()
             StealPhase.entries.forEach(::departure)
         } finally {
-            endpoint = null
+            stealSession?.close()
+            stealSession = null
+            battleSession = null
             for (player in players) {
-                sessions.remove(player)
                 player.activePotionEffects.forEach { player.removePotionEffect(it.type) }
                 player.gameMode = GameMode.ADVENTURE
             }
         }
     }
 
-    fun beginRecovery() {
-        start(BATTLE)
-        val match = BattleMatch(
-            runtime,
-            game,
-            BattleModeConfig.from(null)
+    private fun startBattle(balanced: Boolean): ModeScenarioSession<BattleState> {
+        val config = BattleModeConfig(
+            600,
+            8,
+            2,
+            true,
+            balanced,
+            100,
+            true,
+            null
         )
-        endpoint = match
-        for (player in players) {
+        val match = ModeScenarioSession(
+            BATTLE,
+            BattleRules(config, emptyMap()),
+            anchor,
+            players
+        )
+        battleSession = match
+        for ((index, player) in players.withIndex()) {
             check(Bukkit.isOwnedByCurrentRegion(player))
-            game.addPlayer(player.uniqueId)
-            val data = sessions.get(player)
-            data.state(IN_GAME)
-            data.respawnSecondsRemaining(8)
+            match.act(player, SelectTeam(TeamId.numbered(1)))
+            match.act(player, Join(JoinSource.HUB_REQUEST))
+            val member = match.member(player)
+            check(member.state == IN_GAME)
+            check(member.team == TeamId.numbered(if (balanced) index + 1 else 1))
         }
-        disabled += setOf(BATTLE_RESPAWN_RECOVERY, BATTLE_RESPAWN_VISUALS)
-        death(red, blue)
-        check(match.respawns.isEmpty())
-        disabled.remove(BATTLE_RESPAWN_RECOVERY)
-        death(red, blue)
-        sessions.get(red).state(RESPAWN)
-        respawns.respawn(red)
-        disabled.clear()
-        death(blue, red)
-        sessions.get(blue).state(RESPAWN)
-        respawns.respawn(blue)
-        match.leave(blue)
-        check(match.respawns.keys == setOf(red.uniqueId))
+        return match
+    }
+
+    fun beginRecovery() {
+        val match = startBattle(balanced = true)
+        match.configure(setOf(BATTLE_RESPAWN_RECOVERY, BATTLE_RESPAWN_VISUALS))
+        for (player in players) {
+            match.act(player, Death())
+            death(player, if (player === red) blue else red)
+            respawns.respawn(player)
+            match.act(player, ObservedRespawn)
+            check(match.member(player).state == RESPAWN)
+        }
+        match.configure(setOf(BATTLE_RESPAWN_VISUALS))
     }
 
     fun checkRecovery(elapsed: Int) {
         check(players.all { Bukkit.isOwnedByCurrentRegion(it) })
-        val match = checkNotNull(events(BattleMatch::class.java))
+        val match = checkNotNull(battleSession)
         fun Player.limit() = AttributeUtils.baseValue(this, MAX_HEALTH)
         check(blue.limit() == 20.0)
         when (elapsed) {
-            4 -> check(red.limit() == 4.0)
-            25 -> {
+            4 -> {
+                check(red.limit() == 20.0)
+                repeat(8) { match.step() }
+                match.act(red, Death())
+                death(red, blue)
+                respawns.respawn(red)
+                match.configure(emptySet())
+                match.act(blue, Death())
+                death(blue, red)
+                respawns.respawn(blue)
+                match.act(blue, ObservedRespawn)
+                match.act(blue, Leave)
+            }
+
+            6 -> {
+                check(red.limit() == 20.0)
+                match.act(red, ObservedRespawn)
+            }
+
+            8 -> check(red.limit() == 4.0)
+            29 -> {
                 check(red.limit() == 6.0 && red.hasPotionEffect(PotionEffectType.RESISTANCE))
-                val task = checkNotNull(match.respawns[red.uniqueId]?.task)
-                match.stop()
-                check(task.completion().toCompletableFuture().getNow(null) == TaskResult.CANCELLED)
-                check(red.limit() == 20.0 && match.respawns.isEmpty())
-                check(!red.hasPotionEffect(PotionEffectType.RESISTANCE))
+                cleanup = respawns.clear(match.roster.session())
+            }
+
+            33 -> {
+                val restored = checkNotNull(cleanup)
+                check(restored.isDone && !restored.isCompletedExceptionally)
+                check(red.limit() == 20.0 && !red.hasPotionEffect(PotionEffectType.RESISTANCE))
                 AttributeUtils.setBaseValue(red, 12.0, MAX_HEALTH)
                 red.health = 12.0
             }
 
-            48 -> {
+            52 -> {
                 check(red.limit() == 12.0)
                 AttributeUtils.setBaseValue(red, 20.0, MAX_HEALTH)
                 red.health = 20.0
-                endpoint = null
-                players.forEach(sessions::remove)
+                battleSession = null
+                cleanup = null
             }
         }
     }
 
-    private fun start(mode: GameModeId) {
-        val arena = ArenaInstance(
-            ArenaId("probe"),
-            "probe",
-            mode,
-            anchor,
-            Region2D(anchor.world, Bounds2D(-10.0, 10.0, -10.0, 10.0)),
-            emptyList(),
-            emptyMap(),
-            emptyMap(),
-            IArenaConfigView.EMPTY
-        )
-        game = GameSession(mode, arena)
-        players.forEach {
-            sessions.remove(it)
-            sessions.getOrCreate(it)
-        }
+    private fun startSteal(
+        config: StealModeConfig,
+        arena: StealArenaConfig,
+    ): ModeScenarioSteal {
         disabled.clear()
+        return ModeScenarioSteal(anchor, players, config, arena, this, tasks).also {
+            stealSession = it
+        }
+    }
+
+    private fun stopSteal() {
+        checkNotNull(stealSession).close()
+        stealSession = null
+        bars(0)
     }
 
     private fun death(victim: Player, killer: Player) {
@@ -310,83 +289,88 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
     }
 
     private fun battle() {
-        start(BATTLE)
-        val config = BattleModeConfig(
-            600,
-            8,
-            2,
-            true,
-            true,
-            100,
-            true,
-            null
-        )
-        val match = BattleMatch(runtime, game, config)
-        endpoint = match
-        val definition = BattleDefinition(match)
-        for (player in players) {
-            game.addPlayer(player.uniqueId)
-            val data = sessions.get(player)
-            data.state(IN_GAME)
-            data.selectedTeam(TeamId.numbered(1))
-            definition.onEnterGame(
-                ModePlayerContext(
-                    runtime,
-                    game,
-                    player,
-                    data,
-                    anchor
-                )
-            )
+        val match = startBattle(balanced = false)
+        val session = match.roster.session()
+        val display = BattleEffects { connection, action ->
+            feedbackFailure?.let { throw it }
+            val viewer = players.single { it.uniqueId == connection.player.value }
+            check(match.member(viewer).connection == connection)
+            check(Bukkit.isOwnedByCurrentRegion(viewer))
+            action(viewer)
+            CompletableFuture.completedFuture(null)
         }
+
+        fun tick(): List<BattleEffect.Display> {
+            val effects = match.step().filterIsInstance<BattleDisplay>()
+            for (effect in effects) {
+                val delivery = display.display(session, effect)
+                check(delivery.isDone && !delivery.isCompletedExceptionally)
+            }
+            return effects.map { it.action }
+        }
+
         inputs.placement(blue, anchor.block, expected = true)
         inputs.attack(blue, red, expected = true)
-        sessions.get(blue).state(HUB)
+        match.act(blue, Leave)
         inputs.attack(blue, red, expected = true)
-        sessions.get(blue).state(IN_GAME)
+        match.act(blue, SelectTeam(TeamId.numbered(2)))
+        match.act(blue, Join(JoinSource.HUB_REQUEST))
+        inputs.attack(blue, red, expected = false)
         val event = BlockBreakEvent(anchor.block, blue)
         event.callEvent()
         check(event.isCancelled)
-        death(red, blue)
-        check(match.tick().isEmpty())
+        check(tick() == listOf(BattleEffect.ShowBar))
         bars(1)
-        sessions.get(blue).selectedTeam(TeamId.numbered(2))
-        inputs.attack(blue, red, expected = false)
-        disabled += setOf(BATTLE_MAP_PROGRESS_ROTATION, BATTLE_BOSSBAR)
+
+        val off = setOf(BATTLE_MAP_PROGRESS_ROTATION, BATTLE_BOSSBAR)
+        match.configure(off)
+        val killer = match.member(blue).participation
+        val effects = match.act(red, Death(killer))
+        val feedback = effects.filterIsInstance<BattleProgress>().single()
+        check(feedback.recipient == killer)
         val failure = IllegalStateException("Feedback unavailable")
         feedbackFailure = failure
         try {
-            check(runCatching { match.kill(blue, red) }.exceptionOrNull() === failure)
+            check(runCatching { display.progress(feedback) }.exceptionOrNull() === failure)
         } finally {
             feedbackFailure = null
         }
-        check(match.tick().single() is GameAction.Broadcast)
-        disabled += BATTLE_PROGRESS_FEEDBACK
-        death(red, blue)
+        match.act(red, ObservedRespawn)
+        check(tick() == listOf(BattleEffect.HideBar, BattleEffect.Announce))
         bars(0)
-        check(match.tick().isEmpty())
-        disabled.clear()
-        death(blue, red)
-        val actions = match.tick()
-        check(actions.size == 3 && actions[0] is GameAction.Broadcast)
-        check((actions[1] as GameAction.ToHub).players == game.players())
-        check(actions[2] is GameAction.RotateArena && match.tick().isEmpty())
-        match.stop()
+        repeat(7) { check(tick() == listOf(BattleEffect.HideBar)) }
+        check(match.member(red).state == IN_GAME)
+        match.configure(off + BATTLE_PROGRESS_FEEDBACK)
+        check(match.act(red, Death(killer)).none { it is BattleProgress })
+        match.act(red, ObservedRespawn)
+        check(tick() == listOf(BattleEffect.HideBar))
+        match.configure(emptySet())
+        check(tick() == listOf(BattleEffect.ShowBar, BattleEffect.HideBar, BattleEffect.Result))
+        check(match.roster.mode.rotating)
+        check(players.all { match.member(it).participation == null })
         bars(0)
-        players.forEach {
-            definition.onLeave(LeaveContext(runtime, game, it, sessions.get(it)))
-            check(sessions.get(it).modeData().isEmpty())
-        }
+        battleSession = null
     }
 
     private fun steal(enabled: Boolean) {
-        start(STEAL)
         val ore = anchor.clone().add(2.0, 0.0, 0.0)
         val other = ore.clone().add(1.0, 0.0, 0.0)
         val wall = anchor.clone().add(4.0, 0.0, 0.0)
         check(listOf(ore, other, wall).all { Bukkit.isOwnedByCurrentRegion(it) })
         val fallback = anchor.clone().add(0.0, 8.0, 0.0)
-        val defaults = StealArenaConfig.from(game.arena())
+        val defaults = StealArenaConfig.from(
+            ArenaInstance(
+                ArenaId("probe"),
+                "probe",
+                STEAL,
+                anchor,
+                Region2D(anchor.world, Bounds2D(-10.0, 10.0, -10.0, 10.0)),
+                emptyList(),
+                emptyMap(),
+                emptyMap(),
+                IArenaConfigView.EMPTY,
+            )
+        )
         check(defaults.tourPoints.size == 3 && defaults.spectatorFallback == fallback)
         val arena = StealArenaConfig(
             listOf(BlockCuboid(ore, other)),
@@ -410,11 +394,7 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             enabled,
             enabled
         )
-        val match = StealMatch(runtime, game, config, arena)
-        endpoint = match
-        val flow = StealPlayerFlow(runtime, match, match.lobby)
-        val data = sessions.get(blue)
-        val lobby = ModeLobbyContext(runtime, blue, data)
+        val match = startSteal(config, arena)
         if (!enabled) disabled += setOf(
             STEAL_WAITING_BOSSBAR,
             STEAL_SPECTATOR_TOUR,
@@ -425,72 +405,69 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             STEAL_CELEBRATION_BOSSBAR,
             STEAL_CELEBRATION_FIREWORKS
         )
-        check(!flow.showJobSelector(lobby))
-        check(match.tick().isEmpty())
+        match.configure(disabled)
+        check(!match.roster.showJobs(match.member(blue)))
+        match.tick()
         bars(if (enabled) 1 else 0)
         for (player in players) {
-            inputs.ready(player, sessions.get(player))
-            StealPlayerState.team(
-                sessions.get(player),
-                if (player === red) RED else BLUE
-            )
+            inputs.ready(player, match)
+            match.act(player, SelectTeam(if (player === red) RED.id() else BLUE.id()))
         }
         match.tick()
         check(match.state.stage is Stage.Countdown)
-        check(match.lobby.toggleReady(blue, game))
+        match.toggle(match.member(blue))
         match.tick()
         check(match.state.stage == Stage.Lobby)
-        check(match.lobby.toggleReady(blue, game))
+        match.toggle(match.member(blue))
         match.tick()
         val entry = match.tick()
-        check(match.team(blue.uniqueId) == BLUE && match.team(red.uniqueId) == RED)
+        check(match.state.players.teams[blue.uniqueId] == BLUE)
+        check(match.state.players.teams[red.uniqueId] == RED)
         if (enabled) {
-            check((entry.single() as GameAction.ToSpectate).where == fallback)
+            val transfers = entry.filterIsInstance<Presentation.Transfer>()
+            check(transfers.size == players.size && transfers.all { it.point == fallback.point() })
             check(players.all { it.gameMode == GameMode.SPECTATOR })
             check(match.state.stage is Stage.Tour)
-            check(match.tick().single() is GameAction.EnterGame)
+            match.tick()
             check(wall.block.type == Material.BARRIER)
-            enter(flow)
-            check(flow.showJobSelector(lobby))
+            check(match.roster.showJobs(match.member(blue)))
             inputs.attack(blue, red, expected = true)
-            check(match.tick().single() is GameAction.EnterGame)
-        } else check(entry.single() is GameAction.EnterGame)
+            match.tick()
+        }
         check(wall.block.type == Material.AIR)
-        enter(flow)
         check(blue.inventory.getItem(6)?.type == Material.IRON_PICKAXE)
         check(red.inventory.getItem(6) == null)
-        data.state(RESPAWN)
-        check(flow.allowJobSelection(lobby) == enabled)
-        data.state(IN_GAME)
+        check(match.roster.showJobs(match.member(blue).copy(state = RESPAWN)) == enabled)
         check(match.state.stage is Stage.Playing)
+        inputs.drag(blue, 0, false)
         inputs.attack(blue, red, expected = false)
-        mine(match, ore, other, enabled)
-        check(match.state.stage is Stage.Intermission && match.state.score.blue == 1)
-        val previous = match.mining
+        val previous = checkNotNull(match.round)
         val token = checkNotNull(previous.miner(blue.uniqueId))
         val target = Ore(ore.world.uid, ore.blockX, ore.blockY, ore.blockZ)
-        check(match.tick().single() is GameAction.EnterGame)
-        check(match.mining !== previous && match.mining.score == 0)
+        mine(match, ore, other, enabled)
+        check(match.state.stage is Stage.Intermission && match.state.score.blue == 1)
         check(previous.claim(token, target) == MiningRound.Ineligible)
+        match.tick()
         if (enabled) {
-            check(match.state.stage is Stage.Selection)
-            check(match.mining.miner(blue.uniqueId) == null)
-            check(match.tick().single() is GameAction.EnterGame)
+            check(match.state.stage is Stage.Selection && match.round == null)
+            match.tick()
         }
-        check(match.mining.claim(token, target) == MiningRound.Ineligible)
-        checkNotNull(match.mining.miner(blue.uniqueId))
-        enter(flow)
+        val next = checkNotNull(match.round)
+        check(next !== previous && next.score == 0)
+        check(next.claim(token, target) == MiningRound.Ineligible)
+        checkNotNull(next.miner(blue.uniqueId))
         check(ore.block.type == Material.DEEPSLATE_REDSTONE_ORE)
-        check(match.mining.score == 0)
         if (enabled) {
-            death(red, blue)
-            check(!match.isAlive(red.uniqueId) && match.mining.miner(red.uniqueId) == null)
+            match.act(red, Death(match.member(blue).participation))
+            check(red.uniqueId !in match.state.players.alive)
+            check(next === match.round && next.miner(red.uniqueId) == null)
+            match.act(red, ObservedRespawn)
             match.tick()
         } else {
             repeat(config.timePerRoundSeconds) { match.tick() }
             check(match.state.score.red == 1)
-            check(match.tick().single() is GameAction.EnterGame)
-            match.leave(red.uniqueId)
+            match.tick()
+            match.act(red, Leave)
             match.tick()
         }
         check((match.state.stage as Stage.Final).winner == BLUE)
@@ -498,22 +475,19 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             anchor.world.getNearbyEntities(anchor, 6.0, 6.0, 6.0).count { it is Firework }
 
         val before = rockets()
-        check((match.tick().single() as GameAction.ToHub).players == game.players())
+        match.tick()
         check(rockets() - before == if (enabled) players.size else 0)
-        check(match.state.stage == Stage.Lobby && match.mining.score == 0)
-        check(match.participantIds().isEmpty())
+        check(match.state.stage == Stage.Lobby && match.round == null)
         bars(0)
         for (player in players) {
-            val session = sessions.get(player)
-            check(session.modeData().isEmpty() && session.selectedTeam() == null)
+            val member = match.member(player)
+            check(member.state == HUB && member.participation == null && member.team == null)
             check(player.inventory.isEmpty)
         }
-        match.stop()
-        bars(0)
+        stopSteal()
     }
 
     private fun switchFeatures() {
-        start(STEAL)
         val wall = anchor.clone().add(4.0, 0.0, 0.0)
         check(Bukkit.isOwnedByCurrentRegion(wall))
         val arena = StealArenaConfig(
@@ -538,29 +512,25 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             true,
             false
         )
-        val match = StealMatch(runtime, game, config, arena)
-        endpoint = match
-        val flow = StealPlayerFlow(runtime, match, match.lobby)
-        val lobby = ModeLobbyContext(runtime, blue, sessions.get(blue))
+        val match = startSteal(config, arena)
         disabled += setOf(STEAL_SPECTATOR_TOUR, STEAL_CELEBRATION_FIREWORKS)
-        players.forEach { check(match.lobby.toggleReady(it, game)) }
-        check(!flow.showJobSelector(lobby))
-        match.tick()
-        check(match.tick().single() is GameAction.EnterGame)
-        enter(flow)
+        match.configure(disabled)
+        players.forEach { match.toggle(match.member(it)) }
+        check(!match.roster.showJobs(match.member(blue)))
+        repeat(2) { match.tick() }
         check(match.state.stage is Stage.Selection && wall.block.type == Material.BARRIER)
-        check(flow.showJobSelector(lobby))
+        check(match.roster.showJobs(match.member(blue)))
         match.tick()
         bars(1)
         disabled += setOf(STEAL_SELECTION_BARRIERS, STEAL_CHOOSE_JOB_PHASE)
-        check(match.tick().isEmpty())
+        match.configure(disabled)
+        match.tick()
         check(match.state.stage.remaining == 1 && wall.block.type == Material.AIR)
         bars(0)
-        check(match.tick().single() is GameAction.EnterGame)
-        enter(flow)
-        match.tick()
+        repeat(2) { match.tick() }
         bars(1)
         disabled += STEAL_ROUND_BOSSBAR
+        match.configure(disabled)
         match.tick()
         bars(0)
         match.tick()
@@ -568,29 +538,43 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
         match.tick()
         bars(1)
         disabled += STEAL_CELEBRATION_BOSSBAR
-        check(match.tick().isEmpty())
+        match.configure(disabled)
+        match.tick()
         bars(0)
-        check(match.tick().single() is GameAction.ToHub)
-        match.stop()
+        match.tick()
+        check(players.all { match.member(it).state == HUB })
+        stopSteal()
     }
 
     private fun departure(phase: StealPhase) {
-        start(STEAL)
-        disabled += STEAL_CELEBRATION_FIREWORKS
-        val config = StealModeConfig(2, true, 1, 1, 1, 2, 1, 10, 2, 1, 1, 1, false, false)
-        val arena = StealArenaConfig(emptyList(), emptyList(), emptyList(), null)
-        val match = StealMatch(runtime, game, config, arena)
-        endpoint = match
-        val rules = StealRules(runtime, game, match)
-        val definition = StealDefinition(match)
-        val data = sessions.get(blue)
-        val context = contextForPlayer(blue, "probe")
+        val config = StealModeConfig(
+            2,
+            true,
+            1,
+            1,
+            1,
+            2,
+            1,
+            10,
+            2,
+            1,
+            1,
+            1,
+            false,
+            false
+        )
+        val arena = StealArenaConfig(
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            null
+        )
+        val match = startSteal(config, arena)
+        match.configure(setOf(STEAL_CELEBRATION_FIREWORKS))
         for (player in players) {
-            val session = sessions.get(player)
-            val request = JoinContext(runtime, game, player, session, JoinSource.HUB_REQUEST)
-            check(rules.onJoin(request) is JoinDecision.AttachToHub)
-            game.addPlayer(player.uniqueId)
-            StealPlayerState.team(session, if (player === red) RED else BLUE)
+            match.act(player, Join(JoinSource.HUB_REQUEST))
+            check(match.member(player).state == HUB && match.member(player).participation != null)
+            match.act(player, SelectTeam(if (player === red) RED.id() else BLUE.id()))
         }
         var steps = 0
         while (match.state.phase != phase) {
@@ -600,23 +584,24 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
         val playing = phase == StealPhase.ROUND_PLAYING
         val rest = CoreAbilities.RESTING_REGENERATION
         val expected = if (playing) AbilityDecision.ALLOW else AbilityDecision.DENY
-        check(definition.evaluateAbility(rest, context) == expected)
-        check(definition.evaluateAbility(CoreAbilities.MUTATION, context) == AbilityDecision.DENY)
-        val before = match.state
-        data.state(IN_GAME)
-        inputs.placement(blue, anchor.block, expected = !before.waiting)
-        death(blue, red)
+        fun ability(id: AbilityId) = match.roster.ability(match.member(blue), id)
+        check(ability(rest) == expected)
+        check(ability(CoreAbilities.MUTATION) == AbilityDecision.DENY)
+        val fighter = match.member(blue).state == IN_GAME
+        inputs.placement(blue, anchor.block, expected = fighter && !match.state.waiting)
         if (playing) {
-            check(!match.isAlive(blue.uniqueId) && match.mining.miner(blue.uniqueId) == null)
-            check(definition.evaluateAbility(rest, context) == AbilityDecision.DENY)
-            val respawn = rules.onRespawn(RespawnContext(runtime, game, blue, data))
-            check((respawn as RespawnDecision.Spectate).where == anchor.clone().add(0.0, 8.0, 0.0))
+            match.act(blue, Death(match.member(red).participation))
+            check(blue.uniqueId !in match.state.players.alive)
+            check(match.round?.miner(blue.uniqueId) == null)
+            check(ability(rest) == AbilityDecision.DENY)
+            val plan = match.roster.respawnPlan(match.member(blue))
+            check(plan.point == anchor.clone().add(0.0, 8.0, 0.0).point())
+            match.act(blue, RespawnAt(plan))
             match.tick()
             check(match.state.score.red == 1)
-        } else check(match.state === before)
-        game.removePlayer(blue.uniqueId)
-        rules.onLeave(LeaveContext(runtime, game, blue, data))
-        check(blue.uniqueId !in match.participantIds() && data.modeData().isEmpty())
+        }
+        match.act(blue, Leave)
+        check(match.member(blue).participation == null && match.member(blue).team == null)
         if (phase == StealPhase.START_COUNTDOWN || phase == StealPhase.LOBBY) {
             match.tick()
             check(match.state.stage == Stage.Lobby)
@@ -625,27 +610,15 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             match.tick()
             check((match.state.stage as Stage.Final).winner == RED)
         }
-        match.stop()
-        bars(0)
+        stopSteal()
     }
 
-    private fun enter(flow: StealPlayerFlow) {
-        for (player in players) {
-            val data = sessions.get(player)
-            data.state(IN_GAME)
-            flow.onEnterGame(
-                ModePlayerContext(
-                    runtime,
-                    game,
-                    player,
-                    data,
-                    anchor
-                )
-            )
-        }
-    }
-
-    private fun mine(match: StealMatch, ore: Location, other: Location, feedback: Boolean) {
+    private fun mine(
+        match: ModeScenarioSteal,
+        ore: Location,
+        other: Location,
+        feedback: Boolean
+    ) {
         interruptions = 0
         blue.removePotionEffect(PotionEffectType.GLOWING)
         fun attempt(player: Player, location: Location, valid: Boolean) {
@@ -684,7 +657,7 @@ class ModeScenario(tasks: PaperTasks) : ActiveGameView, LobbyKits, IAbilityGate,
             EquipmentSlot.HAND
         ).callEvent()
         check(other.block.type == Material.AIR && interruptions == 2)
-        check(match.mining.score == 2)
+        check(match.round?.score == 2)
         match.tick()
     }
 

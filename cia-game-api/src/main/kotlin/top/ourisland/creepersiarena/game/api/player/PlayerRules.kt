@@ -1,3 +1,5 @@
+@file:Suppress("RemoveRedundantQualifierName")
+
 package top.ourisland.creepersiarena.game.api.player
 
 import top.ourisland.creepersiarena.api.ability.AbilityDecision
@@ -30,6 +32,21 @@ enum class DisabledRespawn {
 
 }
 
+class AbilityRule @JvmOverloads constructor(
+    private val decision: AbilityDecision,
+    phases: Collection<String>? = null,
+) {
+
+    private val phases = phases?.let { java.util.Set.copyOf(it) }
+
+    fun at(phase: String?): AbilityDecision =
+        when {
+            phases == null || phase != null && phase in phases -> decision
+            else -> AbilityDecision.DENY
+        }
+
+}
+
 @Suppress("RemoveRedundantQualifierName")
 class PlayerSettings(
     val hub: Point,
@@ -38,7 +55,7 @@ class PlayerSettings(
     val leaveSeconds: Int,
     val jobsPerPage: Int,
     jobs: Collection<JobId>,
-    abilities: Map<AbilityId, AbilityDecision>,
+    abilities: Map<AbilityId, AbilityRule>,
     val disabledRespawn: DisabledRespawn = DisabledRespawn.IMMEDIATE_RESPAWN
 ) {
 
@@ -48,8 +65,23 @@ class PlayerSettings(
     val pages = (jobs.size - 1).coerceAtLeast(0) /
             jobsPerPage.coerceAtLeast(1) + 1
 
-    fun ability(id: AbilityId): AbilityDecision =
-        abilities[id] ?: AbilityDecision.DENY
+    fun withAbilities(
+        rules: Map<AbilityId, AbilityRule>,
+        fallback: DisabledRespawn,
+    ) =
+        PlayerSettings(
+            hub,
+            death,
+            arena,
+            leaveSeconds,
+            jobsPerPage,
+            jobs,
+            rules,
+            fallback
+        )
+
+    fun ability(id: AbilityId, phase: String?): AbilityDecision =
+        abilities[id]?.at(phase) ?: AbilityDecision.DENY
 
 }
 
@@ -82,6 +114,13 @@ data class Deadline(
     val seconds: Int
 )
 
+@JvmRecord
+data class LobbySelection(
+    val job: JobId?,
+    val team: TeamId?,
+    val page: Int
+)
+
 data class Member(
     val connection: Connection,
     val operation: CommandId,
@@ -98,11 +137,28 @@ data class Member(
     val position: Point? = null
 )
 
+fun interface ReadyRequests {
+
+    fun toggle(view: RosterView<*>, member: Member)
+
+}
+
+fun interface ActiveRoster {
+
+    fun current(): RosterView<*>?
+
+}
+
 interface RosterView<S : GameState> : ParticipantSnapshot {
 
     val mode: S
     val settings: PlayerSettings
     val members: Map<PlayerId, Member>
+
+    fun member(id: UUID): Member? =
+        members[PlayerId(id)]
+
+    fun enabled(member: Member?, ability: AbilityId): Boolean
 
     fun teammate(member: Member): Point? {
         val team = member.team ?: return null
@@ -127,7 +183,8 @@ interface RosterView<S : GameState> : ParticipantSnapshot {
 class ModeStep<S : GameState> @JvmOverloads constructor(
     val state: S,
     actions: List<ModeAction> = emptyList(),
-    effects: List<GameEffect> = emptyList()
+    effects: List<GameEffect> = emptyList(),
+    val rotateArena: Boolean = false,
 ) {
 
     val actions: List<ModeAction> = java.util.List.copyOf(actions)
@@ -136,9 +193,11 @@ class ModeStep<S : GameState> @JvmOverloads constructor(
 }
 
 data class ModeAction(
-    val target: Participation,
+    val target: Member,
     val destination: Destination
 )
+
+interface TickObservation
 
 interface PlayerRules<S : GameState> {
 
@@ -146,8 +205,24 @@ interface PlayerRules<S : GameState> {
 
     fun phase(state: S): PhaseInstanceId
 
-    fun advance(state: S, members: Map<PlayerId, Member>): ModeStep<S> =
-        ModeStep(state)
+    fun advance(
+        view: RosterView<S>,
+        observation: TickObservation?
+    ): ModeStep<S>? =
+        ModeStep(view.mode)
+
+    fun death(
+        view: RosterView<S>,
+        victim: Member,
+        killer: Member?
+    ): ModeStep<S> =
+        ModeStep(view.mode)
+
+    fun assignTeam(
+        view: RosterView<S>,
+        member: Member
+    ): TeamId? =
+        member.team
 
     fun command(
         state: S,
@@ -162,6 +237,8 @@ interface PlayerRules<S : GameState> {
         source: JoinSource
     ): Destination
 
+    fun teamAfterLeave(member: Member): TeamId? = member.team
+
     fun leave(state: S, member: Member): S =
         state
 
@@ -172,9 +249,15 @@ interface PlayerRules<S : GameState> {
     ): S =
         state
 
-    fun spawn(state: S, member: Member): Point?
+    fun spawn(
+        view: RosterView<S>,
+        member: Member
+    ): Point?
 
-    fun respawn(view: RosterView<S>, member: Member): Respawn
+    fun respawn(
+        view: RosterView<S>,
+        member: Member
+    ): Respawn
 
     fun ability(
         state: S,
@@ -183,18 +266,24 @@ interface PlayerRules<S : GameState> {
     ): AbilityDecision =
         AbilityDecision.PASS
 
+    fun phaseName(state: S): String? = null
+
     fun enabled(
         view: RosterView<S>,
         member: Member?,
-        id: AbilityId
-    ): Boolean =
-        view.settings.ability(id).let {
-            return if (it == AbilityDecision.DENY) {
-                false
-            } else {
-                it.combine(ability(view.mode, member, id)) == AbilityDecision.ALLOW
-            }
-        }
+        id: AbilityId,
+        phase: String? = phaseName(view.mode),
+    ): Boolean {
+        val configured = view.settings.ability(id, phase)
+        if (configured == AbilityDecision.DENY) return false
+        return configured.combine(ability(view.mode, member, id)) == AbilityDecision.ALLOW
+    }
+
+    fun canToggleReady(
+        state: S,
+        member: Member
+    ) =
+        false
 
     fun allowEntrance(
         state: S,
@@ -207,6 +296,13 @@ interface PlayerRules<S : GameState> {
         member: Member
     ): List<TeamId> =
         emptyList()
+
+    fun allowSkillTicks(state: S, member: Member) = true
+
+    fun acceptsLobbyInput(state: S, member: Member) =
+        member.state.isLobbyState
+                || showJobs(state, member)
+                || teams(state, member).isNotEmpty()
 
     fun showJobs(
         state: S,
@@ -223,12 +319,18 @@ interface PlayerRules<S : GameState> {
 
 }
 
+@JvmRecord
+data class PlayerModeConfig<S : GameState>(
+    val settings: PlayerSettings,
+    val rules: PlayerRules<S>
+)
+
 interface PlayerModes {
 
+    /** Called once per session after arena selection. Rules must be immutable and thread-safe. */
     fun <S : GameState> define(
         id: GameModeId,
-        settings: PlayerSettings,
-        rules: PlayerRules<S>
+        factory: java.util.function.Function<Creation, PlayerModeConfig<S>>
     ): GameModeDefinition<*>
 
 }

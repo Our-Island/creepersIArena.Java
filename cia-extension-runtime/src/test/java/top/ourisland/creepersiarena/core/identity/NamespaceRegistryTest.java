@@ -2,9 +2,9 @@ package top.ourisland.creepersiarena.core.identity;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,7 +17,7 @@ class NamespaceRegistryTest {
         var second = owner("second-extension", "shared");
 
         registry.claim(first);
-        assertEquals(first, registry.owner(CiaNamespace.parse("shared")));
+        assertEquals(first, registry.owner(new Namespace("shared")));
         assertThrows(IllegalStateException.class, () -> registry.claim(second));
         assertThrows(IllegalArgumentException.class,
                 () -> registry.claim(owner("other-extension", "core")));
@@ -26,7 +26,7 @@ class NamespaceRegistryTest {
     }
 
     private static RegistrationOwner owner(String extensionId, String namespace) {
-        return RegistrationOwnerAuthority.issue(ExtensionId.parse(extensionId), CiaNamespace.parse(namespace));
+        return RegistrationOwnerAuthority.issue(new ExtensionId(extensionId), new Namespace(namespace));
     }
 
     @Test
@@ -35,18 +35,18 @@ class NamespaceRegistryTest {
         var fake = new RegistrationOwner() {
             @Override
             public @NonNull ExtensionId extensionId() {
-                return ExtensionId.parse("fake-extension");
+                return new ExtensionId("fake-extension");
             }
 
             @Override
-            public @NonNull CiaNamespace namespace() {
-                return CiaNamespace.parse("fake");
+            public @NonNull Namespace namespace() {
+                return new Namespace("fake");
             }
         };
 
         assertThrows(SecurityException.class, () -> registry.claim(fake));
         assertThrows(SecurityException.class, () -> registry.release(fake));
-        assertThrows(SecurityException.class, () -> registry.requireOwnership(fake, CiaNamespace.parse("fake")));
+        assertThrows(SecurityException.class, () -> registry.requireOwnership(fake, new Namespace("fake")));
     }
 
     @Test
@@ -56,10 +56,10 @@ class NamespaceRegistryTest {
         registry.claim(owner);
 
         registry.release(owner("different-extension", "sample"));
-        assertEquals(owner, registry.owner(CiaNamespace.parse("sample")));
+        assertEquals(owner, registry.owner(new Namespace("sample")));
 
         registry.release(owner);
-        assertNull(registry.owner(CiaNamespace.parse("sample")));
+        assertNull(registry.owner(new Namespace("sample")));
     }
 
     @Test
@@ -73,11 +73,11 @@ class NamespaceRegistryTest {
         assertThrows(IllegalStateException.class, () -> registry.claim(forged));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> registry.requireOwnership(forged, CiaNamespace.parse("sample"))
+                () -> registry.requireOwnership(forged, new Namespace("sample"))
         );
 
         registry.release(forged);
-        assertSame(issued, registry.owner(CiaNamespace.parse("sample")));
+        assertSame(issued, registry.owner(new Namespace("sample")));
     }
 
 }

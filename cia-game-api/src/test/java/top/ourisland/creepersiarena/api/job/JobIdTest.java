@@ -13,7 +13,7 @@ class JobIdTest {
         assertEquals(JobId.parse("cia:creeper"), id);
         assertNotSame(JobId.parse("cia:creeper"), id);
         assertEquals("cia", id.namespace().value());
-        assertEquals("creeper", id.path().value());
+        assertEquals("creeper", id.path());
         assertEquals("cia:creeper", id.asString());
         assertEquals("cia:creeper", id.toString());
     }

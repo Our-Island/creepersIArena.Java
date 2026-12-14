@@ -70,8 +70,27 @@ integration gate.
 ## Player event verification
 
 PlayerConnections observes join, kick and quit at MONITOR with the existing cancellation flags.
-Login runs on the next entity tick. Departure uses the original connection and retains the first
-reason. PlayerEvents observes damage at NORMAL with ignoreCancelled enabled. Death and respawn use
-NORMAL with the default cancellation flag. The isolated probe exercises actual client death and
-respawn. Require RESPAWN PASS and LIFECYCLE PASS before PLAYERS READY. Check the
+Login reads the preferred job on the next entity tick. The coordinator checks the pending login
+again under its lifecycle lock before replacing a connection. Restoring online players skips any
+login already recorded for that UUID, including a newer join that raced the online snapshot.
+Departure uses the original connection and retains the first reason.
+
+PlayerEvents samples movement and teleports at MONITOR with ignoreCancelled enabled. The entity
+owner copies the destination, including yaw and pitch, into a Point. Only the latest sample for each
+connection is retained. Movement does not enqueue a game command or publish a revision. Join, death
+and logical steps sample positions for the same session and player operation. Planned transfers
+supply positions until the owner reports a new one. Battle counts roster positions within ten
+blocks. Steal uses the last published position of a living teammate.
+
+PlayerEvents observes damage at NORMAL with ignoreCancelled enabled. Death and respawn use NORMAL
+with the default cancellation flag. The isolated probe exercises actual client death and respawn.
+Require RESPAWN PASS and LIFECYCLE PASS before PLAYERS READY. Check the
 [Folia first-location difference](player-lifecycle.md#folia-first-respawn-location) separately.
+
+The production combat resolver calls extension resolvers on the original damage and death events,
+checking namespace ownership before accepting each result. Bukkit-specific metadata is retained for
+the victim's participation until death, quit or expiry. Only detached cause IDs, participation
+tokens and combat flags enter the reducer. CombatHistory owns streak expiry and killer credit. An
+environmental hit can preserve recent attacker credit while changing the cause. The resolved effect
+performs cleanup, statistics and messages between the resolving and resolved events. The isolated
+probe bypasses the extension resolver. Its traces cannot establish production attribution parity.

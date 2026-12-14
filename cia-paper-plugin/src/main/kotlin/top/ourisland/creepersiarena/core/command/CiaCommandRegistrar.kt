@@ -24,7 +24,7 @@ object CiaCommandRegistrar {
             CiaCommandConstants.ADMIN_ROOT_ALIASES
         )
 
-        rt.log().info("[Command] Registered /cia and /ciaa command trees.")
+        rt.log.info("[Command] Registered /cia and /ciaa command trees.")
     }
 
 }

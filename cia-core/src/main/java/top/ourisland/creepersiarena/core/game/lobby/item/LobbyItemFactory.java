@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import top.ourisland.creepersiarena.api.game.player.PlayerSession;
 import top.ourisland.creepersiarena.api.game.team.TeamId;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.core.job.JobManager;
@@ -33,11 +32,10 @@ public final class LobbyItemFactory {
 
     public @Nullable ItemStack jobSelectButton(
             @NonNull JobId jobId,
-            @NonNull PlayerSession s
+            @Nullable JobId selectedJob
     ) {
         Objects.requireNonNull(jobId, "jobId is marked non-null but is null");
-        Objects.requireNonNull(s, "s is marked non-null but is null");
-        boolean selected = s.selectedJob() != null && s.selectedJob().equals(jobId);
+        boolean selected = jobId.equals(selectedJob);
 
         var job = jobs.getJob(jobId);
         if (job == null) {

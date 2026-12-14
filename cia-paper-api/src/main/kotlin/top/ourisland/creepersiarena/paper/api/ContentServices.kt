@@ -3,25 +3,12 @@ package top.ourisland.creepersiarena.paper.api
 import org.bukkit.entity.Player
 import top.ourisland.creepersiarena.api.economy.store.StoreId
 import top.ourisland.creepersiarena.api.economy.store.StoreItemId
-import top.ourisland.creepersiarena.api.game.GameSession
-import top.ourisland.creepersiarena.api.game.mode.GameRuntime
-import top.ourisland.creepersiarena.api.game.mode.ModeLogic
-import top.ourisland.creepersiarena.api.game.player.PlayerSession
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.job.IJob
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.api.skill.ISkillDefinition
+import top.ourisland.creepersiarena.game.api.player.LobbySelection
 import java.util.*
-
-interface ActiveGameView {
-
-    fun active(): GameSession?
-
-    fun runtime(): GameRuntime?
-
-    fun <T : ModeLogic.Events> events(type: Class<T>): T?
-
-}
 
 fun interface JobLookup {
 
@@ -29,9 +16,9 @@ fun interface JobLookup {
 
 }
 
-fun interface PlayerSkills {
+fun interface JobSkills {
 
-    fun skillsOf(player: Player): List<ISkillDefinition>
+    fun skillsOf(job: JobId): List<ISkillDefinition>
 
 }
 
@@ -79,14 +66,14 @@ interface LobbyKits {
 
     fun applyHubKit(
         player: Player,
-        session: PlayerSession,
+        selection: LobbySelection,
         teams: List<TeamId>,
         showJobs: Boolean
     )
 
     fun applyJobSelectionKit(
         player: Player,
-        session: PlayerSession
+        selection: LobbySelection
     )
 
 }

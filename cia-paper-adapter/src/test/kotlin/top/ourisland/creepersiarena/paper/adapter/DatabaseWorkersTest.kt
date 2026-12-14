@@ -10,6 +10,32 @@ import java.util.concurrent.TimeUnit
 class DatabaseWorkersTest {
 
     @Test
+    fun finalFlushRunsAfterAcceptedWritesEvenWhenTheQueueIsFull() {
+        DatabaseWorkers(1, 1).use { workers ->
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val writes = mutableListOf<Int>()
+            workers.write {
+                started.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                writes.add(1)
+            }
+            try {
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                workers.write { writes.add(2) }
+                assertTrue(workers.write { writes.add(3) }.isCompletedExceptionally)
+                val flush = workers.finish { writes.add(4) }
+                assertTrue(workers.write { writes.add(5) }.isCompletedExceptionally)
+                release.countDown()
+                flush.get(5, TimeUnit.SECONDS)
+                assertEquals(listOf(1, 2, 4), writes)
+            } finally {
+                release.countDown()
+            }
+        }
+    }
+
+    @Test
     fun boundedWriterPreservesOrderWhileIndependentReadsContinue() {
         val workers = DatabaseWorkers(2, 2)
         val entered = CountDownLatch(1)

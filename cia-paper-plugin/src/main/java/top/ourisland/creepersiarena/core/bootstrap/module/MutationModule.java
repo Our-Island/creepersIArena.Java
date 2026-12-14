@@ -14,7 +14,9 @@ import top.ourisland.creepersiarena.core.game.mutation.MutationResetReason;
 import top.ourisland.creepersiarena.core.game.mutation.MutationService;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority;
-import top.ourisland.creepersiarena.paper.api.ActiveGameView;
+import top.ourisland.creepersiarena.core.game.SessionRoster;
+import top.ourisland.creepersiarena.core.game.arena.ArenaManager;
+import top.ourisland.creepersiarena.game.api.ParticipantSnapshot;
 import top.ourisland.creepersiarena.paper.api.PaperTasks;
 import top.ourisland.creepersiarena.paper.api.Task;
 
@@ -39,9 +41,22 @@ public final class MutationModule implements IBootstrapModule {
                             gate,
                             rt.requireService(NamespaceRegistry.class)
                     );
+                    var players = rt.requireService(SessionRoster.class);
                     var service = new MutationService(
                             rt.log(),
-                            rt.requireService(ActiveGameView.class),
+                            () -> {
+                                var session = players.active();
+                                return session == null ? null : session.getContext();
+                            },
+                            () -> {
+                                var session = players.active();
+                                return session != null && session.snapshot() instanceof ParticipantSnapshot roster
+                                        ? roster : null;
+                            },
+                            id -> {
+                                var arena = rt.requireService(ArenaManager.class).getArena(id);
+                                return arena == null ? null : arena.world();
+                            },
                             gate,
                             registry
                     );
@@ -64,7 +79,6 @@ public final class MutationModule implements IBootstrapModule {
                     var service = rt.requireService(MutationService.class);
                     Task task = PaperTasks.of(rt.plugin()).repeatTicks(1L, 1L, service::tick);
                     rt.trackTask(task);
-                    rt.putService(MutationTickHandle.class, new MutationTickHandle(task));
                 }, "Starting mutation tick...", "Mutation tick started."
         );
     }
@@ -76,15 +90,6 @@ public final class MutationModule implements IBootstrapModule {
                     var service = rt.getService(MutationService.class);
                     if (service != null) {
                         service.reset(MutationResetReason.PLUGIN_STOP);
-                    }
-
-                    var handle = rt.getService(MutationTickHandle.class);
-                    if (handle == null) {
-                        return;
-                    }
-                    try {
-                        handle.task().close();
-                    } catch (Throwable _) {
                     }
                 }, "Stopping mutation tick...", "Mutation tick stopped."
         );
@@ -110,10 +115,6 @@ public final class MutationModule implements IBootstrapModule {
                 )
         );
         return true;
-    }
-
-    public record MutationTickHandle(Task task) {
-
     }
 
 }

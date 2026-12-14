@@ -40,7 +40,7 @@ tasks.register<Jar>("probeJar") {
         include("**/defaultcontent/game/mode/**", "**/defaultcontent/Default*.class")
     }
     from(scenarios) {
-        include("**/ModeScenario*.class", "**/DefaultContentIdentityTestSupport.class")
+        include("**/ModeScenario*.class")
     }
     from(probe.runtimeClasspath.elements.map { files ->
         files.map { if (it.asFile.extension == "jar") zipTree(it) else it.asFile }

@@ -6,9 +6,9 @@ import org.jspecify.annotations.Nullable
 import top.ourisland.creepersiarena.api.config.IGameConfigView
 import top.ourisland.creepersiarena.api.config.StrictConfig
 import top.ourisland.creepersiarena.api.database.DatabaseType
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.api.identity.CiaConfigPaths
 import top.ourisland.creepersiarena.api.job.JobId
+import top.ourisland.creepersiarena.game.api.GameModeId
 import java.util.*
 
 /**

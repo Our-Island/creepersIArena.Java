@@ -108,7 +108,11 @@ class GameSessionManager(
         return runtime.deliverLifecycle(command)
     }
 
-    suspend fun start(mode: GameModeId, arena: ArenaId? = null): RunningSession =
+    suspend fun start(
+        mode: GameModeId,
+        arena: ArenaId? = null,
+        rotate: (suspend (Creation) -> Unit)? = null,
+    ): RunningSession =
         lock.withLock {
             check(!closed) { "Session manager closed" }
             parent.ensureActive()
@@ -126,7 +130,7 @@ class GameSessionManager(
             parent.ensureActive()
 
             val creation = Creation(GameSessionId(UUID.randomUUID()), mode, chosen)
-            val runtime = create(creation, definition)
+            val runtime = create(creation, definition, rotate)
 
             try {
                 runtime.start()
@@ -142,14 +146,19 @@ class GameSessionManager(
             }
         }
 
-    private fun <S : GameState> create(context: Creation, definition: GameModeDefinition<S>) =
+    private fun <S : GameState> create(
+        context: Creation,
+        definition: GameModeDefinition<S>,
+        rotate: (suspend (Creation) -> Unit)?,
+    ) =
         GameSessionRuntime(
             parent,
             context,
             definition.createSession(context),
             dispatcher,
             logger,
-            hooks
+            hooks,
+            rotate,
         )
 
     suspend fun end(expected: GameSessionId, reason: String) =

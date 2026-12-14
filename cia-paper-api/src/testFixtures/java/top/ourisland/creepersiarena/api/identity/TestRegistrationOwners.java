@@ -1,6 +1,8 @@
 package top.ourisland.creepersiarena.api.identity;
 
 import org.jspecify.annotations.NonNull;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 public final class TestRegistrationOwners {
 
@@ -9,14 +11,14 @@ public final class TestRegistrationOwners {
 
     public static RegistrationOwner issue(String extensionId, String namespace) {
         return new TestRegistrationOwner(
-                ExtensionId.parse(extensionId),
-                CiaNamespace.parse(namespace)
+                new ExtensionId(extensionId),
+                new Namespace(namespace)
         );
     }
 
     private record TestRegistrationOwner(
             ExtensionId extensionId,
-            CiaNamespace namespace
+            Namespace namespace
     ) implements RegistrationOwner {
 
         @Override

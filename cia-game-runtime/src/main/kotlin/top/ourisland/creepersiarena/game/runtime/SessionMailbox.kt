@@ -17,9 +17,18 @@ data class MailboxMetrics(
 
 internal class Pending(
     val input: Envelope,
-    val completion: Boolean = false
+    val origin: Origin = Origin.PUBLIC,
 ) {
 
+    enum class Origin {
+
+        PUBLIC,
+        LIFECYCLE,
+        COMPLETION,
+
+    }
+
+    var requiredEffects = 0
     val result = CompletableDeferred<Receipt>()
     val enqueued = System.nanoTime()
 
@@ -51,14 +60,17 @@ internal class SessionMailbox(private val revision: () -> Long) {
         return item.result
     }
 
-    suspend fun deliver(input: Envelope): Deferred<Receipt> {
-        val item = Pending(input, completion = true)
+    suspend fun deliver(
+        input: Envelope,
+        origin: Pending.Origin = Pending.Origin.COMPLETION,
+    ): Pending {
+        val item = Pending(input, origin)
         synchronized(queued) {
             queued.add(item)
             peak = maxOf(peak, queued.size)
         }
         channel.send(item)
-        return item.result
+        return item
     }
 
     suspend fun receive(): Pending =

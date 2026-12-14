@@ -36,7 +36,12 @@ public final class CommandModule implements IBootstrapModule {
                     rt.requireService(PlayerDataService.class)
             ));
             rt.putService(LeaveService.class, new LeaveService(rt));
+        }, "Loading command services...", "Command services loaded.");
+    }
 
+    @Override
+    public StageTask start(BootstrapRuntime rt) {
+        return StageTask.of(() -> {
             rt.plugin().getLifecycleManager().registerEventHandler(
                     LifecycleEvents.COMMANDS, event ->
                             CiaCommandRegistrar.register(rt, event.registrar())

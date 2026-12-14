@@ -7,66 +7,15 @@ import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.api.player.*
-import java.util.*
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
-
-enum class Departure { QUIT,
-    KICK,
-    RECONNECT,
-    SHUTDOWN
-}
-
-class PlayerLifecycleManager(
-    private val retire: (Connection, Departure) -> Unit = { _, _ -> }
-) {
-
-    private val online = ConcurrentHashMap<PlayerId, Connection>()
-
-    fun connect(player: PlayerId): Connection {
-        val connection = Connection(player, UUID.randomUUID())
-        online.put(player, connection)?.let { retire(it, Departure.RECONNECT) }
-        return connection
-    }
-
-    fun restore(player: PlayerId): Connection =
-        online.computeIfAbsent(player) {
-            Connection(it, UUID.randomUUID())
-        }
-
-    internal fun snapshot() =
-        online.values.toList()
-
-    fun current(connection: Connection) =
-        online[connection.player] == connection
-
-    fun disconnect(connection: Connection, reason: Departure): Boolean {
-        if (!online.remove(connection.player, connection)) return false
-        retire(connection, reason)
-        return true
-    }
-
-    fun close() {
-        var failure: Throwable? = null
-        for (connection in snapshot()) {
-            try {
-                disconnect(connection, Departure.SHUTDOWN)
-            } catch (error: Throwable) {
-                val first = failure
-                if (first == null)
-                    failure = error
-            }
-        }
-        failure?.let { throw it }
-    }
-
-}
 
 sealed interface PlayerAction {
 
     data class Join(val source: JoinSource) : PlayerAction
     data class SelectJob(val job: JobId) : PlayerAction
     data class SelectTeam(val team: TeamId?) : PlayerAction
+    data object RefreshKit : PlayerAction
+    data object ToggleReady : PlayerAction
     data object CycleTeam : PlayerAction
     data object NextPage : PlayerAction
     data object Leave : PlayerAction
@@ -74,6 +23,7 @@ sealed interface PlayerAction {
     data class EnterZone(val milliseconds: Long) : PlayerAction {
 
         val ticks get() = ceil(milliseconds / 50.0).toLong().coerceAtLeast(1)
+
     }
 
     data object ExitZone : PlayerAction
@@ -82,7 +32,6 @@ sealed interface PlayerAction {
         val inside: Boolean
     ) : PlayerAction
 
-    data class Move(val point: Point) : PlayerAction
     data class Damage(
         val attacker: Participation?,
         val environmental: Boolean,
@@ -103,8 +52,9 @@ sealed interface PlayerAction {
 
 data class Login(
     val connection: Connection,
-    val preferredJob: JobId? = null,
-    val restoring: Boolean = false
+    val selection: LobbySelection,
+    val restoring: Boolean = false,
+    val awaitingHub: Boolean = false,
 ) : GameCommand
 
 data class Disconnect(
@@ -112,8 +62,12 @@ data class Disconnect(
     val reason: Departure
 ) : GameCommand
 
-data class ReloadPlayers(val settings: PlayerSettings) : GameCommand
-data object LogicalStep : GameCommand
+data class ReloadPlayers(
+    val settings: PlayerSettings,
+    val refreshKits: Boolean = true,
+) : GameCommand
+
+class LogicalStep(val observation: TickObservation? = null) : GameCommand
 
 data class PlayerInput(
     val connection: Connection,
@@ -135,7 +89,10 @@ data class PlayerInput(
 enum class Kit {
 
     HUB,
+    ATTACHED_HUB,
+    READY,
     DEATH,
+    OBSERVED_DEATH,
     SELECTION
 
 }

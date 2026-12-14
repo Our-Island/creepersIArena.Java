@@ -17,9 +17,9 @@ import kotlinx.coroutines.future.await
 
 interface PlayerView {
 
-    fun refresh(player: Player, member: Member, kit: Kit)
+    fun refresh(player: Player, member: Member, roster: RosterSnapshot<*>, kit: Kit)
 
-    fun enter(player: Player, member: Member)
+    fun enter(player: Player, member: Member, roster: RosterSnapshot<*>)
 
     fun saveJob(player: Player, job: Presentation.SaveJob)
 
@@ -89,10 +89,10 @@ class PlayerPresentation(
                 }
 
                 Presentation.EnterGame ->
-                    view.enter(player, member)
+                    view.enter(player, member, snapshot)
 
                 is Presentation.Refresh ->
-                    view.refresh(player, member, action.kit)
+                    view.refresh(player, member, snapshot, action.kit)
 
                 is Presentation.SaveJob ->
                     view.saveJob(player, action)

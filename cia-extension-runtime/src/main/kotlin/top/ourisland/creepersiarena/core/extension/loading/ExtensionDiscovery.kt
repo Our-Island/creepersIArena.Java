@@ -1,10 +1,10 @@
 package top.ourisland.creepersiarena.core.extension.loading
 
-import top.ourisland.creepersiarena.api.extension.CiaExtensionDescriptor
-import top.ourisland.creepersiarena.api.identity.ExtensionId
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner
 import top.ourisland.creepersiarena.core.extension.metadata.CiaExtensionDescriptorReader
 import top.ourisland.creepersiarena.core.identity.RegistrationOwnerAuthority
+import top.ourisland.creepersiarena.extension.api.Descriptor
+import top.ourisland.creepersiarena.extension.api.ExtensionId
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,7 +13,7 @@ import kotlin.io.path.name
 
 @JvmRecord
 internal data class ExtensionCandidate(
-    val descriptor: CiaExtensionDescriptor,
+    val descriptor: Descriptor,
     val jarPath: Path,
     val owner: RegistrationOwner
 )
@@ -32,7 +32,7 @@ internal class ExtensionDiscovery(
         return ExtensionCandidate(descriptor, path, owner)
     }
 
-    private fun validate(descriptor: CiaExtensionDescriptor) {
+    private fun validate(descriptor: Descriptor) {
         if (descriptor.apiVersion != apiVersion)
             throw CiaExtensionLoadException(
                 "Extension ${descriptor.id} uses descriptor API ${descriptor.apiVersion}, " +
@@ -88,12 +88,12 @@ internal class ExtensionDiscovery(
                 return
             }
 
-            for (dependency in descriptor.dependencies) {
-                val target = candidates[dependency.id]
-                if (target != null) visit(target)
-                else if (!dependency.optional)
-                    errors += "Extension $id requires missing extension ${dependency.id}"
+            for (dependency in descriptor.required) {
+                val target = candidates[dependency]
+                if (target == null) errors += "Extension $id requires missing extension $dependency"
+                else visit(target)
             }
+            descriptor.optional.mapNotNull(candidates::get).forEach(::visit)
 
             visiting.remove(id)
             visited += id
@@ -101,7 +101,7 @@ internal class ExtensionDiscovery(
         }
 
         candidates.values.sortedWith(
-            compareBy({ it.descriptor.loadOrder }, { it.descriptor.id.value })
+            compareBy({ it.descriptor.order }, { it.descriptor.id.value })
         ).forEach(::visit)
 
         if (errors.isNotEmpty())

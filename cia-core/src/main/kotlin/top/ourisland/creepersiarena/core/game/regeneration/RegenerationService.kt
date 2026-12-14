@@ -6,30 +6,33 @@ import org.bukkit.entity.Player
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.slf4j.Logger
-import top.ourisland.creepersiarena.api.ability.CoreAbilities
-import top.ourisland.creepersiarena.api.ability.IAbility
-import top.ourisland.creepersiarena.api.ability.IAbilityConfigView
-import top.ourisland.creepersiarena.api.ability.IAbilityGate
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
-import top.ourisland.creepersiarena.api.game.player.PlayerState
+import top.ourisland.creepersiarena.api.ability.*
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService
+import top.ourisland.creepersiarena.core.game.SessionRoster
 import top.ourisland.creepersiarena.core.utils.PlayerMotionChecks.isServerSideGrounded
-import top.ourisland.creepersiarena.paper.api.ActiveGameView
+import top.ourisland.creepersiarena.game.api.PlayerState
+import top.ourisland.creepersiarena.paper.api.PaperTasks
+import top.ourisland.creepersiarena.paper.api.TaskResult
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.hypot
 
 class RegenerationService(
     private val logger: Logger,
-    private val sessions: PlayerSessionStore,
-    private val games: ActiveGameView,
+    private val tasks: PaperTasks,
+    private val players: SessionRoster,
     private val abilities: IAbilityGate,
 ) : IAbility, IRestStateService {
 
-    private val rests = mutableMapOf<UUID, Rest>()
+    private val rests = ConcurrentHashMap<UUID, Rest>()
+    private val generation = AtomicLong()
+
+    @Volatile
     private var config = RegenerationConfig.load(abilities.config(id()), logger)
 
-    override fun id() =
+    override fun id(): AbilityId =
         CoreAbilities.RESTING_REGENERATION
 
     override fun reload(view: IAbilityConfigView?) {
@@ -42,29 +45,62 @@ class RegenerationService(
     fun config(): RegenerationConfig =
         config
 
-    fun tick() {
-        val settings = config
-        Bukkit.getOnlinePlayers().forEach { p ->
-            val session = sessions.get(p)
-            val game = games.active()
-            if (!abilities.isEnabled(id(), p, "regeneration_tick")
-                || session == null
-                || game == null
-                || settings.requireInGame() && session.state() != PlayerState.IN_GAME
-                || p.uniqueId !in game.players()
-                || !p.resting(settings)
-            ) {
-                breakRest(p, RegenerationBreakReason.NO_LONGER_ELIGIBLE)
-                return@forEach
+    fun tick(steps: Int) {
+        if (steps <= 0) return
+        val epoch = generation.get()
+        val local = mutableListOf<Player>()
+        for (player in Bukkit.getOnlinePlayers()) {
+            if (Bukkit.isOwnedByCurrentRegion(player)) {
+                local += player
+                continue
             }
-
-            val rest = rests.getOrPut(p.uniqueId) { Rest() }
-            rest.advance(
-                session,
-                game,
-                settings.stages()
-            )?.let { p.applyStage(it) }
+            val entry = players.lookup(player)
+            onOwner(player) { current ->
+                val latest = players.lookup(current)
+                if (epoch != generation.get() || latest?.session !== entry?.session ||
+                    latest?.member?.connection != entry?.member?.connection ||
+                    latest?.member?.participation != entry?.member?.participation
+                ) return@onOwner
+                repeat(steps) { advance(current) }
+            }
         }
+        repeat(steps) { local.forEach(::advance) }
+    }
+
+    private fun advance(player: Player) {
+        val settings = config
+        val entry = players.lookup(player)
+        if (entry == null || entry.member.participation == null
+            || settings.requireInGame() && entry.member.state != PlayerState.IN_GAME
+            || !entry.roster.enabled(entry.member, id())
+            || !player.resting(settings)
+        ) {
+            breakRest(player, RegenerationBreakReason.NO_LONGER_ELIGIBLE)
+            return
+        }
+
+        val rest = rests.computeIfAbsent(player.uniqueId) { Rest() }
+        rest.advance(entry.member.connection, entry.roster.session(), settings.stages())
+                ?.let { player.applyStage(it) }
+    }
+
+    private fun onOwner(player: Player, action: (Player) -> Unit) {
+        if (Bukkit.isOwnedByCurrentRegion(player)) {
+            action(player)
+            return
+        }
+        val id = player.uniqueId
+        val task = tasks.later(
+            player,
+            { current, _ -> action(current) },
+            null,
+            1
+        )
+        task.completion()
+                .whenComplete { result, failure ->
+                    if (failure != null || result == TaskResult.REJECTED)
+                        logger.error("Regeneration task failed for {}", id, failure)
+                }
     }
 
     private fun Player.resting(settings: RegenerationConfig): Boolean {
@@ -113,7 +149,13 @@ class RegenerationService(
         if (player == null || rests.remove(player.uniqueId) == null)
             return
         if (config.clearEffectOnBreak())
-            player.removePotionEffect(PotionEffectType.REGENERATION)
+            removeEffect(player)
+    }
+
+    private fun removeEffect(player: Player) {
+        onOwner(player) {
+            if (it.uniqueId !in rests.keys) it.removePotionEffect(PotionEffectType.REGENERATION)
+        }
     }
 
     override fun clearRest(player: Player?) {
@@ -125,12 +167,12 @@ class RegenerationService(
         clearAll()
 
     fun clearAll() {
-        if (config.clearEffectOnBreak()) {
-            rests.keys.forEach {
-                Bukkit.getPlayer(it)?.removePotionEffect(PotionEffectType.REGENERATION)
-            }
+        generation.incrementAndGet()
+        val clearEffect = config.clearEffectOnBreak()
+        rests.forEach { (id, rest) ->
+            if (rests.remove(id, rest) && clearEffect)
+                Bukkit.getPlayer(id)?.let(::removeEffect)
         }
-        rests.clear()
     }
 
     fun clear(player: Player) =

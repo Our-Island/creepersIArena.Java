@@ -3,11 +3,12 @@ package top.ourisland.creepersiarena.game.runtime
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.api.player.Connection
-import top.ourisland.creepersiarena.game.runtime.player.PlayerEffect
+import top.ourisland.creepersiarena.game.runtime.player.*
 import java.util.*
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -20,6 +21,7 @@ internal class GameSessionRuntime<S : GameState>(
     private val dispatcher: GameEffectDispatcher,
     private val logger: Logger,
     private val hooks: SessionHooks,
+    private val rotate: (suspend (Creation) -> Unit)?,
 ) : RunningSession {
 
     private var state = logic.initialState()
@@ -37,6 +39,7 @@ internal class GameSessionRuntime<S : GameState>(
     private lateinit var sessionScope: CoroutineScope
     private lateinit var phaseScope: CoroutineScope
     private var sequence = 0L
+    private var rotating = false
 
     private val status = AtomicReference(Lifecycle.CREATED)
     val lifecycle: Lifecycle get() = status.get()
@@ -115,7 +118,13 @@ internal class GameSessionRuntime<S : GameState>(
 
     suspend fun deliverLifecycle(command: GameCommand): Receipt {
         val input = prepare(command).copy(phase = null)
-        return mailbox.deliver(input).await()
+        while (true) {
+            val item = mailbox.deliver(input, Pending.Origin.LIFECYCLE)
+            val receipt = item.result.await()
+            if (receipt.outcome != Outcome.BUSY) return receipt
+            withTimeoutOrNull(10.seconds) { effects.awaitRoom(item.requiredEffects) }
+                ?: return receipt
+        }
     }
 
     private fun enqueue(input: Envelope): Deferred<Receipt> {
@@ -166,7 +175,7 @@ internal class GameSessionRuntime<S : GameState>(
     private suspend fun process(item: Pending) {
         try {
             val outcome = decide(item, ++sequence)
-            check(!item.completion || outcome != Outcome.BUSY) {
+            check(item.origin != Pending.Origin.COMPLETION || outcome != Outcome.BUSY) {
                 "Effect completion overloaded at command $sequence"
             }
             if (outcome != Outcome.ACCEPTED) mailbox.rejected()
@@ -184,6 +193,12 @@ internal class GameSessionRuntime<S : GameState>(
     private suspend fun decide(item: Pending, order: Long): Outcome {
         val input = item.input
         val before = snapshot()
+        if (rotating) {
+            when (input.command) {
+                is Login, is Disconnect, is ReloadPlayers -> Unit
+                else -> return Outcome.STALE
+            }
+        }
 
         if (
             input.session != context.session ||
@@ -194,10 +209,17 @@ internal class GameSessionRuntime<S : GameState>(
             return Outcome.STALE
         }
 
-        if (!item.completion) seen.check(input)?.let { return it }
+        val external = item.origin == Pending.Origin.PUBLIC
+        if (external) seen.check(input)?.let { return it }
 
         val transition = logic.reduce(state, input)
-        if (!effects.hasRoom(transition.effects.size)) return Outcome.BUSY
+        val count = transition.effects.size
+        if (!effects.hasRoom(count)) {
+            if (item.origin == Pending.Origin.LIFECYCLE && count > EffectQueue.CAPACITY)
+                return Outcome.REJECTED
+            item.requiredEffects = count
+            return Outcome.BUSY
+        }
         require(
             input.participation != null || transition.effects.none { it is IndependentPlayerEffect }
         ) {
@@ -205,7 +227,7 @@ internal class GameSessionRuntime<S : GameState>(
         }
 
         val revision = before.revision() + if (transition.accepted) 1 else 0
-        if (!item.completion && !seen.remember(input, revision)) return Outcome.BUSY
+        if (external && !seen.remember(input, revision)) return Outcome.BUSY
 
         if (transition.accepted) {
             val next = snapshotOf(transition.state, revision)
@@ -244,7 +266,8 @@ internal class GameSessionRuntime<S : GameState>(
         transition.effects.forEachIndexed { index, effect ->
             val id = EffectId(context.session, order, index)
             val participant = when (effect) {
-                is PlayerEffect -> null
+                is RecipientEffect -> effect.recipient
+                is PlayerEffect, RotateArena -> null
                 else -> input.participation
             }
             schedule(id, effect, view, participant)
@@ -259,6 +282,22 @@ internal class GameSessionRuntime<S : GameState>(
         view: GameSnapshot,
         token: Participation?,
     ) {
+        if (effect === RotateArena) {
+            val replace = checkNotNull(rotate) { "Rotation requires a game coordinator" }
+            rotating = true
+            effects.schedule(sessionScope, null) {
+                parent.launch {
+                    try {
+                        replace(context)
+                    } catch (error: Exception) {
+                        ensureActive()
+                        logger.error("Arena rotation failed for {}", context, error)
+                        close("rotation failed")
+                    }
+                }
+            }
+            return
+        }
         if (effect is PlayerEffect && effect.scheduled) {
             timers.remove(effect.connection)?.second?.cancel()
             val job = sessionScope.launch {
@@ -287,7 +326,9 @@ internal class GameSessionRuntime<S : GameState>(
             }
         }
         val target = when (effect) {
-            is IndependentPlayerEffect -> token?.let { Connection(it.player, it.connection) }
+            is RecipientEffect, is IndependentPlayerEffect ->
+                token?.let { Connection(it.player, it.connection) }
+
             is PlayerEffect -> effect.connection
             else -> null
         }

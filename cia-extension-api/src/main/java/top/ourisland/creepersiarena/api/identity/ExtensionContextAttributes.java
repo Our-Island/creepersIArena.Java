@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.api.identity;
 
+import top.ourisland.creepersiarena.game.api.ContentId;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
@@ -24,7 +25,7 @@ public final class ExtensionContextAttributes {
             @NonNull String path,
             @NonNull Class<T> type
     ) {
-        return new ContextAttributeKey<>(this, owner, CiaKey.of(owner.namespace(), path), type);
+        return new ContextAttributeKey<>(this, owner, new ContentId(owner.namespace(), path), type);
     }
 
     public RegistrationOwner owner() {

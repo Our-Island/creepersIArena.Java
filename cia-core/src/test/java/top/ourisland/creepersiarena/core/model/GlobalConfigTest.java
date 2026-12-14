@@ -2,8 +2,10 @@ package top.ourisland.creepersiarena.core.model;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig;
+import top.ourisland.creepersiarena.game.api.GameModeId;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,7 +15,7 @@ class GlobalConfigTest {
     void readsModeSectionsFromCanonicalSchemaOnly() {
         var yaml = new YamlConfiguration();
         yaml.set("game.modes.cia.battle.max-team", 4);
-        yaml.set("game.disabled-modes", java.util.List.of("cia:steal"));
+        yaml.set("game.disabled-modes", List.of("cia:steal"));
         yaml.set("game.leave-delay-seconds", 8);
 
         var config = GlobalConfig.fromYaml(yaml);

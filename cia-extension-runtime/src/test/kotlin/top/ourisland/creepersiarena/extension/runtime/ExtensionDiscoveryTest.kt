@@ -131,6 +131,7 @@ class ExtensionDiscoveryTest {
         val invalid = candidate("bad", required = "example")
         assertThrows<IllegalArgumentException> { host.load(directory) }
         assertNull(host.definition(ExtensionId("example")))
+        assertEquals(0, host.revision)
         assertEquals(1, namespaces.claims().size)
         invalid.deleteExisting()
 

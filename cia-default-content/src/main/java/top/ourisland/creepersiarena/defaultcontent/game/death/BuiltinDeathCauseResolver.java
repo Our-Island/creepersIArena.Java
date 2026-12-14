@@ -11,13 +11,13 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import top.ourisland.creepersiarena.api.game.death.DeathAttribution;
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId;
 import top.ourisland.creepersiarena.api.game.death.IDeathCauseResolver;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
-import top.ourisland.creepersiarena.api.game.player.PlayerState;
+import top.ourisland.creepersiarena.game.api.player.ActiveRoster;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.api.skill.SkillId;
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentIds;
 import top.ourisland.creepersiarena.defaultcontent.DefaultJobIds;
 import top.ourisland.creepersiarena.defaultcontent.DefaultSkillIds;
+import top.ourisland.creepersiarena.game.api.PlayerState;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -27,11 +27,11 @@ import org.jspecify.annotations.NonNull;
 
 public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
 
-    private final PlayerSessionStore sessions;
+    private final ActiveRoster sessions;
     private final LongSupplier currentTickSupplier;
 
     public BuiltinDeathCauseResolver(
-            @NonNull PlayerSessionStore sessions,
+            @NonNull ActiveRoster sessions,
             @NonNull LongSupplier currentTickSupplier
     ) {
         Objects.requireNonNull(sessions, "sessions is marked non-null but is null");
@@ -89,7 +89,7 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
             return false;
         }
 
-        var value = causeId.path().value();
+        var value = causeId.path();
         return value.startsWith("skill/creeper/")
                 || value.startsWith("skill/moison/")
                 || value.startsWith("skill/avenger/")
@@ -126,18 +126,20 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
             return false;
         }
 
-        var attackerSession = sessions.get(attacker);
-        var victimSession = sessions.get(victim);
+        var roster = sessions.current();
+        if (roster == null) return false;
+        var attackerSession = roster.member(attacker.getUniqueId());
+        var victimSession = roster.member(victim.getUniqueId());
         if (attackerSession == null || victimSession == null) {
             return false;
         }
-        if (attackerSession.state() != PlayerState.IN_GAME
-                || victimSession.state() != PlayerState.IN_GAME) {
+        if (attackerSession.getState() != PlayerState.IN_GAME
+                || victimSession.getState() != PlayerState.IN_GAME) {
             return false;
         }
 
-        var attackerTeam = attackerSession.selectedTeam();
-        var victimTeam = victimSession.selectedTeam();
+        var attackerTeam = attackerSession.getTeam();
+        var victimTeam = victimSession.getTeam();
         return attackerTeam != null && attackerTeam.equals(victimTeam);
     }
 
@@ -264,11 +266,13 @@ public final class BuiltinDeathCauseResolver implements IDeathCauseResolver {
     }
 
     private Optional<JobId> selectedJobId(Player player) {
-        var session = sessions.get(player);
-        if (session == null || session.selectedJob() == null) {
+        var roster = sessions.current();
+        if (roster == null) return Optional.empty();
+        var session = roster.member(player.getUniqueId());
+        if (session == null || session.getJob() == null) {
             return Optional.empty();
         }
-        return Optional.of(session.selectedJob());
+        return Optional.of(session.getJob());
     }
 
 }

@@ -6,7 +6,6 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import top.ourisland.creepersiarena.api.annotation.CiaJobDef
-import top.ourisland.creepersiarena.api.annotation.CiaModeDef
 import top.ourisland.creepersiarena.api.annotation.CiaSkillDef
 import top.ourisland.creepersiarena.api.extension.annotation.CiaExtensionInfo
 
@@ -100,10 +99,6 @@ private class ExtensionProcessor(
         resolver.annotations<CiaJobDef>()
                 .forEach {
                     addAll(ids.errors("job", it.id))
-                }
-        resolver.annotations<CiaModeDef>()
-                .forEach {
-                    addAll(ids.errors("mode", it.id))
                 }
         resolver.annotations<CiaSkillDef>()
                 .forEach {

@@ -6,26 +6,34 @@ import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority.MONITOR
 import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType.INSTANT_HEALTH
 import org.bukkit.potion.PotionEffectType.RESISTANCE
-import top.ourisland.creepersiarena.api.ability.AbilityId
 import top.ourisland.creepersiarena.api.ability.IAbilityGate
 import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent
-import top.ourisland.creepersiarena.api.game.player.PlayerSession
-import top.ourisland.creepersiarena.api.game.player.PlayerState.IN_GAME
-import top.ourisland.creepersiarena.api.game.player.PlayerState.RESPAWN
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_RESPAWN_RECOVERY
 import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_RESPAWN_VISUALS
-import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilityChecks.enabled
 import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleRespawnConfig.*
-import top.ourisland.creepersiarena.paper.api.ActiveGameView
-import top.ourisland.creepersiarena.paper.api.AttributeUtils
-import top.ourisland.creepersiarena.paper.api.PaperTasks
-import top.ourisland.creepersiarena.paper.api.Task
+import top.ourisland.creepersiarena.game.api.GameSessionId
+import top.ourisland.creepersiarena.game.api.Participation
+import top.ourisland.creepersiarena.game.api.PlayerState.IN_GAME
+import top.ourisland.creepersiarena.game.api.PlayerState.RESPAWN
+import top.ourisland.creepersiarena.game.api.player.ActiveRoster
+import top.ourisland.creepersiarena.paper.api.*
+import java.lang.ref.WeakReference
+import java.util.*
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 
-internal class BattleRespawn(val session: PlayerSession) {
+private class BattleRespawn(
+    val session: GameSessionId,
+    val participant: Participation,
+    player: Player,
+) {
+
+    val owner = WeakReference(player)
 
     @Volatile
     var task: Task? = null
@@ -62,130 +70,126 @@ private fun Player.maxHealthLimit(fallback: Double) =
 
 internal class BattleRespawnEffectsListener(
     private val tasks: PaperTasks,
-    private val games: ActiveGameView,
+    private val games: ActiveRoster,
     private val abilities: IAbilityGate
 ) : Listener {
 
-    private val match get() = games.events(BattleMatch::class.java)
+    private val respawns = ConcurrentHashMap<UUID, BattleRespawn>()
 
-    private fun BattleMatch.allows(player: Player, id: AbilityId) =
-        enabled(
-            runtime,
-            session,
-            player,
-            id,
-            null,
-            id.path().value()
-        )
+    fun clear(session: GameSessionId): CompletableFuture<Void> {
+        val work = respawns.entries.mapNotNull { (id, pending) ->
+            if (pending.session != session || !respawns.remove(id, pending)) return@mapNotNull null
+            val active = pending.task ?: return@mapNotNull null
+            active.close()
+            val owner = pending.owner.get() ?: return@mapNotNull null
+            val task = tasks.later(owner, { player, _ -> pending.restore(player, true) }, null, 1)
+            task.completion().thenAccept {
+                check(it == TaskResult.COMPLETED || it == TaskResult.RETIRED) {
+                    "Battle recovery cleanup for $id ended with $it"
+                }
+            }.toCompletableFuture()
+        }
+        return CompletableFuture.allOf(*work.toTypedArray())
+    }
 
     @EventHandler(priority = MONITOR)
     fun onDeathResolved(event: ArenaPlayerDeathResolvedEvent) {
-        val current = match
-            ?: return
-
+        val roster = games.current() ?: return
+        if (roster.mode !is BattleState) return
         val player = event.result().victim()
-        if (current.fighter(player) == null)
-            return
-
-        if (!current.allows(player, BATTLE_RESPAWN_RECOVERY)
-            && !current.allows(player, BATTLE_RESPAWN_VISUALS)
+        val member = roster.member(player.uniqueId) ?: return
+        val token = member.participation ?: return
+        if (member.state != IN_GAME && member.state != RESPAWN) return
+        if (!roster.enabled(member, BATTLE_RESPAWN_RECOVERY)
+            && !roster.enabled(member, BATTLE_RESPAWN_VISUALS)
         ) return
-
-        val session = current.runtime.sessionStore().get(player)
-            ?: return
-
-        current.respawns.put(player.uniqueId, BattleRespawn(session))?.task?.close()
+        val pending = BattleRespawn(roster.session(), token, player)
+        respawns.put(player.uniqueId, pending)?.finish(player, true)
+        if (member.state == RESPAWN) respawn(player)
     }
 
     @EventHandler(priority = MONITOR)
     fun onRespawn(event: PlayerRespawnEvent) = respawn(event.player)
 
-    fun respawn(player: Player) {
-        val current = match ?: return
-        val id = player.uniqueId
-        val pending = current.respawns[id] ?: return
-        if (pending.task != null) return
-        val delayed = tasks.later(
-            player,
-            { owner, _ -> start(current, owner, pending) },
-            null,
-            1
-        )
+    @EventHandler(priority = MONITOR)
+    fun onObservedRespawn(event: ObservedRespawnEvent) = respawn(event.player)
 
-        pending.task = delayed
-        delayed.completion().whenComplete { _, _ ->
-            if (pending.task === delayed) current.respawns.remove(id, pending)
-        }
+    @EventHandler(priority = MONITOR)
+    fun onQuit(event: PlayerQuitEvent) {
+        val player = event.player
+        val id = player.uniqueId
+        val pending = respawns[id] ?: return
+        if (pending.owner.get() === player && respawns.remove(id, pending))
+            pending.finish(player, true)
     }
 
-    private fun BattleMatch.owns(player: Player, pending: BattleRespawn) =
-        this === match
-                && respawns[player.uniqueId] === pending
-                && runtime.sessionStore().get(player) === pending.session
-                && player.isOnline
-
-    private fun start(
-        current: BattleMatch,
-        player: Player,
-        pending: BattleRespawn
-    ) {
+    fun respawn(player: Player) {
         val id = player.uniqueId
-        if (!current.owns(player, pending) || id !in current.session.players()) return
-        if (pending.session.state() != RESPAWN) return
-        val recover = current.allows(player, BATTLE_RESPAWN_RECOVERY)
-        val visuals = current.allows(player, BATTLE_RESPAWN_VISUALS)
-        if (!recover && !visuals) return
+        val pending = respawns[id] ?: return
+        if (pending.owner.get() !== player || pending.task != null) return
 
-        val recovery = RecoveryConfig.fromSection(
-            abilities.config(BATTLE_RESPAWN_RECOVERY).settingsSection()
-        )
-        val sounds = VisualConfig.fromSection(
-            abilities.config(BATTLE_RESPAWN_VISUALS).settingsSection()
-        )
-
-        if (recover) {
-            pending.recovery = recovery
-            pending.restore(player, true)
-        }
-        if (visuals)
-            player.play(sounds.startSound)
-        if (recover)
-            player.limitHealth(recovery.startHealth)
-
-        val duration = current.config.respawnTimeSeconds.coerceAtLeast(1) * 20
         var elapsed = 0
+        var duration = 0
+        lateinit var recovery: RecoveryConfig
+        lateinit var sounds: VisualConfig
         val task = tasks.repeating(player, { owner, scheduled ->
-            if (!current.owns(owner, pending)) {
+            if (respawns[id] !== pending) {
                 scheduled.close()
                 return@repeating
             }
 
-            val healing = current.allows(owner, BATTLE_RESPAWN_RECOVERY)
-            val audible = current.allows(owner, BATTLE_RESPAWN_VISUALS)
-            val state = pending.session.state()
-            if (state != RESPAWN
-                || id !in current.session.players()
-                || !healing && !audible
+            val roster = games.current()
+            val member = roster?.member(id)
+            if (roster == null || roster.session() != pending.session ||
+                member == null || member.participation != pending.participant
             ) {
-                pending.finish(owner, state != IN_GAME)
+                pending.finish(owner, true)
+                return@repeating
+            }
+            if (duration == 0 && member.state == IN_GAME && member.dead) return@repeating
+            if (member.state != RESPAWN) {
+                pending.finish(owner, member.state != IN_GAME)
+                return@repeating
+            }
+
+            val healing = roster.enabled(member, BATTLE_RESPAWN_RECOVERY)
+            val audible = roster.enabled(member, BATTLE_RESPAWN_VISUALS)
+            if (!healing && !audible) {
+                pending.finish(owner, true)
+                return@repeating
+            }
+            if (duration == 0) {
+                recovery = RecoveryConfig.fromSection(
+                    abilities.config(BATTLE_RESPAWN_RECOVERY).settingsSection()
+                )
+                sounds = VisualConfig.fromSection(
+                    abilities.config(BATTLE_RESPAWN_VISUALS).settingsSection()
+                )
+                duration = (member.respawn?.seconds ?: 1).coerceAtLeast(1) * 20
+                if (healing) {
+                    pending.recovery = recovery
+                    pending.restore(owner, true)
+                }
+                if (audible) owner.play(sounds.startSound)
+                if (healing) owner.limitHealth(recovery.startHealth)
                 return@repeating
             }
 
             elapsed++
-            if (audible)
-                owner.play(sounds.ambientSound)
+            if (audible) owner.play(sounds.ambientSound)
             if (elapsed % 20 == 0) {
-                if (healing)
+                if (healing) {
+                    pending.recovery = recovery
                     owner.recover(elapsed / 20, recovery)
-                if (audible)
-                    owner.play(sounds.stepSound)
+                }
+                if (audible) owner.play(sounds.stepSound)
             }
-            if (pending.session.respawnSecondsRemaining() <= 0 || elapsed >= duration)
+            if ((member.respawn?.seconds ?: 0) <= 0 || elapsed >= duration)
                 pending.finish(owner, false)
         }, null, 1, 1)
         pending.task = task
-        task.completion()
-                .whenComplete { _, _ -> current.respawns.remove(id, pending) }
+        task.completion().whenComplete { _, _ -> respawns.remove(id, pending) }
+        if (respawns[id] !== pending) task.close()
     }
 
     private fun Player.limitHealth(limit: Double) {

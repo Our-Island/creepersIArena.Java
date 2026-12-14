@@ -3,7 +3,6 @@ package top.ourisland.creepersiarena;
 import org.bukkit.plugin.java.JavaPlugin;
 import top.ourisland.creepersiarena.core.bootstrap.PluginBootstrap;
 import top.ourisland.creepersiarena.core.bootstrap.StagePhase;
-import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge;
 import top.ourisland.creepersiarena.paper.adapter.PaperScheduler;
 import top.ourisland.creepersiarena.paper.api.PaperTasks;
 
@@ -29,24 +28,19 @@ public final class CreepersIArena extends JavaPlugin implements PaperTasks.Provi
      */
     @Override
     public void onDisable() {
-        try {
-            bootstrap.disable();
-        } finally {
-            if (scheduler != null) scheduler.close();
-        }
+        bootstrap.disable();
+        scheduler = null;
     }
 
     /**
      * Call to enable or called when enabling the plugin.
      *
-     * @see PluginBootstrap#enable(JavaPlugin)
+     * @see PluginBootstrap#enable(JavaPlugin, PaperScheduler)
      */
     @Override
     public void onEnable() {
         scheduler = new PaperScheduler(this);
-        PaperEventBridge.register(this, scheduler);
-        getServer().getOnlinePlayers().forEach(scheduler::bind);
-        bootstrap.enable(this);
+        bootstrap.enable(this, scheduler);
     }
 
     /**

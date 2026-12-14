@@ -2,15 +2,15 @@ package top.ourisland.creepersiarena.defaultcontent.game.mode.battle
 
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.config.BattleModeConfig
-import top.ourisland.creepersiarena.game.api.GameCommand
-import top.ourisland.creepersiarena.game.api.GameEffect
-import top.ourisland.creepersiarena.game.api.GameState
+import top.ourisland.creepersiarena.game.api.*
 import java.util.*
 
 internal data class BattleState(
+    val arena: ArenaId,
     val score: BattleScore = BattleScore(),
     val announced: Boolean = false,
-    val rotating: Boolean = false
+    val rotating: Boolean = false,
+    val phase: PhaseInstanceId = PhaseInstanceId(UUID.randomUUID()),
 ) : GameState
 
 internal data class Fighter(
@@ -42,10 +42,12 @@ internal sealed interface BattleEffect : GameEffect {
         val progress: Int
     ) : BattleEffect
 
-    data object ShowBar : BattleEffect
-    data object HideBar : BattleEffect
-    data object Announce : BattleEffect
-    data object Result : BattleEffect
+    sealed interface Display : BattleEffect
+
+    data object ShowBar : Display
+    data object HideBar : Display
+    data object Announce : Display
+    data object Result : Display
     data object ReturnToHub : BattleEffect
     data object Rotate : BattleEffect
 

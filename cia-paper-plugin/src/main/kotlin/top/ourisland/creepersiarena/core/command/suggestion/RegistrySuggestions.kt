@@ -8,10 +8,10 @@ import top.ourisland.creepersiarena.api.economy.ICurrencyRegistry
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticRegistry
 import top.ourisland.creepersiarena.api.economy.store.IStoreRegistry
 import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
-import top.ourisland.creepersiarena.core.extension.loading.CiaExtensionManager
-import top.ourisland.creepersiarena.core.game.GameControl
+import top.ourisland.creepersiarena.core.extension.loading.PaperExtensions
 import top.ourisland.creepersiarena.core.game.arena.ArenaManager
 import top.ourisland.creepersiarena.core.job.JobManager
+import top.ourisland.creepersiarena.extension.runtime.ExtensionRuntime
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -38,8 +38,8 @@ object RegistrySuggestions {
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
         if (rt == null) return builder.buildFuture()
-        val games = rt.getService(GameControl::class.java) ?: return builder.buildFuture()
-        val ids = games.modeIds()
+        val games = rt.getService(ExtensionRuntime::class.java) ?: return builder.buildFuture()
+        val ids = games.playerModes
                 .map { it.toString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
@@ -53,7 +53,7 @@ object RegistrySuggestions {
         if (rt == null) return builder.buildFuture()
         val arenas = rt.getService(ArenaManager::class.java) ?: return builder.buildFuture()
         val ids = arenas.arenas()
-                .map { arena -> arena.id().value() }
+                .map { arena -> arena.id().value }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
@@ -116,16 +116,11 @@ object RegistrySuggestions {
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
         if (rt == null) return builder.buildFuture()
-        val manager = rt.getService(CiaExtensionManager::class.java) ?: return builder.buildFuture()
+        val manager = rt.getService(PaperExtensions::class.java) ?: return builder.buildFuture()
 
-        val ids = manager.loadedExtensions()
-                .map { loaded -> loaded.descriptor().id().value() }
-                .toMutableList()
-        manager.loadFailures()
-                .map { failure -> failure.id().value() }
-                .forEach(ids::add)
-
-        ids.sortWith(String.CASE_INSENSITIVE_ORDER)
+        val ids = manager.registrations
+                .map { loaded -> loaded.source.descriptor.id.value }
+                .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 

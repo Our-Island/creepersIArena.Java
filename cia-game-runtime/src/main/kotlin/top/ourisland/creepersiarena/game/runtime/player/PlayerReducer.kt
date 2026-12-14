@@ -7,6 +7,8 @@ import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.api.player.*
 import top.ourisland.creepersiarena.game.runtime.player.PlayerAction.*
 
+internal data object RotateArena : GameEffect
+
 internal class PlayerReducer<S : GameState>(
     private val before: RosterSnapshot<S>,
     private val rules: PlayerRules<S>,
@@ -19,14 +21,15 @@ internal class PlayerReducer<S : GameState>(
     private var combat = before.combat
     private val members = before.members.toMutableMap()
     private val effects = mutableListOf<GameEffect>()
+    private var rotateArena = false
 
     fun reduce(): Transition<RosterSnapshot<S>> {
         val accepted = when (val command = input.command) {
             is Login -> login(command)
             is Disconnect -> disconnect(command)
-            is ReloadPlayers -> reload(command.settings)
+            is ReloadPlayers -> reload(command)
             is PlayerInput -> apply(command)
-            LogicalStep -> advance()
+            is LogicalStep -> advance(command)
             else -> applyStep(rules.command(mode, input, before.members))
         }
 
@@ -38,11 +41,12 @@ internal class PlayerReducer<S : GameState>(
             )
 
         val phase = rules.phase(mode)
-        if (phase != before.phase()) renewTimers()
+        if (!rotateArena && phase != before.phase()) renewTimers()
+        if (rotateArena) effects += RotateArena
         val next = RosterSnapshot(
             before.session(),
             before.revision() + 1,
-            phase,
+            rules,
             mode,
             settings,
             members,
@@ -55,12 +59,22 @@ internal class PlayerReducer<S : GameState>(
         )
     }
 
+    private fun samplePositions() {
+        members.replaceAll { _, member ->
+            val point = connections.position(before.session(), member)
+            if (point == null || point == member.position)
+                member
+            else
+                member.copy(position = point)
+        }
+    }
+
     private fun renewTimers() =
-        members.values.forEach { member ->
+        members.values.forEach {
             when {
-                member.deferred != null -> present(member, Presentation.NextTick)
-                member.dead -> present(member, Presentation.AwaitRespawn)
-                member.entrance != null -> save(member.copy(entrance = null))
+                it.deferred != null -> present(it, Presentation.NextTick)
+                it.dead -> present(it, Presentation.AwaitRespawn)
+                it.entrance != null -> save(it.copy(entrance = null))
             }
         }
 
@@ -77,14 +91,19 @@ internal class PlayerReducer<S : GameState>(
         val member = Member(
             connection,
             input.id,
-            job = command.preferredJob
+            job = command.selection.job,
+            team = command.selection.team,
+            page = command.selection.page,
         )
 
-        if (command.restoring) {
-            save(member)
-            refresh(member)
-        } else {
-            join(member, JoinSource.SERVER_JOIN)
+        when {
+            command.awaitingHub -> awaitHub(member)
+            command.restoring -> {
+                save(member)
+                refresh(member)
+            }
+
+            else -> join(member, JoinSource.SERVER_JOIN)
         }
         return true
     }
@@ -101,8 +120,9 @@ internal class PlayerReducer<S : GameState>(
         return true
     }
 
-    private fun reload(updated: PlayerSettings): Boolean {
-        settings = updated
+    private fun reload(command: ReloadPlayers): Boolean {
+        settings = command.settings
+        if (!command.refreshKits) return true
         members.values.forEach {
             if (it.state == PlayerState.HUB || it.state == PlayerState.RESPAWN)
                 refresh(it)
@@ -115,13 +135,14 @@ internal class PlayerReducer<S : GameState>(
             return false
 
         mode = step.state
+        rotateArena = step.rotateArena
         effects += step.effects
         step.actions.forEach { (target, destination) ->
-            val member = members[target.player]
-                ?: return@forEach
-
-            if (member.participation != target)
-                return@forEach
+            val member = members[target.connection.player] ?: return@forEach
+            if (member.connection != target.connection ||
+                member.participation != target.participation ||
+                member.operation != target.operation
+            ) return@forEach
 
             when (destination) {
                 Destination.Hub ->
@@ -142,8 +163,9 @@ internal class PlayerReducer<S : GameState>(
         return true
     }
 
-    private fun advance(): Boolean {
-        applyStep(rules.advance(mode, before.members))
+    private fun advance(command: LogicalStep): Boolean {
+        samplePositions()
+        if (!applyStep(rules.advance(view(), command.observation))) return false
 
         for (member in members.values.toList()) {
             val timer = member.respawn ?: continue
@@ -183,6 +205,14 @@ internal class PlayerReducer<S : GameState>(
             is SelectTeam ->
                 team(member, action.team)
 
+            RefreshKit -> {
+                if (!member.state.isLobbyState && !rules.showJobs(mode, member)) return false
+                refresh(member)
+                true
+            }
+
+            ToggleReady -> toggleReady(member)
+
             CycleTeam ->
                 handleCycleTeam(member)
 
@@ -205,11 +235,6 @@ internal class PlayerReducer<S : GameState>(
 
             is CheckZone ->
                 handleCheckZone(member, action)
-
-            is Move -> {
-                save(member.copy(position = action.point))
-                true
-            }
 
             is Damage ->
                 handleDamage(member, action)
@@ -260,6 +285,21 @@ internal class PlayerReducer<S : GameState>(
         save(next)
         present(next, Presentation.SaveJob(action.job))
         refresh(next)
+        return true
+    }
+
+    private fun toggleReady(member: Member): Boolean {
+        if (member.state != PlayerState.HUB || !rules.canToggleReady(mode, member))
+            return false
+        val token = if (member.participation == null) {
+            participation(member.connection)
+        } else {
+            detach(member)
+            null
+        }
+        val next = member.copy(operation = input.id, participation = token, entrance = null)
+        save(next)
+        present(next, Presentation.Refresh(Kit.READY))
         return true
     }
 
@@ -356,17 +396,21 @@ internal class PlayerReducer<S : GameState>(
         combat = history
         effects += result
 
+        samplePositions()
         val next = member.copy(dead = true, leave = null)
         save(next)
         present(next, Presentation.AwaitRespawn)
-        return true
+        val killer = result.killer?.let { token ->
+            before.members[token.player]?.takeIf { it.participation == token }
+        }
+        return applyStep(rules.death(before, member, killer))
     }
 
     private fun handleRespawn(member: Member, action: PlayerAction): Boolean {
         if (!member.dead || member.deferred != null)
             return false
 
-        val plan = rules.plan(before, member)
+        val plan = before.respawnPlan(member)
         if (action is RespawnAt && action.plan != plan)
             return false
 
@@ -379,7 +423,7 @@ internal class PlayerReducer<S : GameState>(
             }
 
             destination != null -> enter(member, destination, plan.point)
-            else -> countdown(member, plan.seconds)
+            else -> countdown(member, plan.seconds, action == ObservedRespawn)
         }
 
         return true
@@ -394,6 +438,7 @@ internal class PlayerReducer<S : GameState>(
     }
 
     private fun join(member: Member, source: JoinSource) {
+        samplePositions()
         val target = rules.join(mode, member, source)
         mode = rules.entered(mode, member, source)
         enter(member, target)
@@ -423,8 +468,46 @@ internal class PlayerReducer<S : GameState>(
 
     private fun leave(member: Member) {
         detach(member)
-        enter(member.copy(participation = null), Destination.Hub)
+        val detached = member.copy(participation = null, team = rules.teamAfterLeave(member))
+        if (member.dead)
+            awaitHub(detached)
+        else
+            enter(detached, Destination.Hub)
     }
+
+    private fun awaitHub(member: Member) {
+        val pending = member.copy(
+            operation = input.id,
+            state = PlayerState.HUB,
+            leave = null,
+            respawn = null,
+            entrance = null,
+            deferred = null,
+            dead = true,
+        )
+        save(pending)
+        if (!rotateArena && rules.phase(mode) == before.phase()) {
+            present(pending, Presentation.AwaitRespawn)
+        }
+    }
+
+    private fun view() =
+        RosterSnapshot(
+            before.session(),
+            before.revision(),
+            rules,
+            mode,
+            settings,
+            members,
+            combat,
+        )
+
+    private fun participation(connection: Connection) =
+        Participation(
+            connection.player,
+            connection.id,
+            input.id.value
+        )
 
     private fun enter(
         member: Member,
@@ -435,11 +518,7 @@ internal class PlayerReducer<S : GameState>(
         val token = member.participation
             ?: when (target) {
                 Destination.Hub -> null
-                else -> Participation(
-                    connection.player,
-                    connection.id,
-                    input.id.value
-                )
+                else -> participation(connection)
             }
         val stage = when (target) {
             Destination.Hub,
@@ -452,8 +531,12 @@ internal class PlayerReducer<S : GameState>(
             is Destination.Spectate ->
                 PlayerState.SPECTATE
         }
+        val team = if (stage == PlayerState.IN_GAME) {
+            rules.assignTeam(view(), member)
+        } else member.team
         val next = member.copy(
             operation = input.id,
+            team = team,
             participation = token,
             state = stage,
             leave = null,
@@ -464,18 +547,17 @@ internal class PlayerReducer<S : GameState>(
         )
         save(next)
         when (target) {
-            Destination.Hub,
-            Destination.AttachedHub ->
+            Destination.Hub ->
                 lobby(next, settings.hub)
+
+            Destination.AttachedHub ->
+                lobby(next, settings.hub, Kit.ATTACHED_HUB)
 
             Destination.Game -> {
                 val spawn = point
-                    ?: rules.spawn(mode, next)
+                    ?: rules.spawn(view(), next)
                     ?: settings.hub
-                present(
-                    next,
-                    Presentation.Transfer(spawn)
-                )
+                transfer(next, spawn)
                 present(
                     next,
                     Presentation.EnterGame
@@ -483,10 +565,7 @@ internal class PlayerReducer<S : GameState>(
             }
 
             is Destination.Spectate -> {
-                present(
-                    next,
-                    Presentation.Transfer(target.point ?: settings.spectator)
-                )
+                transfer(next, target.point ?: settings.spectator)
                 present(
                     next,
                     Presentation.Spectator
@@ -495,7 +574,11 @@ internal class PlayerReducer<S : GameState>(
         }
     }
 
-    private fun countdown(member: Member, seconds: Int) {
+    private fun countdown(
+        member: Member,
+        seconds: Int,
+        observed: Boolean
+    ) {
         val next = member.copy(
             state = PlayerState.RESPAWN,
             operation = input.id,
@@ -504,13 +587,25 @@ internal class PlayerReducer<S : GameState>(
             dead = false
         )
         save(next)
-        lobby(next, settings.death)
+        lobby(next, settings.death, if (observed) Kit.OBSERVED_DEATH else Kit.DEATH)
     }
 
-    private fun lobby(member: Member, point: Point) {
+    private fun lobby(
+        member: Member,
+        point: Point,
+        kit: Kit? = null
+    ) {
         present(member, Presentation.Adventure)
+        transfer(member, point)
+        if (kit == null)
+            refresh(member)
+        else
+            present(member, Presentation.Refresh(kit))
+    }
+
+    private fun transfer(member: Member, point: Point) {
+        save(member.copy(position = point))
         present(member, Presentation.Transfer(point))
-        refresh(member)
     }
 
     private fun refresh(member: Member) {

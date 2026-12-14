@@ -3,8 +3,8 @@ package top.ourisland.creepersiarena.api.testsupport;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import top.ourisland.creepersiarena.api.config.IGameConfigView;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
 import top.ourisland.creepersiarena.api.identity.CiaConfigPaths;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 /**
  * Shared config-view fixtures for mode/config tests.

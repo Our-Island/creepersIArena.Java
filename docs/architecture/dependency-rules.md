@@ -18,14 +18,20 @@ system.
 ## Logging
 
 Paper supplies SLF4J and the logging backend. Declare slf4j-api as compileOnlyApi where a public
-signature exposes Logger. Keep logging libraries out of the plugin, extensions and probe JARs.
-The bootstrap context supplies a ComponentLogger. After plugin creation, pass the plugin's
-SLF4J logger to host services, including LogicalClock and GameSessionManager. Use placeholders
-for values and pass exceptions as the final argument. Keep JUL limited to required platform
-signatures such as JDBC DataSource.getParentLogger(). Use SLF4J NOPLogger in isolated tests
-that do not need diagnostic output.
+signature exposes Logger. Keep logging libraries out of the plugin, extensions and probe JARs. The
+bootstrap context supplies a ComponentLogger. After plugin creation, pass the plugin's SLF4J logger
+to host services, including LogicalClock and GameSessionManager. Use placeholders for values and
+pass exceptions as the final argument. Keep JUL limited to required platform signatures such as JDBC
+DataSource.getParentLogger(). Use SLF4J NOPLogger in isolated tests that do not need diagnostic
+output.
 
 ## Verification
+
+The paper-plugin verifyPluginJar task locates the plugin, bootstrapper and loader classes declared
+in paper-plugin.yml. It checks for the session runtime, coordinator and extension runtime, rejects
+retired game types and compares the sole nested extension byte for byte with the Default Content
+artifact. The extension packages its own classes under defaultcontent. The production descriptor
+must omit the Folia flag until the integration matrix passes.
 
 Gradle checks must cover project dependencies, cycles, public ABI and production bytecode, including
 Kotlin properties and method references. CI must compile both examples, compare descriptors, inspect

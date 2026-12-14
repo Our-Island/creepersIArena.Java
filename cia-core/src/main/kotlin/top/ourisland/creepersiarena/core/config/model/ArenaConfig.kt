@@ -3,8 +3,8 @@ package top.ourisland.creepersiarena.core.config.model
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import top.ourisland.creepersiarena.api.config.StrictConfig
-import top.ourisland.creepersiarena.api.game.arena.ArenaId
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
+import top.ourisland.creepersiarena.game.api.ArenaId
+import top.ourisland.creepersiarena.game.api.GameModeId
 import java.util.*
 import java.util.regex.Pattern
 
@@ -35,7 +35,7 @@ data class ArenaConfig(
             val map = LinkedHashMap<ArenaId, ArenaDef>()
             root.getKeys(false).forEach {
                 val id = try {
-                    ArenaId.parse(it)
+                    ArenaId(it)
                 } catch (exception: IllegalArgumentException) {
                     throw IllegalArgumentException("Invalid arena id at arena.$it", exception)
                 }
@@ -129,14 +129,14 @@ data class ArenaConfig(
         companion object {
 
             internal fun fromSection(id: ArenaId, sec: ConfigurationSection): ArenaDef {
-                val base = "arena.${id.value()}"
+                val base = "arena.${id.value}"
                 val nameKey =
                     StrictConfig.string(
                         sec,
                         "name",
-                        "cia.arena.${id.value()}",
+                        "cia.arena.${id.value}",
                         "$base.name"
-                    ) ?: "cia.arena.${id.value()}"
+                    ) ?: "cia.arena.${id.value}"
                 require(nameKey.isNotBlank()) { "$base.name must not be blank" }
 
                 val rawMode = StrictConfig.string(

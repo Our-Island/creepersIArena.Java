@@ -1,7 +1,7 @@
 package top.ourisland.creepersiarena.core.command;
 
-import top.ourisland.creepersiarena.api.game.arena.ArenaId;
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
+import top.ourisland.creepersiarena.game.api.ArenaId;
+import top.ourisland.creepersiarena.game.api.GameModeId;
 
 public final class AdminRuntimeState {
 

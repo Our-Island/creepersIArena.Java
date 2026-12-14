@@ -4,9 +4,6 @@ import org.bukkit.Material
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import org.slf4j.LoggerFactory
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
 import top.ourisland.creepersiarena.api.job.JobId
 import top.ourisland.creepersiarena.api.skill.*
 import top.ourisland.creepersiarena.api.skill.event.ITrigger
@@ -14,17 +11,12 @@ import top.ourisland.creepersiarena.api.skill.event.SkillContext
 import top.ourisland.creepersiarena.api.skill.event.impl.TickEvent
 import top.ourisland.creepersiarena.api.skill.runtime.SkillActivationRejectedException
 import top.ourisland.creepersiarena.api.testsupport.TestBukkit.player
-import top.ourisland.creepersiarena.core.ability.AbilityContextFactory
-import top.ourisland.creepersiarena.core.ability.AbilityGate
-import top.ourisland.creepersiarena.core.ability.AbilityService
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
 import top.ourisland.creepersiarena.core.job.skill.runtime.InMemorySkillStateStore
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry
 import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRuntime
 import top.ourisland.creepersiarena.core.job.skill.ui.CooldownIcon
-import java.nio.file.Path
 import java.util.*
-import kotlin.io.path.writeText
 
 class SkillRuntimeTest {
 
@@ -37,39 +29,19 @@ class SkillRuntimeTest {
     }
 
     @Test
-    fun rejectedActivationsDoNotConsumeCooldownOrSkipLaterSkills(@TempDir dir: Path) {
-        val file = dir.resolve("config.yml")
-        file.writeText(
-            /* language=YAML */ """
-            game:
-              abilities:
-                core:
-                  skill_runtime:
-                    enabled: true
-                    default-active: true
-            """.trimIndent()
-        )
-        val logger = LoggerFactory.getLogger(javaClass)
+    fun rejectedActivationsDoNotConsumeCooldownOrSkipLaterSkills() {
         val namespaces = NamespaceRegistry()
-        val gate = AbilityGate(
-            AbilityService(logger, file, { null }, namespaces),
-            AbilityContextFactory(logger) { null },
-        )
-        val sessions = PlayerSessionStore()
         val player = player(UUID.randomUUID())
         val job = JobId.parse("core:job")
-        sessions.getOrCreate(player).selectedJob(job)
         val owner = namespaces.coreOwner()
-        val registry = SkillRegistry(sessions, namespaces) { owner }
+        val registry = SkillRegistry(namespaces) { owner }
         val store = InMemorySkillStateStore()
         var factor = 0.5
         val runtime = SkillRuntime(
             registry,
             store,
             { factor },
-            { true },
             { null },
-            { gate }
         )
         val calls = mutableListOf<Int>()
 
@@ -106,6 +78,7 @@ class SkillRuntimeTest {
         registry.registerAll(owner, listOf(skill(2), skill(1), active))
         fun fire(tick: Long, source: SkillId?) {
             runtime.handle(
+                job,
                 SkillContext(
                     player,
                     null,
@@ -114,7 +87,8 @@ class SkillRuntimeTest {
                     source,
                     tick,
                     runtime.skillConfig()
-                )
+                ),
+                cooldownEnabled = true,
             )
         }
         fire(1, null)

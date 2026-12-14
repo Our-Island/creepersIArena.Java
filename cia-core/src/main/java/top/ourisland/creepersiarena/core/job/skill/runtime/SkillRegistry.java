@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.job.skill.runtime;
 
-import org.bukkit.entity.Player;
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 import top.ourisland.creepersiarena.api.job.JobId;
 import top.ourisland.creepersiarena.api.skill.ISkillDefinition;
@@ -9,6 +7,7 @@ import top.ourisland.creepersiarena.api.skill.SkillId;
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry;
 import top.ourisland.creepersiarena.core.identity.OwnedRegistry;
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent;
+import top.ourisland.creepersiarena.paper.api.JobSkills;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -18,21 +17,17 @@ import java.util.function.Function;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-public final class SkillRegistry {
+public final class SkillRegistry implements JobSkills {
 
-    private final PlayerSessionStore sessions;
     private final OwnedRegistry<SkillId, ISkillDefinition> skills;
     private final Function<JobId, RegistrationOwner> jobOwnerLookup;
 
     public SkillRegistry(
-            @NonNull PlayerSessionStore sessions,
             @NonNull NamespaceRegistry namespaces,
             @NonNull Function<JobId, RegistrationOwner> jobOwnerLookup
     ) {
-        Objects.requireNonNull(sessions, "sessions is marked non-null but is null");
         Objects.requireNonNull(namespaces, "namespaces is marked non-null but is null");
         Objects.requireNonNull(jobOwnerLookup, "jobOwnerLookup is marked non-null but is null");
-        this.sessions = sessions;
         this.skills = new OwnedRegistry<>(namespaces);
         this.jobOwnerLookup = jobOwnerLookup;
     }
@@ -97,18 +92,8 @@ public final class SkillRegistry {
         skills.clearOwner(owner);
     }
 
-    public List<ISkillDefinition> skillsOf(Player player) {
-        var session = sessions.get(player);
-        if (session == null) {
-            return List.of();
-        }
-        return skillsOf(session.selectedJob());
-    }
-
-    public synchronized List<ISkillDefinition> skillsOf(JobId jobId) {
-        if (jobId == null) {
-            return List.of();
-        }
+    @Override
+    public synchronized List<ISkillDefinition> skillsOf(@NonNull JobId jobId) {
         return skills.entries().stream()
                 .map(RegisteredComponent::value)
                 .filter(skill -> jobId.equals(skill.jobId()))

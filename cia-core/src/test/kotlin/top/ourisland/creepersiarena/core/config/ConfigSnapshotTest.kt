@@ -3,11 +3,11 @@ package top.ourisland.creepersiarena.core.config
 import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.api.skill.SkillId
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig
 import top.ourisland.creepersiarena.core.config.model.SkillConfig
+import top.ourisland.creepersiarena.game.api.GameModeId
 
 class ConfigSnapshotTest {
 

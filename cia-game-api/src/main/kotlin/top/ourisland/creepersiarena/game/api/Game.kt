@@ -21,8 +21,10 @@ data class CommandId(val value: UUID)
 data class ArenaId(val value: String) {
 
     init {
-        require(pattern.matches(value))
+        require(pattern.matches(value)) { "Invalid arena id: $value" }
     }
+
+    override fun toString() = value
 
     private companion object {
 
@@ -39,6 +41,15 @@ data class Namespace(val value: String) {
         CiaKeySyntax.requireNamespace(value)
     }
 
+    override fun toString() = value
+
+    companion object {
+
+        @JvmField
+        val CORE = Namespace("core")
+
+    }
+
 }
 
 @JvmRecord
@@ -48,10 +59,21 @@ data class ContentId(val namespace: Namespace, val path: String) {
         CiaKeySyntax.requirePath(path)
     }
 
-}
+    fun asString() = "$namespace:$path"
 
-@JvmRecord
-data class GameModeId(val key: ContentId)
+    override fun toString() = asString()
+
+    companion object {
+
+        @JvmStatic
+        fun parse(raw: String): ContentId {
+            val parsed = CiaKeySyntax.parse(raw)
+            return ContentId(Namespace(parsed.namespace), parsed.path)
+        }
+
+    }
+
+}
 
 @JvmRecord
 data class Participation(
@@ -83,7 +105,9 @@ enum class PlayerState {
     HUB,
     IN_GAME,
     RESPAWN,
-    SPECTATE
+    SPECTATE;
+
+    val isLobbyState: Boolean get() = this == HUB || this == RESPAWN
 
 }
 
@@ -114,6 +138,13 @@ interface GameState
 interface GameCommand
 
 interface GameEffect
+
+/** Deliver to this participation and invalidate the work when the recipient leaves. */
+interface RecipientEffect : GameEffect {
+
+    val recipient: Participation
+
+}
 
 /** May run beside other participants' work. Requires a participation on the source command. */
 interface IndependentPlayerEffect : GameEffect
@@ -241,7 +272,11 @@ interface GameSession {
 
 fun interface ServerTickSource {
 
-    fun repeatTicks(initial: Long, period: Long, action: Runnable): AutoCloseable
+    fun repeatTicks(
+        initial: Long,
+        period: Long,
+        action: Runnable
+    ): AutoCloseable
 
 }
 

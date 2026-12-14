@@ -1,13 +1,11 @@
 package top.ourisland.creepersiarena.core.game.death
 
 import org.slf4j.LoggerFactory
-import top.ourisland.creepersiarena.api.game.GameSession
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId
 import top.ourisland.creepersiarena.api.game.death.DeathMessageLabel
-import top.ourisland.creepersiarena.api.game.death.DeathResult
-import top.ourisland.creepersiarena.api.game.mode.GameModeId
 import top.ourisland.creepersiarena.core.database.JdbcDatabaseService
 import top.ourisland.creepersiarena.core.identity.CiaKeySql
+import top.ourisland.creepersiarena.game.api.GameModeId
 import java.sql.Connection
 import java.util.*
 
@@ -27,24 +25,6 @@ internal data class DeathRecord(
 class PersistentStatsRepository(private val database: JdbcDatabaseService) {
 
     private val logger = LoggerFactory.getLogger(javaClass)
-
-    fun recordDeath(match: GameSession?, result: DeathResult) {
-        val location = result.victim().location
-        record(
-            DeathRecord(
-                match?.mode(),
-                result.victim().uniqueId,
-                result.killer()?.uniqueId,
-                result.causeId(),
-                result.label(),
-                location.world?.name,
-                location.x,
-                location.y,
-                location.z,
-                System.currentTimeMillis(),
-            )
-        )
-    }
 
     internal fun record(death: DeathRecord) =
         database

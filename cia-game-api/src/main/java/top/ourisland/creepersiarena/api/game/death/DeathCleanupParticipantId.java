@@ -1,13 +1,13 @@
 package top.ourisland.creepersiarena.api.game.death;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 public record DeathCleanupParticipantId(
-        @NonNull CiaKey key
+        @NonNull ContentId key
 ) implements CiaResourceId {
 
     public DeathCleanupParticipantId {
@@ -15,7 +15,7 @@ public record DeathCleanupParticipantId(
     }
 
     public static @NonNull DeathCleanupParticipantId parse(String raw) {
-        return new DeathCleanupParticipantId(CiaKey.parse(raw));
+        return new DeathCleanupParticipantId(ContentId.parse(raw));
     }
 
 }

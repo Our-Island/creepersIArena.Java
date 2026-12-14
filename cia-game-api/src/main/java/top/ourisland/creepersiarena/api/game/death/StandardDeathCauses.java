@@ -1,11 +1,13 @@
 package top.ourisland.creepersiarena.api.game.death;
 
+import top.ourisland.creepersiarena.game.api.Namespace;
+
 /**
  * Standard death causes shared by core and extensions.
  * <p>
  * These ids describe baseline runtime causes that are not owned by any content pack. Custom jobs and skills should use
  * {@link DeathCauseId#skill(top.ourisland.creepersiarena.api.skill.SkillId)} or
- * {@link DeathCauseId#custom(top.ourisland.creepersiarena.api.identity.CiaNamespace, String)} instead of defining their
+ * {@link DeathCauseId#custom(top.ourisland.creepersiarena.game.api.Namespace, String)} instead of defining their
  * own parallel copy of these standard causes.
  */
 public final class StandardDeathCauses {

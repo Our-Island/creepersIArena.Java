@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.api.economy.store;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -11,7 +11,7 @@ import org.jspecify.annotations.NonNull;
  * Domain-specific globally namespaced resource identifier.
  */
 public record StoreItemId(
-        @NonNull CiaKey key
+        @NonNull ContentId key
 ) implements CiaResourceId {
 
     public StoreItemId {
@@ -19,18 +19,18 @@ public record StoreItemId(
     }
 
     public static @NonNull StoreItemId parse(String raw) {
-        return new StoreItemId(CiaKey.parse(raw));
+        return new StoreItemId(ContentId.parse(raw));
     }
 
-    public static @NonNull StoreItemId of(CiaKey key) {
+    public static @NonNull StoreItemId of(ContentId key) {
         return new StoreItemId(key);
     }
 
     public static @NonNull StoreItemId of(
-            CiaNamespace namespace,
+            Namespace namespace,
             String path
     ) {
-        return new StoreItemId(CiaKey.of(namespace, path));
+        return new StoreItemId(new ContentId(namespace, path));
     }
 
     @Override

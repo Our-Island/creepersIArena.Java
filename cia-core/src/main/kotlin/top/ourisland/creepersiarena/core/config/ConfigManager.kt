@@ -2,7 +2,7 @@ package top.ourisland.creepersiarena.core.config
 
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
-import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.plugin.Plugin
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.core.config.model.ArenaConfig
 import top.ourisland.creepersiarena.core.config.model.GlobalConfig
@@ -16,7 +16,7 @@ import java.nio.file.Path
  * Loads and writes plugin configurations using Bukkit [YamlConfiguration].
  */
 class ConfigManager(
-    private val plugin: JavaPlugin,
+    private val plugin: Plugin,
     private val logger: Logger,
 ) {
 
@@ -46,6 +46,22 @@ class ConfigManager(
     @get:JvmName("skillConfig")
     val skillConfig get() = snapshot.skill
 
+    fun checkpoint(): Runnable {
+        val previous = snapshot
+        return Runnable { snapshot = previous }
+    }
+
+    fun loadCore() {
+        val path = dataDir.resolve("config.yml")
+        val yaml = YamlConfiguration()
+        if (Files.exists(path)) {
+            yaml.load(path.toFile())
+        } else {
+            checkNotNull(plugin.getResource("config.yml")).bufferedReader().use { yaml.load(it) }
+        }
+        snapshot = snapshot.copy(global = GlobalConfig.fromYaml(yaml))
+    }
+
     fun reloadAll() {
         ensureDataDir()
         copyDefaultIfAbsent("config.yml")
@@ -74,7 +90,7 @@ class ConfigManager(
 
         val p = dataDir.resolve(filename)
         return try {
-            val yml = YamlConfiguration.loadConfiguration(p.toFile())
+            val yml = p.readYaml()
             yml.set(node, value)
             yml.save(p.toFile())
             true
@@ -106,7 +122,7 @@ class ConfigManager(
 
         val p = dataDir.resolve(filename)
         return try {
-            val yml = YamlConfiguration.loadConfiguration(p.toFile())
+            val yml = p.readYaml()
             val out = ArrayList<String>()
             collectKeys(yml, "", out)
             out.sort()
@@ -163,7 +179,7 @@ class ConfigManager(
 
         val p = dataDir.resolve(filename)
         return try {
-            val yml = YamlConfiguration.loadConfiguration(p.toFile())
+            val yml = p.readYaml()
             yml.get(node)
         } catch (t: Throwable) {
             logger.warn("[Config] Failed to read {} node={}: {}", filename, node, t.message, t)
@@ -177,7 +193,7 @@ class ConfigManager(
 
         val p = dataDir.resolve(filename)
         return try {
-            val yml = YamlConfiguration.loadConfiguration(p.toFile())
+            val yml = p.readYaml()
             yml.contains(node)
         } catch (t: Throwable) {
             logger.warn("[Config] Failed to check {} node={}: {}", filename, node, t.message, t)
@@ -191,7 +207,7 @@ class ConfigManager(
 
         val p = dataDir.resolve(filename)
         return try {
-            val yml = YamlConfiguration.loadConfiguration(p.toFile())
+            val yml = p.readYaml()
             yml.isConfigurationSection(node)
         } catch (t: Throwable) {
             logger.warn("[Config] Failed to inspect {} node={}: {}", filename, node, t.message, t)
@@ -232,19 +248,24 @@ class ConfigManager(
     private fun loadGlobal(): GlobalConfig {
         logger.info("[Config] Loading global config...")
         val path = dataDir.resolve("config.yml")
-        return GlobalConfig.fromYaml(YamlConfiguration.loadConfiguration(path.toFile()))
+        return GlobalConfig.fromYaml(path.readYaml())
     }
 
     private fun loadArena(): ArenaConfig {
         logger.info("[Config] Loading arena config...")
         val path = dataDir.resolve("arena.yml")
-        return ArenaConfig.fromYaml(YamlConfiguration.loadConfiguration(path.toFile()))
+        return ArenaConfig.fromYaml(path.readYaml())
     }
 
     private fun loadSkill(): SkillConfig {
         logger.info("[Config] Loading skill config...")
         val path = dataDir.resolve("skill.yml")
-        return SkillConfig.fromYaml(YamlConfiguration.loadConfiguration(path.toFile()))
+        return SkillConfig.fromYaml(path.readYaml())
     }
 
 }
+
+internal fun Path.readYaml() =
+    YamlConfiguration().apply {
+        load(this@readYaml.toFile())
+    }

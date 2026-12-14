@@ -33,6 +33,7 @@ public final class BuiltinDamageAttributionMarker {
     ) {
         if (entity == null || owner == null || causeId == null) return;
         write(entity.getPersistentDataContainer(), owner.getUniqueId(), causeId, sourceSkillId);
+        SkillEntities.track(entity, owner.getUniqueId());
     }
 
     private static void write(

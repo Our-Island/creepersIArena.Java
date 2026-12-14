@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.api.economy.cosmetic;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -11,7 +11,7 @@ import org.jspecify.annotations.NonNull;
  * Domain-specific globally namespaced resource identifier.
  */
 public record CosmeticId(
-        @NonNull CiaKey key
+        @NonNull ContentId key
 ) implements CiaResourceId {
 
     public CosmeticId {
@@ -19,18 +19,18 @@ public record CosmeticId(
     }
 
     public static @NonNull CosmeticId parse(String raw) {
-        return new CosmeticId(CiaKey.parse(raw));
+        return new CosmeticId(ContentId.parse(raw));
     }
 
-    public static @NonNull CosmeticId of(CiaKey key) {
+    public static @NonNull CosmeticId of(ContentId key) {
         return new CosmeticId(key);
     }
 
     public static @NonNull CosmeticId of(
-            CiaNamespace namespace,
+            Namespace namespace,
             String path
     ) {
-        return new CosmeticId(CiaKey.of(namespace, path));
+        return new CosmeticId(new ContentId(namespace, path));
     }
 
     @Override

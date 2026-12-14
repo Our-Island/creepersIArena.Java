@@ -1,5 +1,6 @@
 package top.ourisland.creepersiarena.api.identity;
 
+import top.ourisland.creepersiarena.game.api.ContentId;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
@@ -13,13 +14,13 @@ public final class ContextAttributeKey<T> implements CiaResourceId {
 
     private final Object scopeToken;
     private final RegistrationOwner owner;
-    private final CiaKey key;
+    private final ContentId key;
     private final Class<T> type;
 
     ContextAttributeKey(
             @NonNull ExtensionContextAttributes scope,
             @NonNull RegistrationOwner owner,
-            @NonNull CiaKey key,
+            @NonNull ContentId key,
             @NonNull Class<T> type
     ) {
         Objects.requireNonNull(scope, "scope is marked non-null but is null");
@@ -67,7 +68,7 @@ public final class ContextAttributeKey<T> implements CiaResourceId {
     }
 
     @Override
-    public CiaKey key() {
+    public ContentId key() {
         return key;
     }
 

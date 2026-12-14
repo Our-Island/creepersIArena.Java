@@ -9,7 +9,6 @@ import top.ourisland.creepersiarena.api.ability.AbilityId
 import top.ourisland.creepersiarena.api.ability.CoreAbilities
 import top.ourisland.creepersiarena.api.game.death.DeathCleanupParticipantId
 import top.ourisland.creepersiarena.api.game.death.IDeathCleanupParticipant
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
 import top.ourisland.creepersiarena.api.testsupport.TestBukkit.player
 import top.ourisland.creepersiarena.core.ability.AbilityContextFactory
 import top.ourisland.creepersiarena.core.ability.AbilityGate
@@ -40,10 +39,8 @@ class DeathCleanupServiceTest {
         val registry = DeathResolutionRegistry(namespaces)
         val cleanup = DeathCleanupService(
             logger,
-            PlayerSessionStore(),
-            DamageAttributionStore(),
             registry,
-            AbilityGate(abilities, AbilityContextFactory(logger) { null }),
+            AbilityGate(abilities, AbilityContextFactory { null }),
         )
         val calls = mutableListOf<String>()
         fun register(name: String, participant: IDeathCleanupParticipant) {

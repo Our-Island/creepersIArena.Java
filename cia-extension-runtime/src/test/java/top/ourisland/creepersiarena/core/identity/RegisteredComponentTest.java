@@ -1,18 +1,18 @@
 package top.ourisland.creepersiarena.core.identity;
 
 import org.junit.jupiter.api.Test;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
-import top.ourisland.creepersiarena.api.identity.ExtensionId;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 import top.ourisland.creepersiarena.api.job.JobId;
+import top.ourisland.creepersiarena.extension.api.ExtensionId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RegisteredComponentTest {
 
     private static final RegistrationOwner OWNER = RegistrationOwnerAuthority.issue(
-            ExtensionId.parse("custom-extension"),
-            CiaNamespace.parse("custom")
+            new ExtensionId("custom-extension"),
+            new Namespace("custom")
     );
 
     @Test

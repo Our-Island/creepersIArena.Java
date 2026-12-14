@@ -18,7 +18,7 @@ class DatabaseAdminHandlers(
     private val messenger: CommandMessenger = context.messenger
 
     private fun repliesTo(sender: CommandSender): ((CommandSender) -> Unit) -> Unit {
-        val tasks = PaperTasks.of(rt.plugin())
+        val tasks = PaperTasks.of(rt.plugin)
         if (sender !is Player) return { action -> tasks.global(0) { action(sender) } }
 
         val id = sender.uniqueId
@@ -42,9 +42,14 @@ class DatabaseAdminHandlers(
             val names = ArrayList<String>()
             val metadata = connection.metaData
             val pattern = database.tablePrefix() + "%"
-            metadata.getTables(null, null, pattern, arrayOf("TABLE")).use { rs ->
-                while (rs.next()) {
-                    names.add(rs.getString("TABLE_NAME"))
+            metadata.getTables(
+                null,
+                null,
+                pattern,
+                arrayOf("TABLE")
+            ).use {
+                while (it.next()) {
+                    names.add(it.getString("TABLE_NAME"))
                 }
             }
             names.sort()
@@ -82,16 +87,16 @@ class DatabaseAdminHandlers(
     fun databasePing(sender: CommandSender, database: IDatabaseService) {
         val reply = repliesTo(sender)
 
-        database.read { connection ->
-            connection.createStatement().use { st -> st.execute("SELECT 1") }
+        database.read {
+            it.createStatement().use { st -> st.execute("SELECT 1") }
             true
         }.whenComplete { ok, error ->
-            reply { recipient ->
+            reply {
                 if (error == null && ok == true) {
-                    messenger.success(recipient, "Database connection OK.")
+                    messenger.success(it, "Database connection OK.")
                 } else {
                     val reason = messenger.value(error?.message ?: "unknown")
-                    messenger.errorMini(recipient, "Database connection failed: $reason")
+                    messenger.errorMini(it, "Database connection failed: $reason")
                 }
             }
         }

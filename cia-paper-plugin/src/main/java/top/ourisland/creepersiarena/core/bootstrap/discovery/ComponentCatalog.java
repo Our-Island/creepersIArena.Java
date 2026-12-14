@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.core.bootstrap.discovery;
 
-import top.ourisland.creepersiarena.api.game.mode.GameModeId;
-import top.ourisland.creepersiarena.api.game.mode.IGameMode;
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner;
 import top.ourisland.creepersiarena.api.job.IJob;
 import top.ourisland.creepersiarena.api.job.JobId;
@@ -28,7 +26,6 @@ public final class ComponentCatalog {
     private final Map<String, RegisteredComponent<String, IBootstrapModule>> modules = new LinkedHashMap<>();
     private final OwnedRegistry<JobId, IJob> jobs;
     private final OwnedRegistry<SkillId, ISkillDefinition> skills;
-    private final OwnedRegistry<GameModeId, IGameMode> modes;
 
     public ComponentCatalog() {
         this(new NamespaceRegistry());
@@ -42,7 +39,6 @@ public final class ComponentCatalog {
         this.coreOwner = namespaces.coreOwner();
         this.jobs = new OwnedRegistry<>(namespaces);
         this.skills = new OwnedRegistry<>(namespaces);
-        this.modes = new OwnedRegistry<>(namespaces);
     }
 
     public NamespaceRegistry namespaces() {
@@ -104,37 +100,20 @@ public final class ComponentCatalog {
                 : registered.owner();
     }
 
-    void registerCoreMode(@NonNull IGameMode mode) {
-        Objects.requireNonNull(mode, "mode is marked non-null but is null");
-        registerMode(coreOwner, mode);
-    }
-
-    public synchronized void registerMode(
-            @NonNull RegistrationOwner owner,
-            @NonNull IGameMode mode
-    ) {
-        Objects.requireNonNull(owner, "owner is marked non-null but is null");
-        Objects.requireNonNull(mode, "mode is marked non-null but is null");
-        modes.register(owner, mode.mode(), mode);
-    }
-
     /**
      * Commits a component batch after complete validation.
      */
     public synchronized void registerComponents(
             @NonNull RegistrationOwner owner,
             @NonNull List<IJob> discoveredJobs,
-            @NonNull List<ISkillDefinition> discoveredSkills,
-            @NonNull List<IGameMode> discoveredModes
+            @NonNull List<ISkillDefinition> discoveredSkills
     ) {
         Objects.requireNonNull(owner, "owner is marked non-null but is null");
         Objects.requireNonNull(discoveredJobs, "discoveredJobs is marked non-null but is null");
         Objects.requireNonNull(discoveredSkills, "discoveredSkills is marked non-null but is null");
-        Objects.requireNonNull(discoveredModes, "discoveredModes is marked non-null but is null");
-        validateComponents(owner, discoveredJobs, discoveredSkills, discoveredModes);
+        validateComponents(owner, discoveredJobs, discoveredSkills);
         jobs.registerAll(owner, jobRegistrations(discoveredJobs));
         skills.registerAll(owner, skillRegistrations(discoveredSkills));
-        modes.registerAll(owner, modeRegistrations(discoveredModes));
     }
 
     /**
@@ -143,19 +122,15 @@ public final class ComponentCatalog {
     public synchronized void validateComponents(
             @NonNull RegistrationOwner owner,
             @NonNull List<IJob> discoveredJobs,
-            @NonNull List<ISkillDefinition> discoveredSkills,
-            @NonNull List<IGameMode> discoveredModes
+            @NonNull List<ISkillDefinition> discoveredSkills
     ) {
         Objects.requireNonNull(owner, "owner is marked non-null but is null");
         Objects.requireNonNull(discoveredJobs, "discoveredJobs is marked non-null but is null");
         Objects.requireNonNull(discoveredSkills, "discoveredSkills is marked non-null but is null");
-        Objects.requireNonNull(discoveredModes, "discoveredModes is marked non-null but is null");
         var jobRegistrations = jobRegistrations(discoveredJobs);
         var skillRegistrations = skillRegistrations(discoveredSkills);
-        var modeRegistrations = modeRegistrations(discoveredModes);
 
         jobs.validateAll(owner, jobRegistrations);
-        modes.validateAll(owner, modeRegistrations);
 
         Map<JobId, RegistrationOwner> proposedJobOwners = new LinkedHashMap<>();
         discoveredJobs.forEach(job -> proposedJobOwners.put(job.id(), owner));
@@ -185,12 +160,6 @@ public final class ComponentCatalog {
                 .toList();
     }
 
-    private List<OwnedRegistry.Registration<GameModeId, IGameMode>> modeRegistrations(List<IGameMode> values) {
-        return List.copyOf(values).stream()
-                .map(mode -> new OwnedRegistry.Registration<>(mode.mode(), mode))
-                .toList();
-    }
-
     public synchronized @NonNull List<IBootstrapModule> modules() {
         return modules.values().stream()
                 .map(RegisteredComponent::value)
@@ -205,10 +174,6 @@ public final class ComponentCatalog {
         return List.copyOf(skills.values());
     }
 
-    public @NonNull List<IGameMode> modes() {
-        return List.copyOf(modes.values());
-    }
-
     public synchronized @NonNull List<RegisteredComponent<String, IBootstrapModule>> registeredModules() {
         return List.copyOf(modules.values());
     }
@@ -221,28 +186,16 @@ public final class ComponentCatalog {
         return skills.entries();
     }
 
-    public @NonNull List<RegisteredComponent<GameModeId, IGameMode>> registeredModes() {
-        return modes.entries();
-    }
-
     public void clearOwner(
             @NonNull RegistrationOwner owner
     ) {
         Objects.requireNonNull(owner, "owner is marked non-null but is null");
         jobs.clearOwner(owner);
         skills.clearOwner(owner);
-        modes.clearOwner(owner);
     }
 
     public @Nullable RegistrationOwner ownerOfSkill(SkillId skillId) {
         var registered = skills.get(skillId);
-        return registered == null
-                ? null
-                : registered.owner();
-    }
-
-    public @Nullable RegistrationOwner ownerOfMode(GameModeId modeId) {
-        var registered = modes.get(modeId);
         return registered == null
                 ? null
                 : registered.owner();

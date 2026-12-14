@@ -1,21 +1,21 @@
 package top.ourisland.creepersiarena.core.game.regeneration
 
-import top.ourisland.creepersiarena.api.game.GameSession
-import top.ourisland.creepersiarena.api.game.player.PlayerSession
+import top.ourisland.creepersiarena.game.api.GameSessionId
+import top.ourisland.creepersiarena.game.api.player.Connection
 
 internal class Rest {
 
     private var ticks = 0
-    private var session: PlayerSession? = null
-    private var game: GameSession? = null
+    private var connection: Connection? = null
+    private var game: GameSessionId? = null
 
     fun advance(
-        player: PlayerSession,
-        match: GameSession,
+        player: Connection,
+        match: GameSessionId,
         stages: List<RegenerationStage>,
     ): RegenerationStage? {
-        if (player !== session || match !== game) {
-            session = player
+        if (player != connection || match != game) {
+            connection = player
             game = match
             ticks = 0
         }

@@ -1,8 +1,8 @@
 package top.ourisland.creepersiarena.api.game.mutation;
 
-import top.ourisland.creepersiarena.api.identity.CiaKey;
-import top.ourisland.creepersiarena.api.identity.CiaNamespace;
 import top.ourisland.creepersiarena.api.identity.CiaResourceId;
+import top.ourisland.creepersiarena.game.api.ContentId;
+import top.ourisland.creepersiarena.game.api.Namespace;
 
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
@@ -11,7 +11,7 @@ import org.jspecify.annotations.NonNull;
  * Domain-specific globally namespaced resource identifier.
  */
 public record MutationId(
-        @NonNull CiaKey key
+        @NonNull ContentId key
 ) implements CiaResourceId {
 
     public static final MutationId NONE = parse("core:none");
@@ -21,18 +21,18 @@ public record MutationId(
     }
 
     public static @NonNull MutationId parse(String raw) {
-        return new MutationId(CiaKey.parse(raw));
+        return new MutationId(ContentId.parse(raw));
     }
 
-    public static @NonNull MutationId of(CiaKey key) {
+    public static @NonNull MutationId of(ContentId key) {
         return new MutationId(key);
     }
 
     public static @NonNull MutationId of(
-            CiaNamespace namespace,
+            Namespace namespace,
             String path
     ) {
-        return new MutationId(CiaKey.of(namespace, path));
+        return new MutationId(new ContentId(namespace, path));
     }
 
     public boolean isNone() {

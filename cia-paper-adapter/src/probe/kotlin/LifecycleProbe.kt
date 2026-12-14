@@ -54,7 +54,7 @@ internal class LifecycleProbe(
         logger
     )
     private val coordinator = GameCoordinator(connections, sessions) {
-        online.send(it.player)
+        online.send(it.connection.player)
     }
 
     val listener = PlayerConnections(scope, scheduler, coordinator, logger)
@@ -65,6 +65,7 @@ internal class LifecycleProbe(
     override fun refresh(
         player: Player,
         member: Member,
+        roster: RosterSnapshot<*>,
         kit: Kit
     ) {
         check(Bukkit.isOwnedByCurrentRegion(player))
@@ -72,7 +73,11 @@ internal class LifecycleProbe(
         kits.emit(player)
     }
 
-    override fun enter(player: Player, member: Member) {
+    override fun enter(
+        player: Player,
+        member: Member,
+        roster: RosterSnapshot<*>
+    ) {
         check(Bukkit.isOwnedByCurrentRegion(player))
         check(player.location.blockX == 8192) {
             "Unexpected entry X: ${player.location.blockX}"
@@ -102,12 +107,13 @@ internal class LifecycleProbe(
             2,
             1,
             emptyList(),
-            mapOf(CoreAbilities.RESPAWN_COUNTDOWN to AbilityDecision.ALLOW)
+            mapOf(CoreAbilities.RESPAWN_COUNTDOWN to AbilityRule(AbilityDecision.ALLOW))
         )
         val mode = GameModeId(ContentId(Namespace("probe"), "lifecycle"))
-        val rules = createRules(spawn)
 
-        definitions.register(PlayerMode(mode, settings, connections, rules))
+        definitions.register(SessionPlayerModes(connections).define(mode) {
+            PlayerModeConfig(settings, createRules(spawn))
+        })
         online.expectAll(expectedIds)
 
         val first = coordinator.start(mode)
@@ -132,7 +138,7 @@ internal class LifecycleProbe(
         }
         entered.expectAll(expectedIds)
 
-        verifyRespawn(first, ids.first(), rules)
+        verifyRespawn(first, ids.first())
 
         val next = coordinator.start(mode)
         kits.expectAll(expectedIds)
@@ -167,7 +173,7 @@ internal class LifecycleProbe(
                 else -> Destination.Game
             }
 
-        override fun spawn(state: State, member: Member) =
+        override fun spawn(view: RosterView<State>, member: Member) =
             spawn
 
         override fun respawn(view: RosterView<State>, member: Member) =
@@ -177,12 +183,9 @@ internal class LifecycleProbe(
 
     private suspend fun verifyRespawn(
         session: RunningSession,
-        victim: PlayerId,
-        rules: PlayerRules<State>
+        victim: PlayerId
     ) {
         val events = PlayerEvents(
-            State::class.java,
-            rules,
             connections,
             ::active,
             logger

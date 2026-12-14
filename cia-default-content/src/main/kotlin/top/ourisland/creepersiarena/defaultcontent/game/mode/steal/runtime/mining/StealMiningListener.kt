@@ -14,9 +14,13 @@ abstract class StealMiningListener<T : Any> : Listener {
 
     protected abstract fun target(game: T, block: Block): Boolean
 
-    protected abstract fun round(game: T): MiningRound
+    protected abstract fun round(game: T): MiningRound?
 
-    protected abstract fun feedback(game: T, player: Player, decision: MiningRound.Decision)
+    protected abstract fun feedback(
+        game: T,
+        player: Player,
+        decision: MiningRound.Decision
+    )
 
     protected abstract fun removed(player: Player)
 
@@ -36,7 +40,7 @@ abstract class StealMiningListener<T : Any> : Listener {
         block.type == Material.REDSTONE_ORE || block.type == Material.DEEPSLATE_REDSTONE_ORE
 
     protected fun mine(game: T, player: Player, block: Block) {
-        val round = round(game)
+        val round = round(game) ?: return
         val miner = round.miner(player.uniqueId) ?: return
         val ore = Ore(block.world.uid, block.x, block.y, block.z)
         val decision = round.claim(miner, ore)

@@ -3,9 +3,6 @@ package top.ourisland.creepersiarena.core.utils
 import net.kyori.adventure.text.Component
 import org.slf4j.Logger
 import top.ourisland.creepersiarena.core.config.ConfigManager
-import top.ourisland.creepersiarena.core.utils.I18n.has
-import top.ourisland.creepersiarena.core.utils.I18n.init
-import top.ourisland.creepersiarena.core.utils.I18n.reload
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.text.MessageFormat
@@ -15,8 +12,10 @@ import java.util.*
  * Plugin i18n helper backed by Java [ResourceBundle].
  *
  * ## Resource layout
- * Bundles are loaded from `plugins/CreepersIArena/lang/<lang>.properties` when present, then fall back to plugin
- * classpath resources using the base name `lang/<lang>`. Extension-owned language defaults are merged into the data
+ * Bundles are loaded from `plugins/CreepersIArena/lang/<lang>.properties` when present, then fall
+ * back to plugin
+ * classpath resources using the base name `lang/<lang>`. Extension-owned language defaults are
+ * merged into the data
  * directory before this helper is initialized.
  *
  * ## Loading and fallback
@@ -53,7 +52,8 @@ import java.util.*
  *
  * ## Initialization contract
  * You must call [init] once during plugin startup before using other methods.
- * Calling [reload] before [init] throws [IllegalStateException] (close to the original Java behavior).
+ * Calling [reload] before [init] throws [IllegalStateException] (close to the original Java
+ * behavior).
  *
  * ## Missing keys
  * - Use [has] to check key existence.
@@ -61,6 +61,7 @@ import java.util.*
  */
 object I18n {
 
+    @Volatile
     private var bundle: ResourceBundle? = null
     private var logger: Logger? = null
     private var configManager: ConfigManager? = null
@@ -86,7 +87,8 @@ object I18n {
     /**
      * Reloads the active language bundle based on `globalConfig().lang()`.
      *
-     * It tries `plugins/CreepersIArena/lang/<configuredLang>.properties`, then `lang/<configuredLang>` on the
+     * It tries `plugins/CreepersIArena/lang/<configuredLang>.properties`, then
+     * `lang/<configuredLang>` on the
      * classpath, and falls back to `en_us`.
      *
      * @throws IllegalStateException if called before [init]
@@ -94,6 +96,11 @@ object I18n {
     @JvmStatic
     fun reload() {
         loadBundle(configManager!!.globalConfig.lang)
+    }
+
+    fun checkpoint(): Runnable {
+        val previous = bundle
+        return Runnable { bundle = previous }
     }
 
     private fun loadBundle(lang: String) {
@@ -229,7 +236,8 @@ object I18n {
     fun langStrNP(key: String, vararg args: Any?): String = format(key, *args)
 
     /**
-     * Resolves [key] to a [Component] **without prefix** (NP), or returns `null` if [key] is missing.
+     * Resolves [key] to a [Component] **without prefix** (NP), or returns `null` if [key] is
+     * missing.
      *
      * Useful for optional lines:
      * ```text
@@ -250,7 +258,8 @@ object I18n {
     /**
      * Checks whether the current bundle contains [key].
      *
-     * If the bundle is not loaded yet (i.e. [init] not called or bundle failed), this returns `false`.
+     * If the bundle is not loaded yet (i.e. [init] not called or bundle failed), this returns
+     * `false`.
      *
      * @param key language key
      * @return `true` if the bundle exists and contains the key
@@ -265,7 +274,8 @@ object I18n {
     /**
      * Reads the prefix string from `cia.prefix`.
      *
-     * - If bundle is not loaded, returns empty string (mirrors original Java behavior when bundle is null).
+     * - If bundle is not loaded, returns empty string (mirrors original Java behavior when bundle
+     * is null).
      *
      * @return prefix string or empty if bundle is null
      * @throws MissingResourceException if bundle is loaded but `cia.prefix` is missing
@@ -278,7 +288,8 @@ object I18n {
     /**
      * Reads the raw pattern for [key].
      *
-     * - If bundle is not loaded, returns [key] (mirrors original Java behavior when bundle is null).
+     * - If bundle is not loaded, returns [key] (mirrors original Java behavior when bundle is
+     * null).
      *
      * @param key language key
      * @return raw pattern string (or key itself if bundle is null)
@@ -290,7 +301,8 @@ object I18n {
     }
 
     /**
-     * Formats [key] using [MessageFormat] if [args] is not empty; otherwise returns the raw pattern.
+     * Formats [key] using [MessageFormat] if [args] is not empty; otherwise returns the raw
+     * pattern.
      *
      * @param key language key
      * @param args formatting arguments (optional)

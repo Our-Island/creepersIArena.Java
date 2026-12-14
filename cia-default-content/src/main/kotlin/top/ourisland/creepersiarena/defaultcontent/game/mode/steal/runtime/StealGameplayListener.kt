@@ -1,12 +1,16 @@
 package top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime
 
+import net.kyori.adventure.text.Component.text
+import net.kyori.adventure.text.format.NamedTextColor.RED
+import org.bukkit.Bukkit
 import org.bukkit.Sound
 import org.bukkit.SoundCategory
 import org.bukkit.block.Block
 import org.bukkit.entity.Player
 import org.bukkit.entity.Projectile
 import org.bukkit.event.EventHandler
-import org.bukkit.event.EventPriority.*
+import org.bukkit.event.EventPriority.HIGH
+import org.bukkit.event.EventPriority.LOWEST
 import org.bukkit.event.block.Action
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
@@ -16,26 +20,33 @@ import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
 import org.bukkit.inventory.EquipmentSlot
-import top.ourisland.creepersiarena.api.game.death.ArenaPlayerDeathResolvedEvent
-import top.ourisland.creepersiarena.api.game.player.PlayerSessionStore
-import top.ourisland.creepersiarena.api.game.player.PlayerState.HUB
-import top.ourisland.creepersiarena.api.game.player.PlayerState.IN_GAME
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_OBJECTIVE_FEEDBACK
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound
 import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.StealMiningListener
-import top.ourisland.creepersiarena.paper.api.ActiveGameView
+import top.ourisland.creepersiarena.game.api.PlayerState.HUB
+import top.ourisland.creepersiarena.game.api.PlayerState.IN_GAME
+import top.ourisland.creepersiarena.game.api.player.ReadyRequests
 
 internal class StealGameplayListener(
-    private val games: ActiveGameView,
-    private val sessions: PlayerSessionStore,
-    private val rest: IRestStateService?
-) : StealMiningListener<StealMatch.View>() {
+    private val current: () -> StealEffects.View?,
+    private val ready: ReadyRequests,
+    private val rest: IRestStateService?,
+) : StealMiningListener<StealEffects.View>() {
 
-    private val match
-        get() = games.events(StealMatch::class.java)
+    private val match get() = current()
 
-    private val Player.inGame
-        get() = sessions.get(this)?.state() == IN_GAME
+    private fun StealEffects.View.inGame(player: Player) =
+        roster.member(player.uniqueId)?.state == IN_GAME
+
+    private fun StealEffects.View.toggleReady(player: Player) {
+        val member = roster.member(player.uniqueId)
+        if (member == null || member.state != HUB || !state.waiting) {
+            player.sendActionBar(text("当前阶段不能切换准备", RED))
+            return
+        }
+        ready.toggle(roster, member)
+    }
 
     @EventHandler(priority = LOWEST)
     fun onReadyInteract(event: PlayerInteractEvent) {
@@ -44,36 +55,43 @@ internal class StealGameplayListener(
 
         if (current.lobby.isReadyButton(event.item)) {
             event.isCancelled = true
-            current.lobby.toggleReady(event.player, current.session)
+            current.toggleReady(event.player)
             return
         }
 
         if (event.action != Action.LEFT_CLICK_BLOCK) return
-        if (current.view.state.stage !is Stage.Playing) return
+        if (current.state.stage !is Stage.Playing) return
 
         val block = event.clickedBlock ?: return
         if (!isOre(block) || !current.arena.isRedstoneTarget(block)) return
 
         event.isCancelled = true
-        mine(current.view, event.player, block)
+        mine(current, event.player, block)
     }
 
     override fun activeGame(player: Player) =
-        match?.view?.takeIf { player.inGame }
+        match?.takeIf { it.inGame(player) }
 
-    override fun target(game: StealMatch.View, block: Block) =
-        game.state.stage is Stage.Playing
-                && game.match.arena.isRedstoneTarget(block)
+    override fun target(game: StealEffects.View, block: Block) =
+        game.state.stage is Stage.Playing && game.arena.isRedstoneTarget(block)
 
-    override fun round(game: StealMatch.View) =
-        game.mining
+    override fun round(game: StealEffects.View) =
+        game.session.mining.round(game.roster)
 
     override fun feedback(
-        game: StealMatch.View,
+        game: StealEffects.View,
         player: Player,
         decision: MiningRound.Decision
     ) {
-        game.match.feedback(player, decision)
+        val roster = game.roster
+        if (decision != MiningRound.Ineligible && roster.enabled(null, STEAL_OBJECTIVE_FEEDBACK)) {
+            val audience = roster.members.values.mapNotNull {
+                if (it.participation != null || it.state.isLobbyState)
+                    Bukkit.getPlayer(it.connection.player.value)
+                else null
+            }
+            game.session.presentation.feedback(player, decision, audience)
+        }
         if (decision is MiningRound.Claim)
             rest?.breakRest(player, "objective_action")
     }
@@ -95,13 +113,13 @@ internal class StealGameplayListener(
         if (!current.lobby.isReadyButton(event.currentItem)) return
 
         event.isCancelled = true
-        current.lobby.toggleReady(player, current.session)
+        current.toggleReady(player)
     }
 
     @EventHandler(priority = LOWEST)
     fun onReadyDrag(event: InventoryDragEvent) {
         val player = event.whoClicked as? Player ?: return
-        if (match == null || sessions.get(player)?.state() != HUB) return
+        if (match?.roster?.member(player.uniqueId)?.state != HUB) return
 
         if (0 in event.rawSlots)
             event.isCancelled = true
@@ -115,7 +133,7 @@ internal class StealGameplayListener(
         ) return
 
         event.isCancelled = true
-        current.lobby.toggleReady(event.player, current.session)
+        current.toggleReady(event.player)
     }
 
     @EventHandler(priority = HIGH, ignoreCancelled = true)
@@ -123,7 +141,7 @@ internal class StealGameplayListener(
         val player = event.entity as? Player ?: return
         val current = match ?: return
 
-        if (player.inGame && current.state.stage !is Stage.Playing)
+        if (current.inGame(player) && current.state.stage !is Stage.Playing)
             event.isCancelled = true
     }
 
@@ -137,7 +155,7 @@ internal class StealGameplayListener(
         }
         val current = match ?: return
 
-        if (!target.inGame && !attacker.inGame) return
+        if (!current.inGame(target) && !current.inGame(attacker)) return
         if (current.state.cancelPvp(attacker.uniqueId, target.uniqueId))
             event.isCancelled = true
     }
@@ -145,16 +163,8 @@ internal class StealGameplayListener(
     @EventHandler(priority = HIGH, ignoreCancelled = true)
     fun onBlockPlace(event: BlockPlaceEvent) {
         val current = match ?: return
-        if (event.player.inGame && !current.state.waiting)
+        if (current.inGame(event.player) && !current.state.waiting)
             event.isCancelled = true
-    }
-
-    @EventHandler(priority = MONITOR)
-    fun onDeathResolved(event: ArenaPlayerDeathResolvedEvent) {
-        val current = match ?: return
-        val victim = event.result().victim()
-        if (victim.inGame)
-            current.death(victim)
     }
 
 }

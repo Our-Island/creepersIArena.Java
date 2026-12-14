@@ -5,7 +5,6 @@ plugins {
 
 dependencies {
     api(project(":cia-extension-api"))
-    api(project(":cia-paper-api"))
     api(project(":cia-game-runtime"))
     api(libs.kotlinx.coroutines.core)
     compileOnlyApi(libs.slf4j.api)
