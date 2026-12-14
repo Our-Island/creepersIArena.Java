@@ -32,7 +32,7 @@ luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 
 # Database & Logging
-h2 = "com.h2database:h2:2.3.232"
+h2 = "com.h2database:h2:2.5.252"
 hikari = "com.zaxxer:HikariCP:6.3.2"
 mysql = "com.mysql:mysql-connector-j:9.4.0"
 postgresql = "org.postgresql:postgresql:42.7.8"
