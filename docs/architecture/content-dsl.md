@@ -1,7 +1,7 @@
 # Declarative content
 
 The
-[DSL](../../cia-kotlin-api/src/main/kotlin/top/ourisland/creepersiarena/content/dsl/Content.kt),
+[DSL](../../cia-sdk/src/kotlinSupport/kotlin/top/ourisland/creepersiarena/content/dsl/Content.kt),
 [Kotlin example](../../cia-example-extension-kotlin/src/main/kotlin/example/KotlinExample.kt)
 and [Java example](../../cia-example-extension-java/src/main/java/example/JavaExample.java)
 produce ExtensionDefinition values. Builders construct candidates without registering, launching

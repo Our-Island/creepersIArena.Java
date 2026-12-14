@@ -7,15 +7,9 @@ base {
 }
 
 dependencies {
-    compileOnly(project(":cia-extension-api"))
-    annotationProcessor(
-        project(
-            mapOf(
-                "path" to ":cia-paper-api",
-                "configuration" to "metadataProcessor"
-            )
-        )
-    )
+    compileOnly(project(":cia-sdk"))
+    annotationProcessor(project(":cia-sdk"))
+    annotationProcessor(project(path = ":cia-sdk", configuration = "metadataProcessor"))
 }
 
 tasks.jar {

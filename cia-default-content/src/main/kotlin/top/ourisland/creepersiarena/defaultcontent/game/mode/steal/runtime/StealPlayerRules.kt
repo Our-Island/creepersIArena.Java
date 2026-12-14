@@ -105,7 +105,7 @@ internal class StealPlayerRules(
         view.mode.match.players.teams[member.connection.player.value]?.id()
 
     override fun spawn(view: RosterView<StealSessionState>, member: Member): Point {
-        val points = groups[member.team?.value()].orEmpty()
+        val points = groups[member.team?.value].orEmpty()
         if (points.isEmpty()) return groups["default"]?.firstOrNull() ?: view.settings.arena
         return points[Math.floorMod(member.connection.player.value.hashCode(), points.size)]
     }

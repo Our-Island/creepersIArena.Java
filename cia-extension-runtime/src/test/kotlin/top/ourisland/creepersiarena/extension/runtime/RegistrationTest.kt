@@ -5,19 +5,17 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import top.ourisland.creepersiarena.extension.api.*
-import top.ourisland.creepersiarena.game.api.ContentId
-import top.ourisland.creepersiarena.game.api.GameEffect
-import top.ourisland.creepersiarena.game.api.GameModeId
-import top.ourisland.creepersiarena.game.api.Namespace
-import top.ourisland.creepersiarena.game.api.PlayerId
+import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.api.player.SessionData
 import top.ourisland.creepersiarena.game.api.player.SessionKey
 import top.ourisland.creepersiarena.game.runtime.player.PlayerLifecycleManager
 import top.ourisland.creepersiarena.kotlin.api.launchOnEnable
 import java.nio.file.Path
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -266,6 +264,42 @@ class RegistrationTest(@TempDir dataDirectory: Path) {
         )
         assertEquals(0, registry.revision)
         assertFalse(registry.reserved(owner))
+    }
+
+    @Test
+    fun cancellingBeforeStartPreventsWorkAndAllowsRepeatedCancellation() = runTest {
+        val provider = object : Provider() {
+            override fun onEnable(context: ExtensionContext) {
+                val cancelling = object : ExtensionContext by context {
+                    override fun task(task: ExtensionTask) {
+                        task.cancel()
+                        task.cancel()
+                        context.task(task)
+                    }
+                }
+                cancelling.launchOnEnable(Dispatchers.Unconfined) { events += "unexpected" }
+            }
+        }
+
+        registry.activate(provider.descriptor, provider)
+        registry.unload(owner)
+        assertEquals(listOf("disable", "release"), events)
+    }
+
+    @Test
+    fun coroutineFailureDuringStartRollsBackRegistration() = runTest {
+        val provider = object : Provider() {
+            override fun onEnable(context: ExtensionContext) {
+                context.launchOnEnable(Dispatchers.Unconfined) { error("start failed") }
+            }
+        }
+
+        val failure = assertThrows<CompletionException> {
+            registry.activate(provider.descriptor, provider)
+        }
+        assertEquals("start failed", failure.cause?.message)
+        assertFalse(registry.reserved(owner))
+        assertEquals(listOf("disable", "release"), events)
     }
 
     @Test

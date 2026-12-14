@@ -1,10 +1,10 @@
 # Dependencies and packaging
 
 Follow the [module table](module-boundaries.md). Use api for types in public signatures,
-implementation for private dependencies and compileOnly for the server-provided Paper API. Limit
-game-api to the JDK and Kotlin standard library. Game-runtime may also use coroutines-core and the
-SLF4J API. Keep Bukkit, Paper, plugin entry points and scheduler implementations out of both
-modules. Only paper-adapter may call platform schedulers directly.
+implementation for private dependencies and compileOnly for the server-provided Paper API. Limit the
+SDK main runtime classpath to the JDK and Kotlin standard library. Game-runtime may also use
+coroutines-core and the SLF4J API. Keep Bukkit, Paper, plugin entry points and scheduler
+implementations out of both modules. Only paper-adapter may call platform schedulers directly.
 
 Assemble dependencies explicitly in paper-plugin. Avoid cycles and DI containers. Extensions share
 host API, standard library and coroutine classes. Put Java processors, KSP and shared metadata tools

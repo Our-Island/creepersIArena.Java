@@ -23,7 +23,7 @@ cap. Record pulse latency, steps, backlog and subscriptions.
 
 ## Runtime and verification
 
-[ServerTickSource](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
+[ServerTickSource](../../cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
 supplies physical repetitions. The adapter returns a cancellable task. GameTickModule owns one
 LogicalClock across arena changes. Each logical second publishes 20 ticks and advances the damage
 attribution store. The pulse assigns those steps to the session observed at its start. One worker
@@ -37,11 +37,11 @@ SkillTickTask owns a separate accumulator and renders the hotbar once after a ba
 runs one service tick per step. MutationService passes the entire batch to the active effect and
 resets only on the existing effect reset paths. No domain borrows another domain's remainder.
 
-For Kotlin, use waitFor, waitUntil and pulses from cia-kotlin-api inside the owning coroutine.
-Periodic collection uses absolute deadlines. A slow collector receives intermediate ticks in order
-without an unbounded queue. Java subscriptions returned by every must be closed by their owner.
-Callbacks run during the pulse and must stay short.
+For Kotlin, use waitFor, waitUntil and pulses from the SDK Kotlin support artifact inside the owning
+coroutine. Periodic collection uses absolute deadlines. A slow collector receives intermediate ticks
+in order without an unbounded queue. Java subscriptions returned by every must be closed by their
+owner. Callbacks run during the pulse and must stay short.
 
-Run the game-runtime and kotlin-api tests for invalid scales, cap changes, retained backlog,
-overflow, cancellation, observer cleanup and delayed collection. The session tests cancel real clock
-waits on phase changes, participant departure and mode unload.
+Run the game-runtime tests, including ClockAdaptersTest, for invalid scales, cap changes, retained
+backlog, overflow, cancellation, observer cleanup and delayed collection. The session tests cancel
+real clock waits on phase changes, participant departure and mode unload.

@@ -42,30 +42,16 @@ subprojects {
 }
 
 val allowedProjects = mapOf(
-    "game-api" to emptySet(),
-    "game-runtime" to setOf("game-api"),
-    "paper-api" to setOf("game-api", "extension-api"),
-    "paper-adapter" to setOf("game-api", "game-runtime", "paper-api"),
-    "extension-api" to setOf("game-api"),
-    "extension-runtime" to setOf("extension-api", "game-api", "game-runtime"),
-    "kotlin-api" to setOf("extension-api", "game-api"),
-    "core" to setOf(
-        "game-api",
-        "paper-api",
-        "extension-api",
-        "game-runtime",
-        "paper-adapter",
-        "extension-runtime"
-    ),
-    "default-content" to setOf(
-        "extension-api",
-        "game-api",
-        "paper-api",
-        "kotlin-api"
-    ),
+    "sdk" to emptySet(),
+    "game-runtime" to setOf("sdk"),
+    "paper-api" to setOf("sdk"),
+    "paper-adapter" to setOf("sdk", "game-runtime", "paper-api"),
+    "extension-runtime" to setOf("sdk", "game-runtime"),
+    "core" to setOf("sdk", "paper-api", "game-runtime", "paper-adapter", "extension-runtime"),
+    "default-content" to setOf("sdk", "paper-api"),
     "paper-plugin" to setOf("core", "game-runtime", "paper-adapter", "extension-runtime"),
-    "example-extension-java" to setOf("extension-api"),
-    "example-extension-kotlin" to setOf("extension-api", "kotlin-api"),
+    "example-extension-java" to setOf("sdk"),
+    "example-extension-kotlin" to setOf("sdk"),
 )
 
 subprojects {
@@ -87,7 +73,7 @@ subprojects {
                 }.distinct()
             }
             val isolated = module in setOf(
-                "game-api", "game-runtime", "extension-api", "extension-runtime", "kotlin-api",
+                "sdk", "game-runtime", "extension-runtime",
                 "example-extension-java", "example-extension-kotlin"
             )
             val classpath = providers.provider {
@@ -105,12 +91,7 @@ subprojects {
                     val denied = buildList {
                         add("project :cia-paper-")
                         add("io.papermc.paper:")
-                        if (module in setOf(
-                                "game-api",
-                                "extension-api",
-                                "example-extension-java"
-                            )
-                        ) {
+                        if (module == "sdk" || module == "example-extension-java") {
                             add("org.jetbrains.kotlinx:kotlinx-coroutines")
                         }
                     }
@@ -127,7 +108,7 @@ subprojects {
                     "com/destroystokyo/paper/"
                 )
                 val denied = when (module) {
-                    "game-api", "game-runtime", "extension-api", "extension-runtime", "kotlin-api",
+                    "sdk", "game-runtime", "extension-runtime",
                     "example-extension-java", "example-extension-kotlin" -> platform
 
                     "core", "paper-plugin", "paper-api" -> schedulers

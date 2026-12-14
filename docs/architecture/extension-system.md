@@ -1,7 +1,7 @@
 # Extension API v2
 
 The Kotlin
-[SPI](../../cia-extension-api/src/main/kotlin/top/ourisland/creepersiarena/extension/api/Extension.kt)
+[SPI](../../cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/extension/api/Extension.kt)
 supports direct Java implementation. ICiaExtension is a public no-argument ServiceLoader provider.
 Its onLoad returns ExtensionDefinition, onEnable prepares content and onDisable cleans up while the
 context remains valid. Recompile providers for api-version 2. Production rejects incompatible
@@ -10,7 +10,7 @@ descriptors before instantiation.
 Use interfaces, UUID records, immutable collections, explicit nullability and CompletionStage in
 Java. Keep suspend, Continuation, Kotlin function types, value classes, Flow, channels and coroutine
 scopes out of the Java
-SPI. [Kotlin adapters](../../cia-kotlin-api/src/main/kotlin/top/ourisland/creepersiarena/kotlin/api/Adapters.kt)
+SPI. [Kotlin adapters](../../cia-sdk/src/kotlinSupport/kotlin/top/ourisland/creepersiarena/kotlin/api/Adapters.kt)
 wrap the same session. Callers close subscriptions. Extensions register resources through
 context.own. Domain state must remain independent of class loaders and host implementations.
 

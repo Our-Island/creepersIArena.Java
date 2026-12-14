@@ -14,12 +14,12 @@ abstract class BuiltinJob protected constructor(
 ) : IJob {
 
     val definition = JobDefinition(
-        id().key(),
+        id().key,
         skills
                 .map {
                     val skill = SkillMetadata.of(it)
-                    require(skill.job() == id()) { "Unexpected owner for ${skill.id()}" }
-                    SkillSlot(skill.id().key(), skill.slot())
+                    require(skill.job == id()) { "Unexpected owner for ${skill.id}" }
+                    SkillSlot(skill.id.key, skill.slot)
                 }
                 .sortedBy { it.slot },
         equipment.templates,

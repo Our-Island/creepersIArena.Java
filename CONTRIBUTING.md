@@ -21,13 +21,11 @@ corresponding tests under `src/test`.
 
 | Module                         | Responsibility                                                                           |
 |--------------------------------|------------------------------------------------------------------------------------------|
-| `cia-game-api`                 | Platform-independent identifiers, commands, transitions, effects, sessions and snapshots |
+| `cia-sdk`                      | Game contracts, extension SPI, optional Kotlin support and metadata processors           |
 | `cia-game-runtime`             | Session manager, ordered command processing, effect dispatch and lifecycle scopes        |
 | `cia-paper-api`                | Paper capabilities, content registration and platform events                           |
 | `cia-paper-adapter`            | Paper implementations of platform contracts                                              |
-| `cia-extension-api`            | JVM extension SPI, metadata, registration and service contracts                          |
 | `cia-extension-runtime`        | Descriptor parsing, isolated loading, registration ownership and unloading               |
-| `cia-kotlin-api`               | Coroutine and Flow adapters and immutable content builders                               |
 | `cia-core`                     | Infrastructure, services and the active plugin's game flow                               |
 | `cia-default-content`          | Built-in modes, jobs, skills and resources in a separately loaded extension              |
 | `cia-paper-plugin`             | Paper entrypoints, bootstrap, commands, host context and plugin assembly                 |
@@ -63,7 +61,7 @@ default-content-specific fields to core config models.
 
 Default-content helpers such as built-in item factories, built-in persistent-data keys, built-in
 combat helpers, and content-specific listeners should live in `cia-default-content`, not `cia-core`
-or `cia-extension-api`. Public API configuration types should be generic views only; mode-specific,
+or `cia-sdk`. Public API configuration types should be generic views only; mode-specific,
 arena-specific, or job-specific typed configuration belongs with the implementation that owns it.
 Core arena config should only describe generic arena identity, mode id, anchor/range, named spawn
 groups, and a raw settings view for mode-owned fields.
@@ -85,9 +83,9 @@ CIA extension jars use a `cia-extension.yml` descriptor at the jar root. Extensi
 generate that descriptor and the `ServiceLoader` provider file by annotating exactly one
 `ICiaExtension` implementation with
 `@CiaExtensionInfo`; handwritten descriptors should be avoided unless a test fixture intentionally
-needs one. The annotation and descriptor model live in
-`cia-extension-api/src/main/java/top/ourisland/creepersiarena/api/extension`, while descriptor
-reading and validation live in
+needs one. The SDK provides the annotation in `api.extension.annotation`
+and the descriptor in `extension.api`. Both compiler front ends live in `cia-sdk/src/processor`.
+The runtime reads descriptors in
 `cia-extension-runtime/src/main/java/top/ourisland/creepersiarena/core/extension/metadata`.
 Descriptor reading must not load classes or run extension lifecycle code.
 
@@ -96,7 +94,8 @@ loads the providers from `extensions/*.cia.jar`. Each extension has its own clas
 The Paper host supplies platform services and processes resource requests before enable.
 
 Follow the [Java example](cia-example-extension-java/build.gradle.kts) or the
-[Kotlin example](cia-example-extension-kotlin/build.gradle.kts). Both processors consume
+[Kotlin example](cia-example-extension-kotlin/build.gradle.kts). See the
+[SDK dependency guide](docs/architecture/module-boundaries.md#sdk-consumers). Both processors consume
 `cia.extension.version`. Each main JAR contains its generated descriptor and ServiceLoader entry.
 Test them separately because they share an ID and namespace. Run
 `./gradlew :cia-extension-runtime:test` to check the example JARs.
@@ -1192,7 +1191,7 @@ try {
 }
 ## Runtime and verification
 
-[ServerTickSource](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
+[ServerTickSource](cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
 ```
 
 Bad:

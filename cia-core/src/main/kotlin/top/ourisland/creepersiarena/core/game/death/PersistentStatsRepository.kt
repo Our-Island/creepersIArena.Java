@@ -67,7 +67,7 @@ class PersistentStatsRepository(private val database: JdbcDatabaseService) {
             it.setString(2, null)
             it.setString(3, death.victim.toString())
             it.setString(4, death.killer?.toString())
-            CiaKeySql.bind(it, 5, 6, death.cause.key())
+            CiaKeySql.bind(it, 5, 6, death.cause.key)
             it.setString(7, death.label.name)
             it.setString(8, death.world)
             it.setDouble(9, death.x)
@@ -84,7 +84,7 @@ class PersistentStatsRepository(private val database: JdbcDatabaseService) {
         val key = "player_uuid = ? AND mode_namespace = ? AND mode_path = ?"
         val exists = prepareStatement("SELECT player_uuid FROM $table WHERE $key").use {
             it.setString(1, player.toString())
-            CiaKeySql.bind(it, 2, 3, mode.key())
+            CiaKeySql.bind(it, 2, 3, mode.key)
             it.executeQuery().use { rows -> rows.next() }
         }
         if (!exists) {
@@ -106,7 +106,7 @@ class PersistentStatsRepository(private val database: JdbcDatabaseService) {
                 """.trimIndent()
             prepareStatement(insert).use {
                 it.setString(1, player.toString())
-                CiaKeySql.bind(it, 2, 3, mode.key())
+                CiaKeySql.bind(it, 2, 3, mode.key)
                 it.setLong(4, now)
                 it.executeUpdate()
             }
@@ -127,7 +127,7 @@ class PersistentStatsRepository(private val database: JdbcDatabaseService) {
             it.setLong(3, if (kill) 1 else 0)
             it.setLong(4, now)
             it.setString(5, player.toString())
-            CiaKeySql.bind(it, 6, 7, mode.key())
+            CiaKeySql.bind(it, 6, 7, mode.key)
             it.executeUpdate()
         }
     }

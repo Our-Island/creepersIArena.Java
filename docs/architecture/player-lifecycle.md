@@ -22,7 +22,7 @@ retest any differences caused by stale positions.
 
 ## Phase 7 implementation
 
-[PlayerRules](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/player/PlayerRules.kt)
+[PlayerRules](../../cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/game/api/player/PlayerRules.kt)
 defines platform-independent rules and roster views. The host supplies PlayerModes to extensions
 when a player effect dispatcher is installed. GameCoordinator serializes login, departure, reload,
 rotation and shutdown. Connection commands wait for mailbox admission. Public commands retain

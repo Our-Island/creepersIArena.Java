@@ -17,14 +17,16 @@ import org.bukkit.inventory.meta.trim.TrimMaterial
 import org.bukkit.inventory.meta.trim.TrimPattern
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.paper.api.AttributeUtils
-import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinItemFactory.armor
 
 /**
  * Central factory for the built-in jobs' display items, weapons and armor pieces.
  *
- * During the datapack-to-Paper migration, item creation became a repeated concern: every job needs translated-looking
- * names, hidden tooltip flags, modern attribute modifiers and sometimes armor trims or leather tint. This object keeps
- * those conventions in one place so job definitions can describe <em>what</em> an item should feel like without
+ * During the datapack-to-Paper migration, item creation became a repeated concern: every job needs
+ * translated-looking
+ * names, hidden tooltip flags, modern attribute modifiers and sometimes armor trims or leather
+ * tint. This object keeps
+ * those conventions in one place so job definitions can describe <em>what</em> an item should feel
+ * like without
  * re-implementing the Paper item-meta details each time.
  *
  * ## Scope
@@ -40,8 +42,10 @@ object BuiltinItemFactory {
     /**
      * Builds a built-in weapon item.
      *
-     * The returned item is marked unbreakable, receives hidden tooltip flags, and is given standard hand-slot attack
-     * damage / attack speed modifiers through modern key-based [AttributeModifier]s. Optional enchantments are applied
+     * The returned item is marked unbreakable, receives hidden tooltip flags, and is given standard
+     * hand-slot attack
+     * damage / attack speed modifiers through modern key-based [AttributeModifier]s. Optional
+     * enchantments are applied
      * afterwards.
      *
      * @param material weapon material
@@ -89,8 +93,10 @@ object BuiltinItemFactory {
     /**
      * Builds a simple hidden display item.
      *
-     * This helper is used for skill icons and other UI-facing items that do not require custom attribute modifiers. Name
-     * and lore are stored as plain-text [Component]s to match the rest of the Adventure-based codebase.
+     * This helper is used for skill icons and other UI-facing items that do not require custom
+     * attribute modifiers. Name
+     * and lore are stored as plain-text [Component]s to match the rest of the Adventure-based
+     * codebase.
      *
      * @param material item material
      * @param name plain-text display name
@@ -111,7 +117,8 @@ object BuiltinItemFactory {
     /**
      * Adds a single attribute modifier to [meta].
      *
-     * The helper is null-safe and silently returns when either [meta] or [attribute] is absent, which makes it suitable
+     * The helper is null-safe and silently returns when either [meta] or [attribute] is absent,
+     * which makes it suitable
      * for item templates that should gracefully degrade on older or feature-limited environments.
      *
      * @param meta item meta to mutate
@@ -146,7 +153,8 @@ object BuiltinItemFactory {
     /**
      * Applies all standard [ItemFlag] values to [meta].
      *
-     * Built-in items intentionally hide their raw NBT-style tooltip details so players mainly see the curated name/lore
+     * Built-in items intentionally hide their raw NBT-style tooltip details so players mainly see
+     * the curated name/lore
      * exposed by the plugin rather than Minecraft's default attribute lines.
      *
      * @param meta item meta to update; ignored when `null`
@@ -160,8 +168,10 @@ object BuiltinItemFactory {
     /**
      * Builds an armor piece with built-in presentation and optional gameplay modifiers.
      *
-     * The returned item is marked unbreakable, receives hidden tooltip flags, and may optionally include:
-     * - an [ArmorTrim] when both [trimMaterial] and [trimPattern] are present and the meta supports armor trims
+     * The returned item is marked unbreakable, receives hidden tooltip flags, and may optionally
+     * include:
+     * - an [ArmorTrim] when both [trimMaterial] and [trimPattern] are present and the meta supports
+     * armor trims
      * - a leather tint when [leatherColor] is present and the meta is [LeatherArmorMeta]
      * - arbitrary attribute modifiers described by [modifiers]
      * - enchantments described by [enchants]
@@ -238,7 +248,8 @@ object BuiltinItemFactory {
     /**
      * Returns the preferred built-in armor trim material for a team preview.
      *
-     * The mapping is purely a presentation convention used by the current project to visually distinguish teams in armor
+     * The mapping is purely a presentation convention used by the current project to visually
+     * distinguish teams in armor
      * templates and lobby previews.
      *
      * @param team 1-based team number, or `null`
@@ -256,7 +267,8 @@ object BuiltinItemFactory {
     /**
      * Picks a leather armor tint for the supplied team id.
      *
-     * The caller provides the actual palette values so jobs can define their own colour scheme while reusing the same
+     * The caller provides the actual palette values so jobs can define their own colour scheme
+     * while reusing the same
      * team-selection logic.
      *
      * @param team 1-based team number, or `null`
@@ -285,7 +297,7 @@ object BuiltinItemFactory {
         if (team == null) return 1
         val numbered = team.number().orElse(0)
         if (numbered > 0) return numbered
-        return when (team.value()) {
+        return when (team.value) {
             "red" -> 1
             "blue" -> 2
             else -> 1
@@ -306,7 +318,8 @@ object BuiltinItemFactory {
     /**
      * Immutable description of an attribute modifier that should be attached to an item.
      *
-     * The factory uses this tiny value object so job classes can declare armor modifiers as data and let [armor] apply
+     * The factory uses this tiny value object so job classes can declare armor modifiers as data
+     * and let [armor] apply
      * them in a consistent way.
      *
      * @property attribute target attribute

@@ -3,28 +3,53 @@
 Project names omit the cia- prefix. Packages start with top.ourisland.creepersiarena. Each row lists
 all permitted direct project dependencies. The host supplies the Kotlin standard library.
 
-| Project                  | Package and responsibilities                                                   | Allowed dependencies                                                               |
-|--------------------------|--------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| game-api                 | game.api — IDs, definitions, commands, state, clocks and snapshots             | None                                                                               |
-| game-runtime             | game.runtime — Sessions, actors, reducers, scopes and effects                  | game-api                                                                           |
-| paper-api                | paper.api — Paper contracts and owner-bound registration                       | game-api, extension-api                                                            |
-| paper-adapter            | paper.adapter — Paper and Folia schedulers, event bridges and effects          | game-api, game-runtime, paper-api                                                  |
-| extension-api            | extension.api — SPI, metadata, ownership and service contracts                 | game-api                                                                           |
-| extension-runtime        | extension.runtime — Discovery, class loading, transactions and unloading       | extension-api, game-api, game-runtime                                              |
-| kotlin-api               | kotlin.api and content.dsl — Coroutine adapters and immutable content builders | extension-api, game-api                                                            |
-| core                     | core — Configuration, persistence, economy, abilities, skills and game flow    | game-api, paper-api, extension-api, game-runtime, paper-adapter, extension-runtime |
-| default-content          | defaultcontent — Modes, jobs, skills, items and default resources              | game-api, paper-api, extension-api, kotlin-api                                     |
-| paper-plugin             | Bootstrap, commands, registration context and assembly                         | core, game-runtime, paper-adapter, extension-runtime                               |
-| example-extension-java   | Java ServiceLoader example using JSR-269.                                      | extension-api                                                                      |
-| example-extension-kotlin | Kotlin compilation example                                                     | extension-api, kotlin-api                                                          |
+| Project                  | Responsibilities                                          | Allowed main dependencies                                      |
+|--------------------------|-----------------------------------------------------------|----------------------------------------------------------------|
+| sdk                      | Game contracts and extension SPI                          | None                                                           |
+| game-runtime             | Sessions, reducers and effects                            | sdk                                                            |
+| paper-api                | Paper contracts and owner-bound registration              | sdk                                                            |
+| paper-adapter            | Platform schedulers, event bridges and effects            | sdk, game-runtime, paper-api                                   |
+| extension-runtime        | Discovery, loading, registration and unloading            | sdk, game-runtime                                              |
+| core                     | Configuration, persistence, economy, skills and game flow | sdk, paper-api, game-runtime, paper-adapter, extension-runtime |
+| default-content          | Modes, jobs, skills, items and resources                  | sdk, paper-api                                                 |
+| paper-plugin             | Bootstrap, commands, context and assembly                 | core, game-runtime, paper-adapter, extension-runtime           |
+| example-extension-java   | Java ServiceLoader example                                | sdk                                                            |
+| example-extension-kotlin | Kotlin DSL example                                        | sdk with Kotlin support                                        |
 
-Split cia-api into domain, platform and extension contracts without a forwarding module. Keep
-processors in build tooling. The Java and Kotlin examples replace the original example project.
+## SDK consumers
 
-Both v2 examples compile without Paper. Only the Kotlin example resolves coroutines. The processor
-artifact from paper-api contains JSR-269 and KSP providers, shared component validation and a YAML
-serializer. The Java example uses annotationProcessor. Default Content and the Kotlin example use
-ksp. The plugin JAR check rejects both processor service entries and the processor classes.
+Replace the former game and extension API dependencies with a single
+`compileOnly(project(":cia-sdk"))`. Public package names stay unchanged. In Kotlin source, use
+record properties such as `id.key`, `skill.slot` and `team.value`. Java keeps the corresponding
+methods. Providers that previously used the Kotlin API add the optional output as well.
+
+```kotlin
+compileOnly(project(path = ":cia-sdk", configuration = "kotlinSupportElements"))
+```
+
+The main JAR carries neither the DSL nor coroutine adapters. The Kotlin support JAR brings
+coroutines on the Kotlin compilation path. Both examples compile without Paper. The plugin assembles
+both outputs once and the extension class loader shares those classes.
+
+Select the SDK processor instead of the former Paper API processor. Include SDK main on the compiler
+path. For javac use the following dependencies.
+
+```kotlin
+annotationProcessor(project(":cia-sdk"))
+annotationProcessor(project(path = ":cia-sdk", configuration = "metadataProcessor"))
+```
+
+For Kotlin use the KSP plugin and the following dependencies.
+
+```kotlin
+ksp(project(":cia-sdk"))
+ksp(project(path = ":cia-sdk", configuration = "metadataProcessor"))
+```
+
+Both front ends use the same component validation, descriptor serializer and service writer. The
+compiler supplies the KSP API. The plugin excludes both processor service entries and all processor
+classes. The game runtime test source set exercises clock adapters against LogicalClock. The
+extension runtime tests consume Kotlin support and independent non-transitive example JARs.
 
 The adapter probe uses the Default Content mode classes, its identity and loadout helpers, the
 ModeScenario test fixture and Paper API test fixtures. Only the probe source set has these
@@ -32,7 +57,7 @@ dependencies. Neither the fixture nor the probe descriptor ships in the plugin.
 
 ## Production boundaries
 
-Domain values such as bounds, currency amounts, skill types and mutation policies live in game-api.
+Domain values such as bounds, currency amounts, skill types and mutation policies live in SDK main.
 The extension API adds registration ownership, descriptors, annotations, migration and wallet
 services. PaperContent supplies the owner, plugin, resource requests, component discovery and
 listeners to Paper extensions. The examples depend only on the platform-independent SPI and optional

@@ -4,9 +4,10 @@ plugins {
 }
 
 dependencies {
-    api(project(":cia-game-api"))
+    api(project(":cia-sdk"))
     compileOnlyApi(libs.slf4j.api)
     api(libs.kotlinx.coroutines.core)
+    testImplementation(project(path = ":cia-sdk", configuration = "kotlinSupportElements"))
     testImplementation(libs.slf4j.api)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit.jupiter)

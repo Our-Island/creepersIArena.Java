@@ -27,15 +27,15 @@ class SkillConfig private constructor(
             root?.getConfigurationSection(CiaConfigPaths.section(it))
         }
 
-    override fun cooldownSeconds(skillId: SkillId, def: Int): Int =
-        getInt(skillId, "cooldown-seconds", def)
+    override fun cooldownSeconds(skillId: SkillId, defaultValue: Int): Int =
+        getInt(skillId, "cooldown-seconds", defaultValue)
 
     override fun getInt(
         skillId: SkillId?,
         key: String?,
-        def: Int
+        defaultValue: Int
     ): Int {
-        val value = value(skillId, key) ?: return def
+        val value = value(skillId, key) ?: return defaultValue
         return when (value) {
             is Byte, is Short, is Int ->
                 (value as Number).toInt()
@@ -52,9 +52,9 @@ class SkillConfig private constructor(
     override fun getLong(
         skillId: SkillId?,
         key: String?,
-        def: Long
+        defaultValue: Long
     ): Long {
-        val value = value(skillId, key) ?: return def
+        val value = value(skillId, key) ?: return defaultValue
         return when (value) {
             is Byte, is Short, is Int, is Long ->
                 (value as Number).toLong()
@@ -67,9 +67,9 @@ class SkillConfig private constructor(
     override fun getDouble(
         skillId: SkillId?,
         key: String?,
-        def: Double
+        defaultValue: Double
     ): Double {
-        val value = value(skillId, key) ?: return def
+        val value = value(skillId, key) ?: return defaultValue
         val number = value as? Number
             ?: invalid(skillId, key, "number", value)
         return number.toDouble().takeIf(Double::isFinite)
@@ -79,9 +79,9 @@ class SkillConfig private constructor(
     override fun getBoolean(
         skillId: SkillId?,
         key: String?,
-        def: Boolean
+        defaultValue: Boolean
     ): Boolean {
-        val value = value(skillId, key) ?: return def
+        val value = value(skillId, key) ?: return defaultValue
         return value as? Boolean
             ?: invalid(skillId, key, "boolean", value)
     }

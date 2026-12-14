@@ -11,14 +11,8 @@ base {
 dependencies {
     compileOnly(project(":cia-paper-api"))
 
-    ksp(
-        project(
-            mapOf(
-                "path" to ":cia-paper-api",
-                "configuration" to "metadataProcessor"
-            )
-        )
-    )
+    ksp(project(":cia-sdk"))
+    ksp(project(path = ":cia-sdk", configuration = "metadataProcessor"))
 
     compileOnly(libs.paper.api)
 

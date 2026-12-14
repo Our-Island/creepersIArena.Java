@@ -1,6 +1,6 @@
 # Sessions and commands
 
-[GameModeDefinition](../../cia-game-api/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
+[GameModeDefinition](../../cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
 holds immutable configuration and a factory. Each call to createSession creates independent logic
 and state. Never reuse counters, participants, random sources, tasks or boss bars across sessions.
 GameSession exposes observation, snapshots and submission. Only

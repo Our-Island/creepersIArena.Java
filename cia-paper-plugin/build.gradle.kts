@@ -29,13 +29,11 @@ dependencies {
 }
 
 val bundledModulePaths = listOf(
-    ":cia-game-api",
+    ":cia-sdk",
     ":cia-game-runtime",
     ":cia-paper-api",
     ":cia-paper-adapter",
-    ":cia-extension-api",
     ":cia-extension-runtime",
-    ":cia-kotlin-api",
     ":cia-core"
 )
 val defaultContentExtensionJar = project(":cia-default-content").tasks.named<Jar>("jar")
@@ -54,6 +52,8 @@ tasks.jar {
         val module = project(modulePath)
         from(module.extensions.getByType<SourceSetContainer>().named("main").map { it.output })
     }
+    val sdk = project(":cia-sdk").extensions.getByType<SourceSetContainer>()
+    from(sdk.named("kotlinSupport").map { it.output })
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
@@ -137,6 +137,10 @@ val verifyPluginJar = tasks.register("verifyPluginJar") {
                 val line = descriptor.single { it.startsWith("$key:") }
                 jar.requireClass(line.substringAfter(':').trim().replace('.', '/'))
             }
+            jar.requireClass("${root}game/api/GameSession")
+            jar.requireClass("${root}extension/api/ICiaExtension")
+            jar.requireClass("${root}content/dsl/ContentBuilder")
+            jar.requireClass("${root}kotlin/api/ExtensionTasksKt")
             jar.requireClass("${root}game/runtime/GameSessionRuntime")
             jar.requireClass("${root}game/runtime/player/GameCoordinator")
             jar.requireClass("${root}extension/runtime/ExtensionRuntime")

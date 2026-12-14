@@ -91,7 +91,7 @@ object LangKeyResolver {
         }
 
         val localPath = skillPath.removePrefix(prefix).replace('/', '.')
-        return "cia.job.${translationSegment(jobId.key())}.skill.$localPath"
+        return "cia.job.${translationSegment(jobId.key)}.skill.$localPath"
     }
 
     /**
@@ -179,7 +179,7 @@ object LangKeyResolver {
      */
     @JvmStatic
     fun jobBase(jobId: JobId): String =
-        "cia.job.${translationSegment(jobId.key())}"
+        "cia.job.${translationSegment(jobId.key)}"
 
     /**
      * Resolves all translated lore lines for a job, using a default maximum of 20 lines.

@@ -5,8 +5,10 @@ plugins {
 }
 
 dependencies {
-    compileOnly(project(":cia-kotlin-api"))
-    ksp(project(mapOf("path" to ":cia-paper-api", "configuration" to "metadataProcessor")))
+    compileOnly(project(":cia-sdk"))
+    compileOnly(project(path = ":cia-sdk", configuration = "kotlinSupportElements"))
+    ksp(project(":cia-sdk"))
+    ksp(project(path = ":cia-sdk", configuration = "metadataProcessor"))
 }
 
 ksp {

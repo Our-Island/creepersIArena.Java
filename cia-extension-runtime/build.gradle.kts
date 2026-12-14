@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":cia-extension-api"))
+    api(project(":cia-sdk"))
     api(project(":cia-game-runtime"))
     api(libs.kotlinx.coroutines.core)
     compileOnlyApi(libs.slf4j.api)
@@ -23,7 +23,7 @@ val samples = configurations.create("extensionSamples") {
 dependencies {
     samples(project(":cia-example-extension-java"))
     samples(project(":cia-example-extension-kotlin"))
-    testImplementation(project(":cia-kotlin-api"))
+    testImplementation(project(path = ":cia-sdk", configuration = "kotlinSupportElements"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

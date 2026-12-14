@@ -78,9 +78,9 @@ class WalletService(
             amount?.positive() == true
         ) {
             requireNotNull(amount)
-            val id = amount.currencyId()
+            val id = requireNotNull(amount.currencyId)
             val current = it[id] ?: 0L
-            val requested = amount.amount()
+            val requested = amount.amount
             val next =
                 if (current > Long.MAX_VALUE - requested)
                     Long.MAX_VALUE
@@ -107,9 +107,9 @@ class WalletService(
             amount != null
         ) {
             requireNotNull(amount)
-            val id = amount.currencyId()
+            val id = requireNotNull(amount.currencyId)
             val current = it[id] ?: 0L
-            val next = amount.amount().coerceAtLeast(0)
+            val next = amount.amount.coerceAtLeast(0)
             listOf(
                 Change(
                     id,
@@ -135,13 +135,13 @@ class WalletService(
             requireNotNull(cost).amounts()
                     .filter { it.positive() }
                     .map { amount ->
-                        val id = amount.currencyId()
+                        val id = requireNotNull(amount.currencyId)
                         val current = remaining[id] ?: 0L
-                        val next = (current - amount.amount()).coerceAtLeast(0)
+                        val next = (current - amount.amount).coerceAtLeast(0)
                         remaining[id] = next
                         Change(
                             id,
-                            -amount.amount(),
+                            -amount.amount,
                             current,
                             next
                         )
@@ -252,9 +252,9 @@ class WalletService(
                 cost.amounts().forEach {
                     if (!it.positive())
                         return@forEach
-                    val current = balance(playerId, it.currencyId())
-                    if (current < it.amount())
-                        put(it.currencyId(), it.amount() - current)
+                    val id = requireNotNull(it.currencyId)
+                    val current = balance(playerId, id)
+                    if (current < it.amount) put(id, it.amount - current)
                 }
             }
         }
