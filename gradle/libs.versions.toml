@@ -35,7 +35,7 @@ paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 h2 = "com.h2database:h2:2.5.252"
 hikari = "com.zaxxer:HikariCP:7.1.0"
 mysql = "com.mysql:mysql-connector-j:26.10.0"
-postgresql = "org.postgresql:postgresql:42.7.8"
+postgresql = "org.postgresql:postgresql:42.7.14"
 slf4j-api = "org.slf4j:slf4j-api:2.0.20"
 sqlite = "org.xerial:sqlite-jdbc:3.55.0.0"
 
