@@ -5,30 +5,29 @@ import org.bukkit.entity.Player
 import top.ourisland.creepersiarena.api.game.mode.context.JoinSource
 import top.ourisland.creepersiarena.api.game.team.TeamId
 import top.ourisland.creepersiarena.api.job.JobId
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.CommandParsers.asPlayer
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
 import top.ourisland.creepersiarena.core.command.message.CommandUsage
 import top.ourisland.creepersiarena.core.command.service.LeaveService
-import top.ourisland.creepersiarena.core.command.service.request
+import top.ourisland.creepersiarena.core.command.service.PlayerRequests
 import top.ourisland.creepersiarena.core.job.JobManager
 import top.ourisland.creepersiarena.game.runtime.player.PlayerAction
 
-class PlayerGameHandlers(
+internal class PlayerGameHandlers(
     context: CommandHandlerContext,
+    private val leave: LeaveService,
+    private val jobs: JobManager,
+    private val requests: PlayerRequests,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
 
     fun join(sender: CommandSender) {
-        val playerOpt = asPlayer(sender)
-        if (playerOpt.isEmpty) return
-        val p = playerOpt.get()
+        val p = asPlayer(sender) ?: return
 
-        rt.request(
+        requests.request(
             p,
             PlayerAction.Join(JoinSource.HUB_REQUEST),
             {
@@ -45,20 +44,14 @@ class PlayerGameHandlers(
     }
 
     fun leave(sender: CommandSender) {
-        val playerOpt = asPlayer(sender)
-        if (playerOpt.isEmpty) return
-        val p = playerOpt.get()
+        val p = asPlayer(sender) ?: return
 
-        val leave = rt.requireService(LeaveService::class.java)
         leave.leave(p)
     }
 
     fun job(sender: CommandSender, jobId: JobId) {
-        val playerOpt = asPlayer(sender)
-        if (playerOpt.isEmpty) return
-        val player = playerOpt.get()
+        val player = asPlayer(sender) ?: return
 
-        val jobs = rt.requireService(JobManager::class.java)
         if (jobs.getJob(jobId) == null) {
             messenger.errorMini(sender, "Unknown job: ${messenger.id(jobId.asString())}")
             messenger.hint(sender, "Use /cia job and press Tab to see available jobs.")
@@ -70,7 +63,7 @@ class PlayerGameHandlers(
                 player,
                 "You can only choose a job in hub or respawn."
             )
-        rt.request(player, PlayerAction.SelectJob(jobId), { denied() }) { _, _, accepted ->
+        requests.request(player, PlayerAction.SelectJob(jobId), { denied() }) { _, _, accepted ->
             if (accepted)
                 messenger.successMini(player, "Job selected: ${messenger.id(jobId.asString())}")
             else denied()
@@ -82,7 +75,7 @@ class PlayerGameHandlers(
 
     fun jobOverview(sender: CommandSender) {
         if (sender !is Player) return listJobs(sender)
-        rt.request(
+        requests.request(
             sender,
             PlayerAction.RefreshKit,
             { listJobs(sender) }
@@ -94,8 +87,7 @@ class PlayerGameHandlers(
     }
 
     private fun listJobs(sender: CommandSender) {
-        val jobs = rt.getService(JobManager::class.java)
-        if (jobs == null || jobs.registeredJobs().isEmpty()) {
+        if (jobs.registeredJobs().isEmpty()) {
             messenger.warn(sender, "No jobs are registered.")
             return
         }
@@ -125,16 +117,14 @@ class PlayerGameHandlers(
     }
 
     fun team(sender: CommandSender, teamId: TeamId?) {
-        val playerOpt = asPlayer(sender)
-        if (playerOpt.isEmpty) return
-        val p = playerOpt.get()
+        val p = asPlayer(sender) ?: return
 
         fun denied() =
             messenger.warn(
                 p,
                 "The active mode does not allow team selection here."
             )
-        rt.request(p, PlayerAction.SelectTeam(teamId), { denied() }) { _, _, accepted ->
+        requests.request(p, PlayerAction.SelectTeam(teamId), { denied() }) { _, _, accepted ->
             if (!accepted) denied()
             else {
                 val team = teamId?.let { messenger.id(it.toString()) } ?: "<gold>random</gold>"

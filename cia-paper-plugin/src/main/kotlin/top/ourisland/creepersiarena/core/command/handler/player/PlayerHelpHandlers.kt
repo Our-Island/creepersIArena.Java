@@ -4,8 +4,9 @@ import org.bukkit.command.CommandSender
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandHelpRenderer
 
-class PlayerHelpHandlers(
+internal class PlayerHelpHandlers(
     context: CommandHandlerContext,
+
 ) {
 
     private val helpRenderer: CommandHelpRenderer = context.helpRenderer

@@ -1,7 +1,7 @@
 package top.ourisland.creepersiarena.core.extension.debug
 
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
-import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog
+import org.bukkit.plugin.Plugin
+import top.ourisland.creepersiarena.core.extension.discovery.ComponentCatalog
 import top.ourisland.creepersiarena.core.extension.loading.PaperExtensions
 import top.ourisland.creepersiarena.core.extension.loading.PaperRegistration
 import top.ourisland.creepersiarena.core.identity.RegisteredComponent
@@ -16,26 +16,29 @@ import java.nio.file.Path
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
-object ExtensionDiagnostics {
+internal class ExtensionDiagnostics(
+    private val plugin: Plugin,
+    private val manager: PaperExtensions,
+    private val catalog: ComponentCatalog,
+    private val jobs: JobManager,
+    private val skills: SkillRegistry,
+    private val runtime: ExtensionRuntime,
+) {
 
-    @JvmStatic
-    fun infoLines(rt: BootstrapRuntime, rawId: String): List<String> {
+    fun infoLines(rawId: String): List<String> {
         val id = try {
             ExtensionId(rawId)
         } catch (exception: IllegalArgumentException) {
             return listOf(exception.message ?: "Invalid extension id: $rawId")
         }
 
-        val manager = rt.requireService(PaperExtensions::class.java)
-
         val loaded = manager.registrations.find { it.source.descriptor.id == id }
-        if (loaded != null) return loadedInfoLines(rt, loaded)
+        if (loaded != null) return loadedInfoLines(loaded)
 
         return listOf("CIA extension not found: ${id.value}")
     }
 
     private fun loadedInfoLines(
-        rt: BootstrapRuntime,
         loaded: PaperRegistration
     ): List<String> {
         val descriptor = loaded.source.descriptor
@@ -66,7 +69,7 @@ object ExtensionDiagnostics {
         appendList(lines, "merged-yaml-resources", snapshot.mergedYamlResources)
         appendList(lines, "merged-properties-resources", snapshot.mergedPropertiesResources)
 
-        appendOwnerRuntimeView(rt, descriptor.id, lines)
+        appendOwnerRuntimeView(descriptor.id, lines)
         return lines
     }
 
@@ -79,16 +82,9 @@ object ExtensionDiagnostics {
     }
 
     private fun appendOwnerRuntimeView(
-        rt: BootstrapRuntime,
         extensionId: ExtensionId,
         lines: MutableList<String>
     ) {
-        val catalog = rt.getService(ComponentCatalog::class.java) ?: return
-
-        appendList(
-            lines,
-            "catalog-modules",
-            ownedIds(catalog.registeredModules(), extensionId) { it.toString() })
         appendList(
             lines,
             "catalog-jobs",
@@ -100,7 +96,7 @@ object ExtensionDiagnostics {
         appendList(
             lines,
             "catalog-modes",
-            rt.requireService(ExtensionRuntime::class.java).definition(extensionId)
+            runtime.definition(extensionId)
                     ?.modes.orEmpty().map { it.id().asString() },
         )
     }
@@ -120,9 +116,8 @@ object ExtensionDiagnostics {
                 .sorted()
                 .toList()
 
-    @JvmStatic
-    fun writeDump(rt: BootstrapRuntime): Path {
-        val target = rt.plugin
+    fun writeDump(): Path {
+        val target = plugin
                 .dataFolder
                 .toPath()
                 .resolve("extension-cache/extensions-dump.txt")
@@ -131,7 +126,7 @@ object ExtensionDiagnostics {
             Files.createDirectories(target.parent)
             Files.writeString(
                 target,
-                dumpLines(rt).joinToString(System.lineSeparator()) + System.lineSeparator(),
+                dumpLines().joinToString(System.lineSeparator()) + System.lineSeparator(),
                 StandardCharsets.UTF_8
             )
             return target
@@ -140,19 +135,16 @@ object ExtensionDiagnostics {
         }
     }
 
-    @JvmStatic
-    fun dumpLines(rt: BootstrapRuntime): List<String> {
+    fun dumpLines(): List<String> {
         val lines = ArrayList<String>()
 
         lines.add("# CreepersIArena extension dump")
         lines.add("generated-at=${DateTimeFormatter.ISO_INSTANT.format(Instant.now())}")
-        lines.add("plugin=${rt.plugin.name} version=${rt.plugin.pluginMeta.version}")
+        lines.add("plugin=${plugin.name} version=${plugin.pluginMeta.version}")
         lines.add("")
         lines.add("## Extensions")
-        lines.addAll(listLines(rt))
+        lines.addAll(listLines())
         lines.add("")
-
-        val manager = rt.requireService(PaperExtensions::class.java)
 
         manager.registrations
                 .sortedBy {
@@ -160,19 +152,17 @@ object ExtensionDiagnostics {
                 }
                 .forEach {
                     lines.add("## Extension ${it.source.descriptor.id.value}")
-                    lines.addAll(loadedInfoLines(rt, it))
+                    lines.addAll(loadedInfoLines(it))
                     lines.add("")
                 }
 
         lines.add("## Runtime registry owners")
-        appendRuntimeOwners(rt, lines)
+        appendRuntimeOwners(lines)
 
         return lines
     }
 
-    @JvmStatic
-    fun listLines(rt: BootstrapRuntime): List<String> {
-        val manager = rt.requireService(PaperExtensions::class.java)
+    fun listLines(): List<String> {
         val lines = ArrayList<String>()
 
         lines.add(
@@ -206,29 +196,13 @@ object ExtensionDiagnostics {
     }
 
     private fun appendRuntimeOwners(
-        rt: BootstrapRuntime,
         lines: MutableList<String>
     ) {
-        val catalog = rt.getService(ComponentCatalog::class.java)
-        if (catalog != null) {
-            appendGrouped(lines, "catalog.modules", catalog.registeredModules()) { it.toString() }
-            appendGrouped(lines, "catalog.jobs", catalog.registeredJobs()) { it.toString() }
-            appendGrouped(lines, "catalog.skills", catalog.registeredSkills()) { it.toString() }
-        }
-
-        val jobs = rt.getService(JobManager::class.java)
-        if (jobs != null) {
-            appendGrouped(lines, "runtime.jobs", jobs.registeredJobs()) { it.toString() }
-        }
-
-        val skills = rt.getService(SkillRegistry::class.java)
-        if (skills != null) {
-            appendGrouped(lines, "runtime.skills", skills.registeredSkills()) { it.toString() }
-        }
-
-        rt.getService(ExtensionRuntime::class.java)?.let { runtime ->
-            appendList(lines, "runtime.modes", sorted(runtime.playerModes.map { it.asString() }))
-        }
+        appendGrouped(lines, "catalog.jobs", catalog.registeredJobs()) { it.toString() }
+        appendGrouped(lines, "catalog.skills", catalog.registeredSkills()) { it.toString() }
+        appendGrouped(lines, "runtime.jobs", jobs.registeredJobs()) { it.toString() }
+        appendGrouped(lines, "runtime.skills", skills.registeredSkills()) { it.toString() }
+        appendList(lines, "runtime.modes", sorted(runtime.playerModes.map { it.asString() }))
     }
 
     private fun <K : Any, T : Any> appendGrouped(
@@ -241,10 +215,10 @@ object ExtensionDiagnostics {
 
         val grouped = LinkedHashMap<String, MutableList<String>>()
 
-        for (component in components) {
+        components.forEach { (owner, id) ->
             grouped
-                    .getOrPut(component.owner.extensionId().value) { ArrayList() }
-                    .add(keyFn(component.id))
+                    .getOrPut(owner.extensionId().value) { ArrayList() }
+                    .add(keyFn(id))
         }
 
         if (grouped.isEmpty()) {

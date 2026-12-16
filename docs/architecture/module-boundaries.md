@@ -3,17 +3,16 @@
 Project names omit the cia- prefix. Packages start with top.ourisland.creepersiarena. Each row lists
 all permitted direct project dependencies. The host supplies the Kotlin standard library.
 
-| Project                  | Responsibilities                                          | Allowed main dependencies              |
-|--------------------------|-----------------------------------------------------------|----------------------------------------|
-| sdk                      | Game contracts and extension SPI                          | None                                   |
-| runtime                  | Sessions, effects and extension hosting                   | sdk                                    |
-| paper-api                | Paper contracts and owner-bound registration              | sdk                                    |
-| paper-adapter            | Platform schedulers, event bridges and effects            | sdk, runtime, paper-api                |
-| core                     | Configuration, persistence, economy, skills and game flow | sdk, paper-api, runtime, paper-adapter |
-| default-content          | Modes, jobs, skills, items and resources                  | sdk, paper-api                         |
-| paper-plugin             | Bootstrap, commands, context and assembly                 | core, runtime, paper-adapter           |
-| example-extension-java   | Java ServiceLoader example                                | sdk                                    |
-| example-extension-kotlin | Kotlin DSL example                                        | sdk with Kotlin support                |
+| Project                  | Responsibilities                                        | Allowed main dependencies              |
+|--------------------------|---------------------------------------------------------|----------------------------------------|
+| sdk                      | Game contracts and extension SPI                        | None                                   |
+| runtime                  | Sessions, effects and extension hosting                 | sdk                                    |
+| paper-api                | Paper contracts and owner-bound registration            | sdk                                    |
+| paper-adapter            | Platform schedulers, event bridges and effects          | sdk, runtime, paper-api                |
+| default-content          | Modes, jobs, skills, items and resources                | sdk, paper-api                         |
+| paper-plugin             | Lifecycle, commands, gameplay, persistence and assembly | sdk, paper-api, runtime, paper-adapter |
+| example-extension-java   | Java ServiceLoader example                              | sdk                                    |
+| example-extension-kotlin | Kotlin DSL example                                      | sdk with Kotlin support                |
 
 ## SDK consumers
 
@@ -65,11 +64,13 @@ services. PaperContent supplies the owner, plugin, resource requests, component 
 listeners to Paper extensions. The examples depend only on the platform-independent SPI and optional
 Kotlin helpers.
 
-The plugin scans bootstrap modules, binds commands and supplies scoped services. Extension runtime
-handles dependency order, namespace claims, class loaders and rollback. The internal core.identity
-package stays under the host's caller and class loader checks. Feature services receive registry
-entries without importing bootstrap or command classes. The production plugin and the test probe
-have separate descriptors and classpaths.
+PluginBootstrap owns the [host lifecycle](host-lifecycle.md). Features constructs the gameplay
+services and passes typed dependencies to commands. Only external providers use class-keyed service
+resolution. DatabaseWorkers belongs to plugin persistence. The adapter schedules Paper operations
+and has no dependency on plugin storage. Extension runtime handles dependency order, namespace
+claims, class loaders and rollback. The internal core.identity package stays under the host's caller
+and class loader checks. Feature services receive registry entries without importing bootstrap or
+command classes. The production plugin and the test probe have separate descriptors and classpaths.
 
 ## Gameplay ownership
 

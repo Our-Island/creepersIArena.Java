@@ -3,57 +3,43 @@ package top.ourisland.creepersiarena.core.command.handler.admin
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import top.ourisland.creepersiarena.api.database.IDatabaseService
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
-import top.ourisland.creepersiarena.paper.api.PaperTasks
-import java.lang.ref.WeakReference
 
-class DatabaseAdminHandlers(
+internal class DatabaseAdminHandlers(
     context: CommandHandlerContext,
+    private val replies: AdminReplies,
+    private val database: IDatabaseService,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
 
     private fun repliesTo(sender: CommandSender): ((CommandSender) -> Unit) -> Unit {
-        val tasks = PaperTasks.of(rt.plugin)
-        if (sender !is Player) return { action -> tasks.global(0) { action(sender) } }
-
-        val id = sender.uniqueId
-        val connection = WeakReference(sender)
-
+        val deliver = replies.replyTo(sender)
         return { action ->
-            tasks.entity(id, 0) {
-                connection.get()?.takeIf { it.isOnline }?.let(action)
+            deliver {
+                if (sender !is Player || sender.isOnline) action(sender)
             }
         }
     }
 
-    fun databaseUnavailable(sender: CommandSender) {
-        messenger.error(sender, "Database service is not available.")
-    }
-
-    fun databaseTables(sender: CommandSender, database: IDatabaseService) {
+    fun tables(sender: CommandSender) {
         val reply = repliesTo(sender)
 
         database.read { connection ->
-            val names = ArrayList<String>()
-            val metadata = connection.metaData
-            val pattern = database.tablePrefix() + "%"
-            metadata.getTables(
+            val pattern = "${database.tablePrefix()}%"
+            connection.metaData.getTables(
                 null,
                 null,
                 pattern,
                 arrayOf("TABLE")
-            ).use {
-                while (it.next()) {
-                    names.add(it.getString("TABLE_NAME"))
+            ).use { rows ->
+                buildList {
+                    while (rows.next()) add(rows.getString("TABLE_NAME"))
+                    sort()
                 }
             }
-            names.sort()
-            names
         }.whenComplete { tables, error ->
             reply { recipient ->
                 if (error != null) {
@@ -71,7 +57,7 @@ class DatabaseAdminHandlers(
         }
     }
 
-    fun databaseStatus(sender: CommandSender, database: IDatabaseService) {
+    fun status(sender: CommandSender) {
         messenger.panel(
             sender,
             CommandPanel.builder("Database")
@@ -81,10 +67,10 @@ class DatabaseAdminHandlers(
                     .row("<gray>Connection:</gray> <yellow>checking...</yellow>")
                     .build()
         )
-        databasePing(sender, database)
+        ping(sender)
     }
 
-    fun databasePing(sender: CommandSender, database: IDatabaseService) {
+    fun ping(sender: CommandSender) {
         val reply = repliesTo(sender)
 
         database.read {

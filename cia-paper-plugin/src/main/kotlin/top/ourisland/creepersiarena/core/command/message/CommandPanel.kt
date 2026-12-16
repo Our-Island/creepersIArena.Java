@@ -2,45 +2,34 @@ package top.ourisland.creepersiarena.core.command.message
 
 import java.util.*
 
-/**
- * Small immutable MiniMessage panel model for command output.
- */
-class CommandPanel(
-    title: String?,
-    rows: List<String>?
-) {
+class CommandPanel(title: String?, rows: List<String>?) {
 
-    private val titleValue: String = if (title.isNullOrBlank()) "CreepersIArena" else title
-    private val rowsValue: List<String> = Collections.unmodifiableList(ArrayList(rows ?: emptyList()))
+    val title = title?.takeIf { it.isNotBlank() } ?: "CreepersIArena"
+    val rows: List<String> = Collections.unmodifiableList(rows.orEmpty().toList())
 
-    fun title(): String = titleValue
+    class Builder internal constructor(private val title: String?) {
 
-    fun rows(): List<String> = rowsValue
+        private val rows = mutableListOf<String>()
 
-    companion object {
+        fun rows(rows: List<String>?) =
+            apply {
+                rows?.forEach(::row)
+            }
 
-        @JvmStatic
-        fun builder(title: String?): Builder = Builder(title)
+        fun row(row: String?) =
+            apply {
+                rows += row.orEmpty()
+            }
+
+        fun build() =
+            CommandPanel(title, rows)
 
     }
 
-    class Builder internal constructor(
-        private val title: String?
-    ) {
+    companion object {
 
-        private val rows = ArrayList<String>()
-
-        fun rows(rows: List<String>?): Builder {
-            rows?.forEach(this::row)
-            return this
-        }
-
-        fun row(row: String?): Builder {
-            rows.add(row ?: "")
-            return this
-        }
-
-        fun build(): CommandPanel = CommandPanel(title, rows)
+        fun builder(title: String?) =
+            Builder(title)
 
     }
 

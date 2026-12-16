@@ -3,7 +3,6 @@ package top.ourisland.creepersiarena.core.command.service.config
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.ConfigurationSection
 import top.ourisland.creepersiarena.api.ability.IAbilityAdmin
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.config.ConfigWriteGuard
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
@@ -12,14 +11,17 @@ import top.ourisland.creepersiarena.core.command.message.CommandUsage
 import top.ourisland.creepersiarena.core.command.model.ConfigTarget
 import top.ourisland.creepersiarena.core.command.model.ConfigTarget.*
 import top.ourisland.creepersiarena.core.config.ConfigManager
+import top.ourisland.creepersiarena.core.config.Translations
 import top.ourisland.creepersiarena.core.game.regeneration.RegenerationService
-import top.ourisland.creepersiarena.core.utils.I18n
 
-class ConfigCommandService(
-    context: CommandHandlerContext
+internal class ConfigCommandService(
+    context: CommandHandlerContext,
+    private val config: ConfigManager,
+    private val translations: Translations,
+    private val abilityAdmin: IAbilityAdmin,
+    private val regeneration: RegenerationService,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
 
     fun config(
@@ -38,7 +40,7 @@ class ConfigCommandService(
         valueRaw: String,
         create: Boolean
     ) {
-        val cfg = rt.requireService(ConfigManager::class.java)
+        val cfg = this.config
         val normalizedNode = ConfigWriteGuard.normalizeNode(node)
 
         if (normalizedNode == null) {
@@ -105,17 +107,17 @@ class ConfigCommandService(
         messenger.panel(
             sender,
             CommandPanel.builder("Config Updated")
-                .row("<gray>File:</gray> ${messenger.id(target.fileName())}")
-                .row("<gray>Node:</gray> ${messenger.id(normalizedNode)}")
-                .row(
-                    "<gray>Previous:</gray> ${
-                        if (exists) configValue(oldValue) else "<dark_gray>missing</dark_gray>"
-                    }"
-                )
-                .row("<gray>Written:</gray> ${configValue(newValue)}")
-                .row("<gray>Current:</gray> ${configValue(currentValue)}")
-                .row("<gold>Run</gold> <click:suggest_command:'/ciaa config reload'><yellow>/ciaa config reload</yellow></click> <gold>to reload config objects.</gold>")
-                .build()
+                    .row("<gray>File:</gray> ${messenger.id(target.fileName())}")
+                    .row("<gray>Node:</gray> ${messenger.id(normalizedNode)}")
+                    .row(
+                        "<gray>Previous:</gray> ${
+                            if (exists) configValue(oldValue) else "<dark_gray>missing</dark_gray>"
+                        }"
+                    )
+                    .row("<gray>Written:</gray> ${configValue(newValue)}")
+                    .row("<gray>Current:</gray> ${configValue(currentValue)}")
+                    .row("<gold>Run</gold> <click:suggest_command:'/ciaa config reload'><yellow>/ciaa config reload</yellow></click> <gold>to reload config objects.</gold>")
+                    .build()
         )
     }
 
@@ -174,7 +176,7 @@ class ConfigCommandService(
         target: ConfigTarget,
         node: String
     ) {
-        val cfg = rt.requireService(ConfigManager::class.java)
+        val cfg = this.config
         val normalizedNode = ConfigWriteGuard.normalizeNode(node)
 
         if (normalizedNode == null) {
@@ -199,11 +201,11 @@ class ConfigCommandService(
         messenger.panel(
             sender,
             CommandPanel.builder("Config Value")
-                .row("<gray>File:</gray> ${messenger.id(target.fileName())}")
-                .row("<gray>Node:</gray> ${messenger.id(normalizedNode)}")
-                .row("<gray>Type:</gray> ${messenger.id(configType(value))}")
-                .row("<gray>Value:</gray> ${configValue(value)}")
-                .build()
+                    .row("<gray>File:</gray> ${messenger.id(target.fileName())}")
+                    .row("<gray>Node:</gray> ${messenger.id(normalizedNode)}")
+                    .row("<gray>Type:</gray> ${messenger.id(configType(value))}")
+                    .row("<gray>Value:</gray> ${configValue(value)}")
+                    .build()
         )
     }
 
@@ -220,7 +222,7 @@ class ConfigCommandService(
         sender: CommandSender,
         target: ConfigTarget
     ) {
-        val cfg = rt.requireService(ConfigManager::class.java)
+        val cfg = this.config
         val keys = configKeys(cfg, target)
 
         if (keys.isEmpty()) {
@@ -288,16 +290,14 @@ class ConfigCommandService(
     }
 
     fun configReload(sender: CommandSender) {
-        val cfg = rt.requireService(ConfigManager::class.java)
+        val cfg = this.config
 
         cfg.reloadAll()
-        I18n.reload()
+        translations.reload(config.globalConfig.lang)
 
-        val abilityAdmin = rt.getService(IAbilityAdmin::class.java)
-        abilityAdmin?.reload()
+        abilityAdmin.reload()
 
-        val regeneration = rt.getService(RegenerationService::class.java)
-        regeneration?.reloadConfig()
+        regeneration.reloadConfig()
 
         messenger.success(sender, "Configuration files reloaded.")
         messenger.hint(
@@ -310,38 +310,38 @@ class ConfigCommandService(
         messenger.panel(
             sender,
             CommandPanel.builder("Config Commands")
-                .row(
-                    CommandUsage(
-                        "/ciaa config get <config|arena|skill> <node>",
-                        "Read one config value."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/ciaa config list <config|arena|skill>",
-                        "List known config nodes."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/ciaa config set <config|arena|skill> <node> <value>",
-                        "Update an existing scalar/list node."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/ciaa config set <target> <node> --create <value>",
-                        "Create a missing node intentionally."
-                    ).toMiniRow()
-                )
-                .row(
-                    CommandUsage(
-                        "/ciaa config reload",
-                        "Reload config files and config-backed systems."
-                    ).toMiniRow()
-                )
-                .row("<yellow>Protection:</yellow> <gray>Object sections cannot be overwritten by this command.</gray>")
-                .build()
+                    .row(
+                        CommandUsage(
+                            "/ciaa config get <config|arena|skill> <node>",
+                            "Read one config value."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa config list <config|arena|skill>",
+                            "List known config nodes."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa config set <config|arena|skill> <node> <value>",
+                            "Update an existing scalar/list node."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa config set <target> <node> --create <value>",
+                            "Create a missing node intentionally."
+                        ).toMiniRow()
+                    )
+                    .row(
+                        CommandUsage(
+                            "/ciaa config reload",
+                            "Reload config files and config-backed systems."
+                        ).toMiniRow()
+                    )
+                    .row("<yellow>Protection:</yellow> <gray>Object sections cannot be overwritten by this command.</gray>")
+                    .build()
         )
     }
 

@@ -2,28 +2,23 @@ package top.ourisland.creepersiarena.core.command.handler.admin
 
 import org.bukkit.command.CommandSender
 import top.ourisland.creepersiarena.api.ability.AbilityId
-import top.ourisland.creepersiarena.api.ability.IAbilityAdmin
 import top.ourisland.creepersiarena.api.ability.IAbilityGate
 import top.ourisland.creepersiarena.core.ability.AbilityService
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.command.message.CommandPanel
 import top.ourisland.creepersiarena.core.command.message.CommandUsage
 
-class AbilityAdminHandlers(
+internal class AbilityAdminHandlers(
     context: CommandHandlerContext,
+    private val gate: IAbilityGate,
+    private val abilities: AbilityService,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
 
     fun abilityList(sender: CommandSender) {
-        val admin = rt.getService(IAbilityAdmin::class.java)
-        if (admin == null) {
-            messenger.error(sender, "Ability admin service is not available.")
-            return
-        }
+        val admin = abilities
 
         val ids = admin.abilityIds()
         if (ids.isEmpty()) {
@@ -49,11 +44,7 @@ class AbilityAdminHandlers(
     }
 
     fun abilityReload(sender: CommandSender) {
-        val admin = rt.getService(IAbilityAdmin::class.java)
-        if (admin == null) {
-            messenger.error(sender, "Ability admin service is not available.")
-            return
-        }
+        val admin = abilities
         admin.reload()
         messenger.success(
             sender,
@@ -62,11 +53,7 @@ class AbilityAdminHandlers(
     }
 
     fun enableAbility(sender: CommandSender, id: AbilityId) {
-        val admin = rt.getService(IAbilityAdmin::class.java)
-        if (admin == null) {
-            messenger.error(sender, "Ability admin service is not available.")
-            return
-        }
+        val admin = abilities
 
         admin.setAdminEnabled(id, true)
         messenger.successMini(
@@ -77,12 +64,11 @@ class AbilityAdminHandlers(
     }
 
     fun abilityInfo(sender: CommandSender, id: AbilityId) {
-        val admin = rt.requireService(IAbilityAdmin::class.java)
-        val gate = rt.getService(IAbilityGate::class.java)
+        val admin = abilities
         val view = admin.config(id)
-        val service = rt.getService(AbilityService::class.java)
-        val registered = service?.registeredAbility(id)
-        val effective = gate?.isEnabledForGame(id, "command") ?: admin.isEnabled(id, null)
+        val service = this.abilities
+        val registered = service.registeredAbility(id)
+        val effective = gate.isEnabledForGame(id, "command")
 
         messenger.panel(
             sender,
@@ -94,7 +80,7 @@ class AbilityAdminHandlers(
                                 if (registered == null) {
                                     "<dark_gray>n/a</dark_gray>"
                                 } else {
-                                    messenger.id(registered.owner().extensionId().value)
+                                    messenger.id(registered.owner.extensionId().value)
                                 }
                     )
                     .row("<gray>Config exists:</gray> ${messenger.yesNo(view.exists())}")
@@ -107,11 +93,7 @@ class AbilityAdminHandlers(
     }
 
     fun disableAbility(sender: CommandSender, id: AbilityId) {
-        val admin = rt.getService(IAbilityAdmin::class.java)
-        if (admin == null) {
-            messenger.error(sender, "Ability admin service is not available.")
-            return
-        }
+        val admin = abilities
 
         admin.setAdminEnabled(id, false)
         messenger.successMini(

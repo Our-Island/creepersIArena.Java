@@ -175,23 +175,32 @@ class ExtensionRuntime(
             unloadOne(owner)
         }
 
-    suspend fun close(beforeUnload: () -> Unit = {}) =
+    suspend fun close(beforeUnload: () -> Unit = {}) {
         lifecycle.withLock {
             closed = true
-            try {
+            var primary: Throwable? = null
+            suspend fun release(action: suspend () -> Unit) {
                 try {
-                    withTimeout(10.seconds) { coordinator.stopSessions() }
-                } finally {
-                    beforeUnload()
-                }
-            } finally {
-                try {
-                    unloadAll()
-                } finally {
-                    if (loaded.isEmpty()) connections.close()
+                    action()
+                } catch (error: Throwable) {
+                    val first = primary
+                    if (first == null) primary = error
+                    else if (first !== error) first.addSuppressed(error)
                 }
             }
+
+            release { withTimeout(10.seconds) { coordinator.stopSessions() } }
+            release { beforeUnload() }
+            release { unloadAll() }
+            release {
+                check(loaded.isEmpty()) {
+                    "Extensions still loaded: ${loaded.keys.joinToString { it.value }}"
+                }
+                connections.close()
+            }
+            primary?.let { throw it }
         }
+    }
 
     private suspend fun unloadAll() {
         var failure: Throwable? = null

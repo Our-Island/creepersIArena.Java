@@ -2,7 +2,8 @@
 
 The plugin has one production entry point. The Kotlin runtime exposes the same definitions,
 registration transactions and sessions to Java and Kotlin extensions. PluginBootstrap installs one
-GameCoordinator and GameSessionManager for the production roster and all mode definitions.
+GameCoordinator and GameSessionManager for the production roster and all mode definitions. See
+the [host lifecycle](host-lifecycle.md) for admission, reload and shutdown order.
 The [candidate parity report](feature-parity.md#phase-11-candidate) tracks release readiness.
 
 | Area       | Contracts                                                                                                                                             |
@@ -21,7 +22,7 @@ See [feature behavior and verification](feature-parity.md) for the service bound
 The original plan approved ADR-001 through ADR-007. Later proposals still need maintainer review.
 For each change, identify callers, explain the replacement and update examples and parity evidence.
 
-Build with JDK 25, Gradle 9.9.3, Kotlin 2.4.21 and coroutines 1.11.0.
+Build with JDK 25, Gradle 9.9.4, Kotlin 2.4.21 and coroutines 1.11.0.
 The [Java example](../../cia-example-extension-java)
 and [Kotlin example](../../cia-example-extension-kotlin) define equivalent skills and counter modes.
 Check initial state, accepted and unknown commands and previously published snapshots. Java callers

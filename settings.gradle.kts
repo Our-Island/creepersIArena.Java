@@ -5,7 +5,6 @@ include(
     "cia-runtime",
     "cia-paper-api",
     "cia-paper-adapter",
-    "cia-core",
     "cia-default-content",
     "cia-paper-plugin",
     "cia-example-extension-java",

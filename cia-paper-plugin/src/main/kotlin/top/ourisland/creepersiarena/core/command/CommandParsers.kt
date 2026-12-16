@@ -8,13 +8,13 @@ import java.util.*
 
 object CommandParsers {
 
-    @JvmStatic
     fun parseValue(s: String?): Any? {
         if (s == null) return null
 
         val v = s.trim()
 
-        if (v.equals("null", ignoreCase = true)) return null
+        if (v.equals("null", ignoreCase = true))
+            return null
 
         parseBoolean(v)?.let { return it }
         parseInt(v)?.let { return it }
@@ -30,7 +30,6 @@ object CommandParsers {
         return v
     }
 
-    @JvmStatic
     fun parseBoolean(s: String?): Boolean? {
         if (s == null) return null
 
@@ -41,25 +40,12 @@ object CommandParsers {
         }
     }
 
-    @JvmStatic
-    fun parseInt(s: String?): Int? {
-        return try {
-            s?.trim()?.toInt()
-        } catch (_: Throwable) {
-            null
-        }
-    }
+    fun parseInt(s: String?) =
+        s?.trim()?.toIntOrNull()
 
-    @JvmStatic
-    fun parseDouble(s: String?): Double? {
-        return try {
-            s?.trim()?.toDouble()
-        } catch (_: Throwable) {
-            null
-        }
-    }
+    fun parseDouble(s: String?) =
+        s?.trim()?.toDoubleOrNull()
 
-    @JvmStatic
     fun parseTeamId(token: String?): TeamId? {
         if (token == null) {
             throw IllegalArgumentException("Team id is required")
@@ -78,17 +64,10 @@ object CommandParsers {
         return TeamId.parse(value)
     }
 
-    @JvmStatic
-    fun asPlayer(sender: CommandSender): Optional<Player> {
-        return if (sender is Player) {
-            Optional.of(sender)
-        } else {
-            CommandMessenger.plain(
-                sender,
-                "You can only execute this command as a player!"
-            )
-            Optional.empty()
-        }
+    fun asPlayer(sender: CommandSender): Player? {
+        if (sender is Player) return sender
+        CommandMessenger.plain(sender, "You can only execute this command as a player!")
+        return null
     }
 
 }

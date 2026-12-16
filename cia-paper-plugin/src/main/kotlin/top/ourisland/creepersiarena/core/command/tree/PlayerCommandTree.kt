@@ -3,27 +3,40 @@ package top.ourisland.creepersiarena.core.command.tree
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
-import top.ourisland.creepersiarena.core.command.CiaCommandConstants
+import top.ourisland.creepersiarena.core.command.CommandAccess
 import top.ourisland.creepersiarena.core.command.argument.CiaArguments
-import top.ourisland.creepersiarena.core.command.handler.PlayerHandlers
 import top.ourisland.creepersiarena.core.command.permission.CiaPermissions
 import top.ourisland.creepersiarena.core.command.suggestion.CiaSuggestions
 import top.ourisland.creepersiarena.core.command.suggestion.RegistrySuggestions
 
+private val PLAYER_LANGUAGE_SUGGESTIONS = listOf(
+    "default",
+    "en_us",
+    "zh_cn"
+)
+private val PREFERENCE_BOOLEAN_SUGGESTIONS = listOf(
+    "on", "off",
+    "true", "false"
+)
+private val TEAM_SUGGESTIONS = listOf(
+    "random",
+    "1", "2", "3", "4",
+    "red", "blue", "green", "yellow",
+    "aqua", "cyan", "purple", "white", "black"
+)
+
 /**
  * Builds the /cia player command subtree.
  */
-class PlayerCommandTree(
-    private val rt: BootstrapRuntime,
-    private val player: PlayerHandlers,
+internal class PlayerCommandTree(
+    private val commands: CommandAccess,
 ) {
 
     fun build(literal: String): LiteralArgumentBuilder<CommandSourceStack> {
         val root = Commands.literal(literal)
-                .requires { rt.ready }
-                .executes { ctx ->
-                    player.help.help(CiaArguments.sender(ctx))
+                .requires { commands.ready() }
+                .executes {
+                    commands.current().player.help.help(CiaArguments.sender(it))
                     1
                 }
 
@@ -41,125 +54,119 @@ class PlayerCommandTree(
         return root
     }
 
-    private fun help(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("help")
-                .executes { ctx ->
-                    player.help.help(CiaArguments.sender(ctx))
+    private fun help(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("help")
+                .executes {
+                    commands.current().player.help.help(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun join(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("join")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_JOIN)
+    private fun join(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("join")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_JOIN)
                 }
-                .executes { ctx ->
-                    player.game.join(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.game.join(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun leave(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("leave")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_LEAVE)
+    private fun leave(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("leave")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_LEAVE)
                 }
-                .executes { ctx ->
-                    player.game.leave(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.game.leave(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun job(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("job")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_JOB)
+    private fun job(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("job")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_JOB)
                 }
                 .then(
                     CiaArguments.ciaKey("job_id")
                             .suggests { _, builder ->
-                                RegistrySuggestions.jobIds(rt, builder)
+                                RegistrySuggestions.jobIds(commands.current().jobs, builder)
                             }
-                            .executes { ctx ->
-                                player.game.job(
-                                    CiaArguments.sender(ctx),
-                                    CiaArguments.jobId(ctx, "job_id")
+                            .executes {
+                                commands.current().player.game.job(
+                                    CiaArguments.sender(it),
+                                    CiaArguments.jobId(it, "job_id")
                                 )
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.game.jobOverview(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.game.jobOverview(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun team(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("team")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_TEAM)
+    private fun team(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("team")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_TEAM)
                 }
                 .then(
                     CiaArguments.word("team")
                             .suggests { _, builder ->
                                 CiaSuggestions.staticValues(
                                     builder,
-                                    CiaCommandConstants.TEAM_SUGGESTIONS
+                                    TEAM_SUGGESTIONS
                                 )
                             }
-                            .executes { ctx ->
+                            .executes {
                                 try {
-                                    player.game.team(
-                                        CiaArguments.sender(ctx),
-                                        CiaArguments.teamId(ctx, "team")
+                                    commands.current().player.game.team(
+                                        CiaArguments.sender(it),
+                                        CiaArguments.teamId(it, "team")
                                     )
                                 } catch (_: IllegalArgumentException) {
-                                    player.game.invalidTeam(
-                                        CiaArguments.sender(ctx),
-                                        ctx.getArgument("team", String::class.java),
+                                    commands.current().player.game.invalidTeam(
+                                        CiaArguments.sender(it),
+                                        it.getArgument("team", String::class.java),
                                     )
                                 }
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.game.teamUsage(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.game.teamUsage(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun language(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("language")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_LANGUAGE)
+    private fun language(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("language")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_LANGUAGE)
                 }
                 .then(
                     CiaArguments.word("language")
                             .suggests { _, builder ->
                                 CiaSuggestions.staticValues(
                                     builder,
-                                    CiaCommandConstants.PLAYER_LANGUAGE_SUGGESTIONS
+                                    PLAYER_LANGUAGE_SUGGESTIONS
                                 )
                             }
-                            .executes { ctx ->
-                                player.preference.language(
-                                    CiaArguments.sender(ctx),
-                                    ctx.getArgument("language", String::class.java),
+                            .executes {
+                                commands.current().player.preference.language(
+                                    CiaArguments.sender(it),
+                                    it.getArgument("language", String::class.java),
                                 )
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.preference.languageUsage(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.preference.languageUsage(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun pref(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("pref")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_PREFERENCE)
+    private fun pref(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("pref")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_PREFERENCE)
                 }
                 .then(
                     Commands.literal("language")
@@ -168,19 +175,21 @@ class PlayerCommandTree(
                                         .suggests { _, builder ->
                                             CiaSuggestions.staticValues(
                                                 builder,
-                                                CiaCommandConstants.PLAYER_LANGUAGE_SUGGESTIONS
+                                                PLAYER_LANGUAGE_SUGGESTIONS
                                             )
                                         }
-                                        .executes { ctx ->
-                                            player.preference.preferenceLanguage(
-                                                CiaArguments.sender(ctx),
-                                                ctx.getArgument("language", String::class.java),
+                                        .executes {
+                                            commands.current().player.preference.preferenceLanguage(
+                                                CiaArguments.sender(it),
+                                                it.getArgument("language", String::class.java),
                                             )
                                             1
                                         },
                             )
-                            .executes { ctx ->
-                                player.preference.preferenceLanguageUsage(CiaArguments.sender(ctx))
+                            .executes {
+                                commands.current().player.preference.preferenceLanguageUsage(
+                                    CiaArguments.sender(it)
+                                )
                                 1
                             },
                 )
@@ -191,19 +200,23 @@ class PlayerCommandTree(
                                         .suggests { _, builder ->
                                             CiaSuggestions.staticValues(
                                                 builder,
-                                                CiaCommandConstants.PREFERENCE_BOOLEAN_SUGGESTIONS
+                                                PREFERENCE_BOOLEAN_SUGGESTIONS
                                             )
                                         }
-                                        .executes { ctx ->
-                                            player.preference.preferenceParticles(
-                                                CiaArguments.sender(ctx),
-                                                ctx.getArgument("enabled", String::class.java),
+                                        .executes {
+                                            commands.current().player.preference.preferenceParticles(
+                                                CiaArguments.sender(it),
+                                                it.getArgument("enabled", String::class.java),
                                             )
                                             1
                                         },
                             )
-                            .executes { ctx ->
-                                player.preference.preferenceUsage(CiaArguments.sender(ctx))
+                            .executes {
+                                commands.current().player.preference.preferenceUsage(
+                                    CiaArguments.sender(
+                                        it
+                                    )
+                                )
                                 1
                             },
                 )
@@ -214,92 +227,104 @@ class PlayerCommandTree(
                                         .suggests { _, builder ->
                                             CiaSuggestions.staticValues(
                                                 builder,
-                                                CiaCommandConstants.PREFERENCE_BOOLEAN_SUGGESTIONS
+                                                PREFERENCE_BOOLEAN_SUGGESTIONS
                                             )
                                         }
-                                        .executes { ctx ->
-                                            player.preference.preferenceScoreboard(
-                                                CiaArguments.sender(ctx),
-                                                ctx.getArgument("enabled", String::class.java),
+                                        .executes {
+                                            commands.current().player.preference.preferenceScoreboard(
+                                                CiaArguments.sender(it),
+                                                it.getArgument("enabled", String::class.java),
                                             )
                                             1
                                         },
                             )
-                            .executes { ctx ->
-                                player.preference.preferenceUsage(CiaArguments.sender(ctx))
+                            .executes {
+                                commands.current().player.preference.preferenceUsage(
+                                    CiaArguments.sender(
+                                        it
+                                    )
+                                )
                                 1
                             },
                 )
                 .then(
                     Commands.literal("reset")
-                            .executes { ctx ->
-                                player.preference.preferenceReset(CiaArguments.sender(ctx))
+                            .executes {
+                                commands.current().player.preference.preferenceReset(
+                                    CiaArguments.sender(
+                                        it
+                                    )
+                                )
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.preference.preference(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.preference.preference(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun balance(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("balance")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_BALANCE)
+    private fun balance(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("balance")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_BALANCE)
                 }
                 .then(
                     CiaArguments.ciaKey("currency")
                             .suggests { _, builder ->
-                                RegistrySuggestions.currencyIds(rt, builder)
+                                RegistrySuggestions.currencyIds(
+                                    commands.current().currencies,
+                                    builder
+                                )
                             }
-                            .executes { ctx ->
-                                player.economy.balance(
-                                    CiaArguments.sender(ctx),
-                                    CiaArguments.currencyId(ctx, "currency")
+                            .executes {
+                                commands.current().player.economy.balance(
+                                    CiaArguments.sender(it),
+                                    CiaArguments.currencyId(it, "currency")
                                 )
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.economy.balance(CiaArguments.sender(ctx), null)
+                .executes {
+                    commands.current().player.economy.balance(CiaArguments.sender(it), null)
                     1
                 }
-    }
 
-    private fun store(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("store")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_STORE)
+    private fun store(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("store")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_STORE)
                 }
                 .then(
                     CiaArguments.ciaKey("store_id")
                             .suggests { _, builder ->
-                                RegistrySuggestions.storeIds(rt, builder)
+                                RegistrySuggestions.storeIds(commands.current().stores, builder)
                             }
-                            .executes { ctx ->
-                                player.store.store(
-                                    CiaArguments.sender(ctx),
-                                    CiaArguments.storeId(ctx, "store_id")
+                            .executes {
+                                commands.current().player.store.store(
+                                    CiaArguments.sender(it),
+                                    CiaArguments.storeId(it, "store_id")
                                 )
                                 1
                             },
                 )
-                .executes { ctx ->
-                    player.store.defaultStore(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.store.defaultStore(CiaArguments.sender(it))
                     1
                 }
-    }
 
-    private fun particles(): LiteralArgumentBuilder<CommandSourceStack> {
-        return Commands.literal("particles")
-                .requires { source ->
-                    CiaArguments.hasPermission(source, CiaPermissions.COMMAND_PARTICLES)
+    private fun particles(): LiteralArgumentBuilder<CommandSourceStack> =
+        Commands.literal("particles")
+                .requires {
+                    CiaArguments.hasPermission(it, CiaPermissions.COMMAND_PARTICLES)
                 }
                 .then(
                     Commands.literal("off")
-                            .executes { ctx ->
-                                player.cosmetic.disableParticles(CiaArguments.sender(ctx))
+                            .executes {
+                                commands.current().player.cosmetic.disableParticles(
+                                    CiaArguments.sender(
+                                        it
+                                    )
+                                )
                                 1
                             },
                 )
@@ -308,21 +333,23 @@ class PlayerCommandTree(
                             .then(
                                 CiaArguments.ciaKey("cosmetic_id")
                                         .suggests { _, builder ->
-                                            RegistrySuggestions.cosmeticIds(rt, builder)
+                                            RegistrySuggestions.cosmeticIds(
+                                                commands.current().cosmetics,
+                                                builder
+                                            )
                                         }
-                                        .executes { ctx ->
-                                            player.cosmetic.selectParticle(
-                                                CiaArguments.sender(ctx),
-                                                CiaArguments.cosmeticId(ctx, "cosmetic_id"),
+                                        .executes {
+                                            commands.current().player.cosmetic.selectParticle(
+                                                CiaArguments.sender(it),
+                                                CiaArguments.cosmeticId(it, "cosmetic_id"),
                                             )
                                             1
                                         },
                             ),
                 )
-                .executes { ctx ->
-                    player.store.openParticleStore(CiaArguments.sender(ctx))
+                .executes {
+                    commands.current().player.store.openParticleStore(CiaArguments.sender(it))
                     1
                 }
-    }
 
 }

@@ -1,19 +1,21 @@
 package top.ourisland.creepersiarena.core.command.handler.admin
 
 import org.bukkit.command.CommandSender
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
-import top.ourisland.creepersiarena.core.command.AdminRuntimeState
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandHelpRenderer
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.config.ConfigManager
-import top.ourisland.creepersiarena.core.utils.I18n
+import top.ourisland.creepersiarena.core.config.Translations
+import java.util.concurrent.CompletionStage
 
-class AdminSystemHandlers(
+internal class AdminSystemHandlers(
     context: CommandHandlerContext,
+    private val config: ConfigManager,
+    private val translations: Translations,
+    private val replies: AdminReplies,
+    private val reload: () -> CompletionStage<Unit>,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
     private val helpRenderer: CommandHelpRenderer = context.helpRenderer
 
@@ -22,7 +24,7 @@ class AdminSystemHandlers(
     }
 
     fun language(sender: CommandSender, lang: String) {
-        val cfg = rt.requireService(ConfigManager::class.java)
+        val cfg = this.config
         val trimmed = lang.trim()
 
         val ok = cfg.setGlobalNode("lang", trimmed)
@@ -32,7 +34,7 @@ class AdminSystemHandlers(
         }
 
         cfg.reloadAll()
-        I18n.reload()
+        translations.reload(config.globalConfig.lang)
 
         messenger.successMini(sender, "Default language set to: ${messenger.id(trimmed)}")
     }
@@ -42,10 +44,8 @@ class AdminSystemHandlers(
     }
 
     fun reload(sender: CommandSender) {
-        val st = rt.requireService(AdminRuntimeState::class.java)
-        val reply = rt.replyTo(sender)
-        rt.reloadPlugin().whenComplete { _, failure ->
-            if (failure == null) st.reset()
+        val reply = replies.replyTo(sender)
+        reload().whenComplete { _, failure ->
             reply {
                 if (failure == null) messenger.success(sender, "Reloaded plugin runtime state.")
                 else messenger.error(sender, failure.message ?: "Plugin reload failed.")

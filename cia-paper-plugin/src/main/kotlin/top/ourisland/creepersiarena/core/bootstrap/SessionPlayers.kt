@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.core.bootstrap
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.entity.Player
+import org.slf4j.Logger
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.game.death.DeathResolutionService
 import top.ourisland.creepersiarena.core.game.lobby.LobbyService
@@ -27,12 +28,16 @@ import kotlinx.coroutines.future.await
 import top.ourisland.creepersiarena.api.game.death.DeathResult as ResolvedDeath
 
 internal class SessionPlayers(
-    private val rt: BootstrapRuntime,
+    private val extensions: ExtensionRuntime,
+    private val log: Logger,
+    private val lobby: LobbyService,
+    private val kits: LobbyItemService,
+    private val preferences: JobPreferences,
+    private val deaths: DeathResolutionService,
     scheduler: PaperScheduler,
     private val connections: PlayerLifecycleManager,
 ) : PlayerView {
 
-    private val extensions get() = rt.requireService(ExtensionRuntime::class.java)
     private val effects = PaperEffects(scheduler)
     private val messenger = CommandMessenger()
 
@@ -49,10 +54,9 @@ internal class SessionPlayers(
         var transfer: CompletableFuture<Boolean>? = null
         val status = effects.player(connection.player.value) { player ->
             if (!connections.current(connection) || !player.isOnline) return@player
-            val lobby = rt.requireService(LobbyService::class.java)
             player.gameMode = GameMode.ADVENTURE
             transfer = player.teleportAsync(lobby.lobbyAnchor("hub"))
-            rt.requireService(LobbyItemService::class.java)
+            kits
                     .applyHubKit(
                         player,
                         arrival.selection,
@@ -66,9 +70,9 @@ internal class SessionPlayers(
         transfer?.handle { success, failure ->
             if (!connections.current(connection)) return@handle
             if (failure != null)
-                rt.log.error("Hub teleport failed for {}", connection.player, failure)
+                log.error("Hub teleport failed for {}", connection.player, failure)
             else if (success == false)
-                rt.log.warn("Hub teleport declined for {}", connection.player)
+                log.warn("Hub teleport declined for {}", connection.player)
         }?.await()
     }
 
@@ -78,7 +82,6 @@ internal class SessionPlayers(
         roster: RosterSnapshot<*>,
         kit: Kit
     ) {
-        val kits = rt.requireService(LobbyItemService::class.java)
         val reason = when (kit) {
             Kit.READY -> Reason.READY
             Kit.ATTACHED_HUB -> Reason.ATTACHED_HUB
@@ -104,8 +107,11 @@ internal class SessionPlayers(
                 if (kit == Kit.OBSERVED_DEATH) ObservedRespawnEvent(player).callEvent()
             }
 
-            Kit.SELECTION -> kits.applyJobSelectionKit(player, selection)
-            Kit.READY -> Unit
+            Kit.SELECTION ->
+                kits.applyJobSelectionKit(player, selection)
+
+            Kit.READY ->
+                Unit
         }
         extensions.publish(update)
     }
@@ -120,11 +126,11 @@ internal class SessionPlayers(
     }
 
     override fun saveJob(player: Player, job: Presentation.SaveJob) {
-        rt.requireService(JobPreferences::class.java).save(player, job.job)
+        preferences.save(player, job.job)
     }
 
     override fun insideEntrance(player: Player) =
-        rt.requireService(LobbyService::class.java)
+        lobby
                 .entryZone("hub")
                 ?.contains(player.location) == true
 
@@ -156,7 +162,7 @@ internal class SessionPlayers(
                 effect.label,
             )
             val audience = participants.keys.mapTo(mutableSetOf()) { it.value }
-            rt.requireService(DeathResolutionService::class.java)
+            deaths
                     .finish(result, session.context.mode, audience)
         }
         check(status == TaskResult.COMPLETED || status == TaskResult.RETIRED) {

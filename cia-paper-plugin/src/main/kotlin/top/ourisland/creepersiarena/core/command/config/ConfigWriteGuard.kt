@@ -7,20 +7,21 @@ import top.ourisland.creepersiarena.core.command.CommandParsers
  * Validates and coerces values accepted by {@code /ciaa config set}.
  *
  * The command handler owns I/O and player feedback. This class deliberately contains only
- * deterministic validation and conversion rules so the destructive parts of config editing can be exercised without a
+ * deterministic validation and conversion rules so the destructive parts of config editing can be
+ * exercised without a
  * running Paper server or a database.
  */
 object ConfigWriteGuard {
 
     /**
-     * Rejects writes that could accidentally create an unintended node or replace an object section.
+     * Rejects writes that could accidentally create an unintended node or replace an object
+     * section.
      *
      * @param node normalized config path
      * @param exists whether the path already exists
      * @param section whether the existing path represents a configuration section/object
      * @param create whether the caller explicitly opted in to creating a missing node
      */
-    @JvmStatic
     fun validateWrite(
         node: String?,
         exists: Boolean,
@@ -41,7 +42,6 @@ object ConfigWriteGuard {
     /**
      * Returns a trimmed config path, or {@code null} when no usable path was supplied.
      */
-    @JvmStatic
     fun normalizeNode(node: String?): String? {
         val normalized = node?.trim() ?: return null
         return normalized.ifBlank { null }
@@ -50,40 +50,43 @@ object ConfigWriteGuard {
     /**
      * Converts a raw command argument while preserving the existing node's scalar/list type.
      */
-    @JvmStatic
     fun coerceValue(
         oldValue: Any?,
         raw: String?,
-    ): Any? = when (oldValue) {
-        is ConfigurationSection -> throw IllegalArgumentException("Object config sections cannot be overwritten.")
-        is Boolean -> {
-            val parsed = CommandParsers.parseBoolean(raw)
-            parsed ?: throw IllegalArgumentException("Expected a boolean value: true/false.")
+    ): Any? =
+        when (oldValue) {
+            is ConfigurationSection ->
+                throw IllegalArgumentException("Object config sections cannot be overwritten.")
+
+            is Boolean -> {
+                val parsed = CommandParsers.parseBoolean(raw)
+                parsed ?: throw IllegalArgumentException("Expected a boolean value: true/false.")
+            }
+
+            is Int -> {
+                val parsed = CommandParsers.parseInt(raw)
+                parsed ?: throw IllegalArgumentException("Expected an integer value.")
+            }
+
+            is Long -> try {
+                raw?.trim()?.toLong() ?: throw NumberFormatException()
+            } catch (_: Throwable) {
+                throw IllegalArgumentException("Expected a long integer value.")
+            }
+
+            is Float -> parseRequiredDouble(raw).toFloat()
+            is Double -> parseRequiredDouble(raw)
+            is List<*> -> parseListValue(raw)
+            is String -> parseStringValue(raw)
+            else -> CommandParsers.parseValue(raw)
         }
 
-        is Int -> {
-            val parsed = CommandParsers.parseInt(raw)
-            parsed ?: throw IllegalArgumentException("Expected an integer value.")
-        }
-
-        is Long -> try {
-            raw?.trim()?.toLong() ?: throw NumberFormatException()
+    private fun parseRequiredDouble(raw: String?): Double =
+        try {
+            raw?.trim()?.toDouble() ?: throw NumberFormatException()
         } catch (_: Throwable) {
-            throw IllegalArgumentException("Expected a long integer value.")
+            throw IllegalArgumentException("Expected a decimal value.")
         }
-
-        is Float -> parseRequiredDouble(raw).toFloat()
-        is Double -> parseRequiredDouble(raw)
-        is List<*> -> parseListValue(raw)
-        is String -> parseStringValue(raw)
-        else -> CommandParsers.parseValue(raw)
-    }
-
-    private fun parseRequiredDouble(raw: String?): Double = try {
-        raw?.trim()?.toDouble() ?: throw NumberFormatException()
-    } catch (_: Throwable) {
-        throw IllegalArgumentException("Expected a decimal value.")
-    }
 
     private fun parseListValue(raw: String?): List<Any?> {
         val trimmed = raw?.trim().orEmpty()
@@ -95,7 +98,7 @@ object ConfigWriteGuard {
         if (inner.isEmpty()) return emptyList()
 
         return inner.split(",")
-            .mapTo(ArrayList()) { part -> CommandParsers.parseValue(part.trim()) }
+                .mapTo(ArrayList()) { part -> CommandParsers.parseValue(part.trim()) }
     }
 
     private fun parseStringValue(raw: String?): Any {

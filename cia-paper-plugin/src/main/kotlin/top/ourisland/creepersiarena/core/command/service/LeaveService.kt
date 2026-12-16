@@ -1,12 +1,11 @@
 package top.ourisland.creepersiarena.core.command.service
 
 import org.bukkit.entity.Player
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.game.api.PlayerState
 import top.ourisland.creepersiarena.game.runtime.player.PlayerAction
 
-class LeaveService(private val rt: BootstrapRuntime) {
+internal class LeaveService(private val requests: PlayerRequests) {
 
     private val messenger = CommandMessenger()
 
@@ -17,7 +16,7 @@ class LeaveService(private val rt: BootstrapRuntime) {
                 p,
                 "You are not in a CreepersIArena session."
             )
-        rt.request(
+        requests.request(
             p,
             PlayerAction.Leave,
             { missing() }

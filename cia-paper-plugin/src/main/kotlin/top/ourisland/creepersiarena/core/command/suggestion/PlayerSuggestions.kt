@@ -11,11 +11,10 @@ import java.util.concurrent.CompletableFuture
  */
 object PlayerSuggestions {
 
-    @JvmStatic
     fun onlinePlayers(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
         val names = Bukkit.getOnlinePlayers()
-            .map(Player::getName)
-            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+                .map(Player::getName)
+                .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, names)
     }
 

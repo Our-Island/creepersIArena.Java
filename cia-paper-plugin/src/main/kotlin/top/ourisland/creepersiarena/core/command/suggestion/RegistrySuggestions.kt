@@ -7,116 +7,99 @@ import top.ourisland.creepersiarena.api.ability.IAbilityAdmin
 import top.ourisland.creepersiarena.api.economy.ICurrencyRegistry
 import top.ourisland.creepersiarena.api.economy.cosmetic.ICosmeticRegistry
 import top.ourisland.creepersiarena.api.economy.store.IStoreRegistry
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.extension.loading.PaperExtensions
 import top.ourisland.creepersiarena.core.game.arena.ArenaManager
 import top.ourisland.creepersiarena.core.job.JobManager
-import top.ourisland.creepersiarena.extension.runtime.ExtensionRuntime
+import top.ourisland.creepersiarena.game.api.GameModeId
 import java.util.concurrent.CompletableFuture
 
 /**
  * Suggestions sourced from runtime registries and managers.
  */
-object RegistrySuggestions {
+internal object RegistrySuggestions {
 
-    @JvmStatic
     fun jobIds(
-        rt: BootstrapRuntime?,
+        jobs: JobManager?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val jobs = rt.getService(JobManager::class.java) ?: return builder.buildFuture()
+        if (jobs == null) return builder.buildFuture()
         val ids = jobs.allJobIds
                 .map { it.asString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun modeIds(
-        rt: BootstrapRuntime?,
+        modes: Set<GameModeId>?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val games = rt.getService(ExtensionRuntime::class.java) ?: return builder.buildFuture()
-        val ids = games.playerModes
+        if (modes == null) return builder.buildFuture()
+        val ids = modes
                 .map { it.toString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun arenaIds(
-        rt: BootstrapRuntime?,
+        arenas: ArenaManager?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val arenas = rt.getService(ArenaManager::class.java) ?: return builder.buildFuture()
-        val ids = arenas.arenas()
+        if (arenas == null) return builder.buildFuture()
+        val ids = arenas.all
                 .map { arena -> arena.id().value }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun currencyIds(
-        rt: BootstrapRuntime?,
+        registry: ICurrencyRegistry?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val registry = rt.getService(ICurrencyRegistry::class.java) ?: return builder.buildFuture()
+        if (registry == null) return builder.buildFuture()
         val ids = registry.currencies()
                 .map { currency -> currency.id().asString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun storeIds(
-        rt: BootstrapRuntime?,
+        registry: IStoreRegistry?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val registry = rt.getService(IStoreRegistry::class.java) ?: return builder.buildFuture()
+        if (registry == null) return builder.buildFuture()
         val ids = registry.stores()
                 .map { store -> store.id().asString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun cosmeticIds(
-        rt: BootstrapRuntime?,
+        registry: ICosmeticRegistry?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val registry = rt.getService(ICosmeticRegistry::class.java) ?: return builder.buildFuture()
+        if (registry == null) return builder.buildFuture()
         val ids = registry.cosmetics(null)
                 .map { cosmetic -> cosmetic.id().asString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun abilityIds(
-        rt: BootstrapRuntime?,
+        admin: IAbilityAdmin?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val admin = rt.getService(IAbilityAdmin::class.java) ?: return builder.buildFuture()
+        if (admin == null) return builder.buildFuture()
         val ids = admin.abilityIds()
                 .map(AbilityId::asString)
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
 
-    @JvmStatic
     fun extensionIds(
-        rt: BootstrapRuntime?,
+        manager: PaperExtensions?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val manager = rt.getService(PaperExtensions::class.java) ?: return builder.buildFuture()
+        if (manager == null) return builder.buildFuture()
 
         val ids = manager.registrations
                 .map { loaded -> loaded.source.descriptor.id.value }

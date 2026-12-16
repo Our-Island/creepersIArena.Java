@@ -5,7 +5,6 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import io.papermc.paper.command.brigadier.CommandSourceStack
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.config.ConfigManager
 import java.util.*
 import java.util.concurrent.CompletableFuture
@@ -15,14 +14,12 @@ import java.util.concurrent.CompletableFuture
  */
 object ConfigSuggestions {
 
-    @JvmStatic
     fun nodes(
-        rt: BootstrapRuntime?,
+        config: ConfigManager?,
         ctx: CommandContext<CommandSourceStack>?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val config = rt.getService(ConfigManager::class.java) ?: return builder.buildFuture()
+        if (config == null) return builder.buildFuture()
 
         val target = try {
             ctx?.getArgument("target", String::class.java) ?: return builder.buildFuture()
@@ -38,7 +35,9 @@ object ConfigSuggestions {
 
         val remaining = (builder.remaining ?: "").lowercase(Locale.ROOT)
         for (key in keys) {
-            if (remaining.isNotEmpty() && !key.lowercase(Locale.ROOT).startsWith(remaining)) continue
+            if (remaining.isNotEmpty() && !key.lowercase(Locale.ROOT)
+                        .startsWith(remaining)
+            ) continue
             builder.suggest(key, LiteralMessage(formatConfigValue(value(config, target, key))))
         }
 
@@ -64,14 +63,12 @@ object ConfigSuggestions {
         else -> config.getGlobalNode(key)
     }
 
-    @JvmStatic
     fun values(
-        rt: BootstrapRuntime?,
+        config: ConfigManager?,
         ctx: CommandContext<CommandSourceStack>?,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        if (rt == null) return builder.buildFuture()
-        val config = rt.getService(ConfigManager::class.java) ?: return builder.buildFuture()
+        if (config == null) return builder.buildFuture()
 
         val target: String
         val node: String
@@ -98,8 +95,8 @@ object ConfigSuggestions {
             if (value.isBlank()) return "\"\""
             if (value.indexOf(' ') >= 0) {
                 val escaped = value
-                    .replace("\\", "\\\\")
-                    .replace("\"", "\\\"")
+                        .replace("\\", "\\\\")
+                        .replace("\"", "\\\"")
                 return "\"$escaped\""
             }
             return value

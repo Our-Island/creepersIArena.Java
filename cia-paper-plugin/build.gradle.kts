@@ -12,7 +12,8 @@ base {
 }
 
 dependencies {
-    implementation(project(":cia-core"))
+    implementation(project(":cia-sdk"))
+    implementation(project(":cia-paper-api"))
     implementation(project(":cia-paper-adapter"))
     implementation(project(":cia-runtime"))
 
@@ -24,6 +25,9 @@ dependencies {
     testImplementation(libs.paper.api)
 
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testRuntimeOnly(libs.h2)
+    testRuntimeOnly(libs.sqlite)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -32,7 +36,6 @@ val bundledModulePaths = listOf(
     ":cia-runtime",
     ":cia-paper-api",
     ":cia-paper-adapter",
-    ":cia-core"
 )
 val defaultContentExtensionJar = project(":cia-default-content").tasks.named<Jar>("jar")
 val runtimeLibraries = listOf(

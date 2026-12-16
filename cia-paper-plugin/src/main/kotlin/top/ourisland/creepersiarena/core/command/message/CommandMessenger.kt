@@ -2,13 +2,13 @@ package top.ourisland.creepersiarena.core.command.message
 
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.command.CommandSender
-import top.ourisland.creepersiarena.core.utils.I18n
 import top.ourisland.creepersiarena.paper.api.Msg
 
 /**
  * Command-specific MiniMessage renderer.
  *
- * All command-visible feedback should go through this facade so handlers can stay focused on behavior while the
+ * All command-visible feedback should go through this facade so handlers can stay focused on
+ * behavior while the
  * command UI keeps a consistent style.
  */
 class CommandMessenger {
@@ -28,13 +28,17 @@ class CommandMessenger {
         Msg.sendMini(sender, "$PREFIX$iconMini $bodyMini")
     }
 
-    fun value(value: Any?): String = "${CommandColors.VALUE}${escape(value.toString())}</white>"
+    fun value(value: Any?): String =
+        "${CommandColors.VALUE}${escape(value.toString())}</white>"
 
-    fun id(value: Any?): String = "${CommandColors.KEY}${escape(value.toString())}</aqua>"
+    fun id(value: Any?): String =
+        "${CommandColors.KEY}${escape(value.toString())}</aqua>"
 
-    fun bool(enabled: Boolean): String = if (enabled) "<green>enabled</green>" else "<red>disabled</red>"
+    fun bool(enabled: Boolean): String =
+        if (enabled) "<green>enabled</green>" else "<red>disabled</red>"
 
-    fun yesNo(enabled: Boolean): String = if (enabled) "<green>yes</green>" else "<red>no</red>"
+    fun yesNo(enabled: Boolean): String =
+        if (enabled) "<green>yes</green>" else "<red>no</red>"
 
     fun infoMini(sender: CommandSender, miniMessage: String) {
         line(sender, "<gray>ℹ</gray>", miniMessage)
@@ -78,7 +82,14 @@ class CommandMessenger {
         if (message.isNullOrBlank()) return "/cia"
 
         val trimmed = message.trim()
-        if (trimmed.regionMatches(0, "Usage:", 0, "Usage:".length, ignoreCase = true)) {
+        if (trimmed.regionMatches(
+                0,
+                "Usage:",
+                0,
+                "Usage:".length,
+                ignoreCase = true
+            )
+        ) {
             return trimmed.substring("Usage:".length).trim()
         }
 
@@ -97,7 +108,11 @@ class CommandMessenger {
         sender: CommandSender,
         message: String?
     ) {
-        line(sender, "<gold>Tip</gold>", "<gray>${escape(message)}</gray>")
+        line(
+            sender,
+            "<gold>Tip</gold>",
+            "<gray>${escape(message)}</gray>"
+        )
     }
 
     fun panel(
@@ -114,14 +129,14 @@ class CommandMessenger {
     ) {
         Msg.sendMini(
             sender,
-            "<dark_gray>━━━━━━━━ ${CommandColors.BRAND_GRADIENT}${escape(panel.title())}${CommandColors.BRAND_CLOSE} <dark_gray>━━━━━━━━</dark_gray>"
+            "<dark_gray>━━━━━━━━ ${CommandColors.BRAND_GRADIENT}${escape(panel.title)}${CommandColors.BRAND_CLOSE} <dark_gray>━━━━━━━━</dark_gray>"
         )
 
-        panel.rows().forEach { row ->
-            if (row.isBlank()) {
+        panel.rows.forEach {
+            if (it.isBlank()) {
                 Msg.sendMini(sender, " ")
             } else {
-                Msg.sendMini(sender, row)
+                Msg.sendMini(sender, it)
             }
         }
 
@@ -135,21 +150,12 @@ class CommandMessenger {
     ) {
         Msg.sendMini(
             sender,
-            "<gray>•</gray> <aqua>${escape(key)}</aqua><dark_gray>:</dark_gray> <white>${escape(value.toString())}</white>"
+            "<gray>•</gray> <aqua>${escape(key)}</aqua><dark_gray>:</dark_gray> <white>${
+                escape(
+                    value.toString()
+                )
+            }</white>"
         )
-    }
-
-    fun i18n(
-        sender: CommandSender,
-        key: String,
-        vararg args: Any?
-    ) {
-        if (I18n.has(key)) {
-            Msg.sendMini(sender, I18n.langStrNP(key, *args))
-            return
-        }
-
-        info(sender, key)
     }
 
     companion object {
@@ -158,7 +164,6 @@ class CommandMessenger {
         private const val PREFIX: String =
             "<dark_gray>[${CommandColors.BRAND_GRADIENT}CIA${CommandColors.BRAND_CLOSE}<dark_gray>]</dark_gray> "
 
-        @JvmStatic
         fun plain(
             sender: CommandSender,
             message: String?
@@ -166,19 +171,17 @@ class CommandMessenger {
             CommandMessenger().info(sender, message)
         }
 
-        @JvmStatic
-        fun escape(value: String?): String = MINI.escapeTags(value ?: "")
+        fun escape(value: String?): String =
+            MINI.escapeTags(value ?: "")
 
-        @JvmStatic
         fun mini(sender: CommandSender, miniMessage: String) {
             Msg.sendMini(sender, miniMessage)
         }
 
-        @JvmStatic
         fun escapeForAttribute(value: String?): String =
             (value ?: "")
-                .replace("\\", "\\\\")
-                .replace("'", "\\'")
+                    .replace("\\", "\\\\")
+                    .replace("'", "\\'")
 
     }
 

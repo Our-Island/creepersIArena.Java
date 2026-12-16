@@ -1,15 +1,12 @@
 package top.ourisland.creepersiarena.core.command.handler.admin
 
 import org.bukkit.command.CommandSender
-import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.model.ConfigTarget
 import top.ourisland.creepersiarena.core.command.service.config.ConfigCommandService
 
-class ConfigAdminHandlers(
-    context: CommandHandlerContext,
+internal class ConfigAdminHandlers(
+    private val service: ConfigCommandService,
 ) {
-
-    private val service = ConfigCommandService(context)
 
     fun config(
         sender: CommandSender,

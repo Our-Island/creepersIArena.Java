@@ -68,10 +68,10 @@ During onLoad, obtain PaperContent from ExtensionContext.requireService if the e
 Paper. Declare resource paths in ExtensionDefinition and request installation with resource. Use
 COPY_IF_MISSING for standalone files, MERGE_YAML for missing configuration keys and MERGE_PROPERTIES
 for missing translations. The plugin validates the source paths and discovers annotated components
-before installing modules. ContentResourcesTest verifies the three policies and rejects targets
-outside the plugin directory. Enable callbacks can request listeners through PaperContent.listen.
-The host registers them after successful activation and releases them on unload. The extension
-runtime has no Paper API dependency.
+before installing any requested files. ContentResourcesTest verifies the three policies and rejects
+targets outside the plugin directory. Enable callbacks can request listeners through
+PaperContent.listen. The host registers them after successful activation and releases them on
+unload. The extension runtime has no Paper API dependency.
 
 On 2026-12-14 Paper 26.3 build 273 and Folia 26.3 build 30 each loaded Default Content with the Java
 and Kotlin examples in separate runs. Both examples own the same namespace and ID. The extension

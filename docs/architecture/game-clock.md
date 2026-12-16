@@ -6,15 +6,15 @@ immediately. Repeating timers require a positive period and first fire after one
 Cancellation, subscription closure, phase changes and session termination release affected waiters.
 Check conversion overflow. Tests advance time manually.
 
-| Owner                                | Initial delay and period in server ticks | Scaling and reset                                                                                                                                                                               |
-|--------------------------------------|------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| GameTickModule                       | 20, 20                                   | Use gameSecondScale and maxLogicalStepsPerRun. Advance mode actions, respawn, pending leave and combat expiry in order. Advance attribution by 20 ticks. Retain the remainder across rotations. |
-| SkillTickTask                        | 1, 1                                     | Use separate skillTickScale and limit. Recreate the accumulator only with the task.                                                                                                             |
-| RegenerationModule                   | 1, 1                                     | Multiply serverTickScale by max(0, adminFactor). Above one, the cap must reach at least the ceiling of the factor. Preserve the fallback to one for zero scale.                                 |
-| MutationService                      | 1, 1                                     | Use active logicalScale and the configured cap. Clear activeClock on cleanup and the corresponding effect reset.                                                                                |
-| CosmeticModule and particle previews | 1, 1                                     | Each uses physical ticks. Cancel when its service or preview stops.                                                                                                                             |
-| PlayerDataModule                     | 1200, 1200                               | Flush dirty data asynchronously regardless of game speed.                                                                                                                                       |
-| Real time                            | No fixed period                          | Use monotonic time for timeouts and epoch milliseconds for persistence. Preserve wall-clock checks in EntityStateUtils and ysahan Skill2.                                                       |
+| Owner                        | Initial delay and period in server ticks | Scaling and reset                                                                                                                                                                               |
+|------------------------------|------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| GameTicks                    | 20, 20                                   | Use gameSecondScale and maxLogicalStepsPerRun. Advance mode actions, respawn, pending leave and combat expiry in order. Advance attribution by 20 ticks. Retain the remainder across rotations. |
+| SkillTickTask                | 1, 1                                     | Use separate skillTickScale and limit. Recreate the accumulator only with the task.                                                                                                             |
+| RegenerationService          | 1, 1                                     | Multiply serverTickScale by max(0, adminFactor). Above one, the cap must reach at least the ceiling of the factor. Preserve the fallback to one for zero scale.                                 |
+| MutationService              | 1, 1                                     | Use active logicalScale and the configured cap. Clear activeClock on cleanup and the corresponding effect reset.                                                                                |
+| CosmeticService and previews | 1, 1                                     | Each uses physical ticks. Cancel when its service or preview stops.                                                                                                                             |
+| PlayerDataService            | 1200, 1200                               | Flush dirty data asynchronously regardless of game speed.                                                                                                                                       |
+| Real time                    | No fixed period                          | Use monotonic time for timeouts and epoch milliseconds for persistence. Preserve wall-clock checks in EntityStateUtils and ysahan Skill2.                                                       |
 
 Each accumulator keeps a separate Double remainder. Replace nonfinite or nonpositive scales with
 1.0. Add the scale and run min(max(1, cap), floor(remainder).toInt()) steps. Subtract only completed
@@ -24,7 +24,7 @@ cap. Record pulse latency, steps, backlog and subscriptions.
 ## Runtime and verification
 
 [ServerTickSource](../../cia-sdk/src/main/kotlin/top/ourisland/creepersiarena/game/api/Game.kt)
-supplies physical repetitions. The adapter returns a cancellable task. GameTickModule owns one
+supplies physical repetitions. The adapter returns a cancellable task. GameTicks owns one
 LogicalClock across arena changes. Each logical second publishes 20 ticks and advances the damage
 attribution store. The pulse assigns those steps to the session observed at its start. One worker
 per session sends them in order. While it runs, later pulses add to a counter. A subsequent pulse

@@ -1,19 +1,12 @@
 package top.ourisland.creepersiarena.core.extension.loading
 
 import org.bukkit.event.Listener
-import top.ourisland.creepersiarena.core.ability.AbilityService
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
-import top.ourisland.creepersiarena.core.bootstrap.discovery.AnnotationComponentScanner
-import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog
+import org.bukkit.plugin.Plugin
+import top.ourisland.creepersiarena.api.identity.RegistrationOwner
 import top.ourisland.creepersiarena.core.database.DatabaseMigrationRegistry
-import top.ourisland.creepersiarena.core.economy.CurrencyRegistry
-import top.ourisland.creepersiarena.core.economy.cosmetic.CosmeticRegistry
-import top.ourisland.creepersiarena.core.economy.store.StoreRegistry
-import top.ourisland.creepersiarena.core.game.death.DeathResolutionRegistry
-import top.ourisland.creepersiarena.core.game.mutation.MutationRegistry
+import top.ourisland.creepersiarena.core.extension.discovery.AnnotationComponentScanner
+import top.ourisland.creepersiarena.core.extension.discovery.ComponentCatalog
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
-import top.ourisland.creepersiarena.core.job.JobManager
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry
 import top.ourisland.creepersiarena.extension.api.ExtensionContext
 import top.ourisland.creepersiarena.extension.api.ExtensionDefinition
 import top.ourisland.creepersiarena.extension.api.ExtensionId
@@ -25,68 +18,69 @@ import top.ourisland.creepersiarena.paper.api.PaperContent.Installation
 import java.time.Instant
 
 internal class PaperExtensions(
-    private val rt: BootstrapRuntime,
+    private val plugin: Plugin,
     private val catalog: ComponentCatalog,
-    private val installModules: () -> Unit,
+    private val migrations: DatabaseMigrationRegistry,
+    private val initial: Map<Class<*>, Any>,
+    private val configure: () -> PublishedContent,
 ) : ExtensionHost {
 
+    private var content: PublishedContent? = null
     private val entries = linkedMapOf<ExtensionId, PaperRegistration>()
 
-    val registrations get() = entries.values.toList()
+    val registrations
+        get() = entries.values.toList()
 
-    override fun bind(source: ExtensionSource, context: ExtensionContext): (Class<*>) -> Any? {
-        val registration = PaperRegistration(rt, catalog, source, context)
+    override fun bind(
+        source: ExtensionSource,
+        context: ExtensionContext
+    ): (Class<*>) -> Any? {
+        val registration = PaperRegistration(plugin, catalog, source, context)
         val owner = context.owner()
         entries[owner] = registration
         context.own { entries.remove(owner) }
         val token = registration.owner()
-        context.own { rt.getService(DatabaseMigrationRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(DeathResolutionRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(MutationRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(StoreRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(CosmeticRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(CurrencyRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(AbilityService::class.java)?.clearOwner(token) }
-        context.own { rt.getService(SkillRegistry::class.java)?.clearOwner(token) }
-        context.own { rt.getService(JobManager::class.java)?.clearOwner(token) }
+        context.own { migrations.clearOwner(token) }
+        context.own { content?.clearOwner(token) }
         context.own { catalog.clearOwner(token) }
-        return { type ->
-            when (type) {
+        return {
+            when (it) {
                 PaperContent::class.java -> registration
-                else -> if (type.isContract()) rt.getService(type) else null
+                else -> initial[it] ?: content?.services?.get(it)
             }
         }
     }
 
-    private fun Class<*>.isContract(): Boolean =
-        packageName.startsWith("top.ourisland.creepersiarena.api.") ||
-                packageName == "top.ourisland.creepersiarena.paper.api"
-
     override fun prepare(definitions: Map<ExtensionId, ExtensionDefinition>) {
         entries.forEach { (id, entry) -> entry.validate(definitions.getValue(id)) }
         entries.values.forEach { it.install() }
-        installModules()
+        content = configure()
     }
 
-    fun registerListeners() = entries.values.forEach { it.registerListeners() }
+    fun registerListeners() =
+        entries.values.forEach { it.registerListeners() }
 
 }
 
 internal class PaperRegistration(
-    private val rt: BootstrapRuntime,
+    private val plugin: Plugin,
     private val catalog: ComponentCatalog,
     val source: ExtensionSource,
     val context: ExtensionContext,
 ) : PaperContent {
 
-    private data class Request(val source: String, val target: String, val mode: Installation)
+    private data class Request(
+        val source: String,
+        val target: String,
+        val mode: Installation
+    )
 
     val loadedAt: Instant = Instant.now()
     private val files = ContentResources(
-        rt,
+        plugin,
         source.descriptor,
         source.loader,
-        rt.plugin.dataFolder.toPath(),
+        plugin.dataFolder.toPath(),
     )
     private val requests = linkedSetOf<Request>()
     private val packages = linkedSetOf<String>()
@@ -95,11 +89,17 @@ internal class PaperRegistration(
     private lateinit var definition: ExtensionDefinition
     private var published = false
 
-    override fun owner() = source.owner
+    override fun owner() =
+        source.owner
 
-    override fun plugin() = rt.plugin
+    override fun plugin() =
+        plugin
 
-    override fun resource(source: String, target: String, installation: Installation) {
+    override fun resource(
+        source: String,
+        target: String,
+        installation: Installation
+    ) {
         check(!::definition.isInitialized)
         requests += Request(source, target, installation)
     }
@@ -111,7 +111,7 @@ internal class PaperRegistration(
 
     override fun listen(vararg listeners: Listener) {
         check(!published)
-        for (listener in listeners) {
+        listeners.forEach { listener ->
             context.own {
                 if (published) PaperEventBridge.unregister(listener)
             }
@@ -121,12 +121,19 @@ internal class PaperRegistration(
 
     fun validate(definition: ExtensionDefinition) {
         this.definition = definition
-        for (request in requests) {
-            require(request.source in definition.resources) { "Undeclared resource ${request.source}" }
+        for ((source1, target) in requests) {
+            files.resolvePluginDataTarget(target)
+            require(source1 in definition.resources) { "Undeclared resource $source1" }
         }
         val scanner = AnnotationComponentScanner()
-        for (name in packages) {
-            scanner.scanInto(source.loader, source.jar, name, components, owner())
+        packages.forEach {
+            scanner.scanInto(
+                source.loader,
+                source.jar,
+                it,
+                components,
+                owner()
+            )
         }
         catalog.validateComponents(
             owner(),
@@ -136,7 +143,7 @@ internal class PaperRegistration(
     }
 
     fun install() {
-        for ((path, target, mode) in requests) {
+        requests.forEach { (path, target, mode) ->
             when (mode) {
                 Installation.COPY_IF_MISSING -> files.installResource(path, target)
                 Installation.MERGE_YAML -> files.mergeYamlResource(path, target)
@@ -169,6 +176,25 @@ internal class PaperRegistration(
             resources.mergedYamlResources,
             resources.mergedPropertiesResources,
         )
+    }
+
+}
+
+internal class PublishedContent(
+    val services: Map<Class<*>, Any>,
+    private val removals: List<(RegistrationOwner) -> Unit>,
+) {
+
+    fun clearOwner(owner: RegistrationOwner) {
+        var failure: Throwable? = null
+        removals.forEach {
+            try {
+                it(owner)
+            } catch (error: Throwable) {
+                if (failure == null) failure = error
+            }
+        }
+        failure?.let { throw it }
     }
 
 }

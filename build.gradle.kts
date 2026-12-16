@@ -46,9 +46,8 @@ val allowedProjects = mapOf(
     "runtime" to setOf("sdk"),
     "paper-api" to setOf("sdk"),
     "paper-adapter" to setOf("sdk", "runtime", "paper-api"),
-    "core" to setOf("sdk", "paper-api", "runtime", "paper-adapter"),
     "default-content" to setOf("sdk", "paper-api"),
-    "paper-plugin" to setOf("core", "runtime", "paper-adapter"),
+    "paper-plugin" to setOf("sdk", "paper-api", "runtime", "paper-adapter"),
     "example-extension-java" to setOf("sdk"),
     "example-extension-kotlin" to setOf("sdk"),
 )
@@ -110,7 +109,7 @@ subprojects {
                     "sdk", "runtime",
                     "example-extension-java", "example-extension-kotlin" -> platform
 
-                    "core", "paper-plugin", "paper-api" -> schedulers
+                    "paper-plugin", "paper-api" -> schedulers
                     "default-content" ->
                         schedulers + "top/ourisland/creepersiarena/core/"
 
@@ -123,7 +122,16 @@ subprojects {
                             file.nameWithoutExtension.substringBefore('$').endsWith("Reducer")
                         val game = module == "runtime" &&
                                 "/game/runtime/" in file.invariantSeparatorsPath
+                        val core = "top/ourisland/creepersiarena/core/"
+                        val feature = module == "paper-plugin" &&
+                                file.invariantSeparatorsPath.substringAfter("/$core", "")
+                                        .substringBefore('/') in setOf(
+                            "ability", "config", "database", "economy", "extension", "game",
+                            "job", "player", "utils"
+                        )
                         val restricted = when {
+                            feature -> denied + listOf("${core}bootstrap/", "${core}command/")
+
                             game -> denied + listOf(
                                 "top/ourisland/creepersiarena/extension/runtime/",
                                 "top/ourisland/creepersiarena/core/"

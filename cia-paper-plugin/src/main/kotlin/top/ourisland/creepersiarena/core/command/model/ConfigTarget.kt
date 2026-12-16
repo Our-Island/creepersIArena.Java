@@ -13,13 +13,14 @@ enum class ConfigTarget(
     ARENA("arena"),
     SKILL("skill");
 
-    fun id(): String = rawId
+    fun id(): String =
+        rawId
 
-    fun fileName(): String = "$rawId.yml"
+    fun fileName(): String =
+        "$rawId.yml"
 
     companion object {
 
-        @JvmStatic
         fun parse(raw: String?): ConfigTarget? {
             val normalized = raw?.trim()?.lowercase(Locale.ROOT) ?: return null
             return entries.firstOrNull { it.rawId == normalized }

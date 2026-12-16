@@ -1,20 +1,23 @@
 package top.ourisland.creepersiarena.core.command.handler.admin
 
 import org.bukkit.command.CommandSender
-import top.ourisland.creepersiarena.core.bootstrap.BootstrapRuntime
 import top.ourisland.creepersiarena.core.command.handler.CommandHandlerContext
 import top.ourisland.creepersiarena.core.command.message.CommandMessenger
 import top.ourisland.creepersiarena.core.extension.debug.ExtensionDiagnostics
 
-class ExtensionAdminHandlers(
+internal class ExtensionAdminHandlers(
     context: CommandHandlerContext,
+    private val diagnostics: ExtensionDiagnostics,
 ) {
 
-    private val rt: BootstrapRuntime = context.runtime
     private val messenger: CommandMessenger = context.messenger
 
     fun extensionsList(sender: CommandSender) {
-        messenger.panel(sender, "Extensions", diagnosticRows(ExtensionDiagnostics.listLines(rt)))
+        messenger.panel(
+            sender,
+            "Extensions",
+            diagnosticRows(diagnostics.listLines())
+        )
     }
 
     private fun diagnosticRows(lines: List<String>?): List<String> {
@@ -48,7 +51,11 @@ class ExtensionAdminHandlers(
 
     @Suppress("unused")
     private fun sendLines(sender: CommandSender, lines: List<String>) {
-        messenger.panel(sender, "Diagnostics", diagnosticRows(lines))
+        messenger.panel(
+            sender,
+            "Diagnostics",
+            diagnosticRows(lines)
+        )
     }
 
     fun extensionInfo(sender: CommandSender, id: String?) {
@@ -56,15 +63,22 @@ class ExtensionAdminHandlers(
             messenger.usage(sender, "/ciaa extension info <extension_id>")
             return
         }
-        messenger.panel(sender, "Extension Info", diagnosticRows(ExtensionDiagnostics.infoLines(rt, id)))
+        messenger.panel(
+            sender,
+            "Extension Info",
+            diagnosticRows(diagnostics.infoLines(id))
+        )
     }
 
     fun extensionsDump(sender: CommandSender) {
         try {
-            val target = ExtensionDiagnostics.writeDump(rt)
+            val target = diagnostics.writeDump()
             messenger.successMini(sender, "Extension dump written to: ${messenger.value(target)}")
         } catch (t: Throwable) {
-            messenger.errorMini(sender, "Failed to write extension dump: ${messenger.value(t.message)}")
+            messenger.errorMini(
+                sender,
+                "Failed to write extension dump: ${messenger.value(t.message)}"
+            )
         }
     }
 

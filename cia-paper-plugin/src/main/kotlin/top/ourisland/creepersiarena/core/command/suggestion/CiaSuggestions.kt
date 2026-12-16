@@ -10,13 +10,12 @@ import java.util.concurrent.CompletableFuture
  */
 object CiaSuggestions {
 
-    @JvmStatic
     fun staticValues(
         builder: SuggestionsBuilder,
         values: List<String>,
-    ): CompletableFuture<Suggestions> = withPrefix(builder, values)
+    ): CompletableFuture<Suggestions> =
+        withPrefix(builder, values)
 
-    @JvmStatic
     fun withPrefix(
         builder: SuggestionsBuilder,
         values: List<String>,

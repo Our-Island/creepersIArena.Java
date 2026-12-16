@@ -1,61 +1,53 @@
 package top.ourisland.creepersiarena.core.bootstrap
 
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.plugin.java.JavaPlugin
-import top.ourisland.creepersiarena.core.ability.AbilityService
-import top.ourisland.creepersiarena.core.bootstrap.discovery.AnnotationComponentScanner
-import top.ourisland.creepersiarena.core.bootstrap.discovery.ComponentCatalog
-import top.ourisland.creepersiarena.core.bootstrap.discovery.ModuleOrderResolver
-import top.ourisland.creepersiarena.core.bootstrap.module.ConfigModule
-import top.ourisland.creepersiarena.core.bootstrap.module.DatabaseModule
-import top.ourisland.creepersiarena.core.bootstrap.module.MutationModule
+import top.ourisland.creepersiarena.api.database.IDatabaseMigrationRegistry
+import top.ourisland.creepersiarena.api.database.IDatabaseService
+import top.ourisland.creepersiarena.core.bootstrap.HostLifecycle.State
+import top.ourisland.creepersiarena.core.command.CiaCommandRegistrar
+import top.ourisland.creepersiarena.core.command.CommandAccess
+import top.ourisland.creepersiarena.core.command.CommandBindings
 import top.ourisland.creepersiarena.core.config.ConfigManager
-import top.ourisland.creepersiarena.core.database.DatabaseMigrationRegistry
+import top.ourisland.creepersiarena.core.database.*
+import top.ourisland.creepersiarena.core.extension.discovery.ComponentCatalog
 import top.ourisland.creepersiarena.core.extension.loading.BundledExtensionExtractor
 import top.ourisland.creepersiarena.core.extension.loading.PaperExtensions
-import top.ourisland.creepersiarena.core.game.SessionRoster
-import top.ourisland.creepersiarena.core.game.arena.ArenaManager
-import top.ourisland.creepersiarena.core.game.death.DeathResolutionService
-import top.ourisland.creepersiarena.core.game.lobby.LobbyManager
 import top.ourisland.creepersiarena.core.identity.NamespaceRegistry
-import top.ourisland.creepersiarena.core.job.JobManager
-import top.ourisland.creepersiarena.core.job.JobPreferences
-import top.ourisland.creepersiarena.core.job.skill.runtime.SkillRegistry
-import top.ourisland.creepersiarena.core.utils.I18n
+import top.ourisland.creepersiarena.core.player.SessionRoster
 import top.ourisland.creepersiarena.extension.runtime.ExtensionRuntime
 import top.ourisland.creepersiarena.game.api.player.PlayerSettings
 import top.ourisland.creepersiarena.game.api.player.ReadyRequests
 import top.ourisland.creepersiarena.game.runtime.player.PlayerLifecycleManager
 import top.ourisland.creepersiarena.paper.adapter.PaperEventBridge
 import top.ourisland.creepersiarena.paper.adapter.PaperScheduler
-import top.ourisland.creepersiarena.paper.adapter.PlayerConnections
-import top.ourisland.creepersiarena.paper.adapter.PlayerEvents
 import top.ourisland.creepersiarena.paper.api.PaperTasks
-import top.ourisland.creepersiarena.paper.api.SessionSettings
+import top.ourisland.creepersiarena.paper.api.Task
 import top.ourisland.creepersiarena.paper.api.TaskResult
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.time.measureTime
 import kotlinx.coroutines.*
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.future.future
 
-class PluginBootstrap {
+internal class PluginBootstrap {
 
+    @Volatile
     private var host: Host? = null
 
     fun enable(plugin: JavaPlugin, scheduler: PaperScheduler) {
-        check(host == null) { "Plugin already started" }
-        val runtime = BootstrapRuntime(plugin, ::reload)
-        val current = Host(runtime, scheduler)
+        check(host?.terminated != false) { "Plugin already started" }
+        val current = Host(plugin, scheduler)
         host = current
         try {
-            val elapsed = measureTime { current.start() }
-            runtime.log.info("[Bootstrap] Enabled in {}ms.", elapsed.inWholeMilliseconds)
-            runtime.log.info("creepersIArena is enabled!")
+            current.start()
         } catch (failure: Throwable) {
-            host = null
-            current.close()
+            try {
+                current.close()
+            } catch (cleanup: Throwable) {
+                if (failure !== cleanup) failure.addSuppressed(cleanup)
+            }
             throw failure
         }
     }
@@ -64,286 +56,248 @@ class PluginBootstrap {
         host?.reload() ?: CompletableFuture.failedFuture(IllegalStateException("Plugin disabled"))
 
     fun disable() {
-        val current = host ?: return
-        host = null
-        current.close()
+        host?.close()
     }
 
     private class Host(
-        private val rt: BootstrapRuntime,
+        private val plugin: JavaPlugin,
         private val scheduler: PaperScheduler,
-    ) : AutoCloseable {
+    ) {
 
-        private val plugin = rt.plugin
-        private val log = rt.log
+        private val log = plugin.slF4JLogger
         private val scope = CoroutineScope(
             SupervisorJob() + CoroutineName(plugin.name) + Dispatchers.Default +
-                    CoroutineExceptionHandler { context, failure ->
-                        log.error(
-                            "[Bootstrap] Unhandled failure in {}",
-                            context[CoroutineName],
-                            failure
-                        )
+                    CoroutineExceptionHandler { _, failure ->
+                        log.error("[Bootstrap] Unhandled failure", failure)
                     }
         )
-        private var reloadTask: CompletableFuture<Unit>? = null
-        private lateinit var players: PlayerConnections
-        private val installed = mutableListOf<IBootstrapModule>()
+        private val lifecycle = HostLifecycle()
+        val terminated get() = lifecycle.terminated
+        private val producers = mutableListOf<Task>()
+        private var database: JdbcDatabaseService? = null
+        private var runtime: ExtensionRuntime? = null
+        private var features: Features? = null
+        private var commands: CommandBindings? = null
+        private var startup: Job? = null
+        private val state get() = lifecycle.state
+        private val ready get() = lifecycle.ready
 
+        @OptIn(ExperimentalCoroutinesApi::class)
         fun start() {
-            rt.putService(CoroutineScope::class.java, scope)
-            rt.putService(PaperTasks::class.java, scheduler)
             PaperEventBridge.register(plugin, scheduler)
             plugin.server.onlinePlayers.forEach { scheduler.bind(it) }
+            val access = CommandAccess(::ready) { checkNotNull(commands) }
+            plugin.lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) {
+                CiaCommandRegistrar.register(access, it.registrar())
+            }
 
             val config = ConfigManager(plugin, log)
             config.loadCore()
-            rt.putService(ConfigManager::class.java, config)
             val storage = config.globalConfig.database
-            val database = DatabaseModule()
-            install(database)
-            runStage(database, StagePhase.START)
-            val migrations = rt.requireService(DatabaseMigrationRegistry::class.java)
-            val coreVersions = migrations.migrations()
-
+            val db = JdbcDatabaseService(plugin, log, storage)
+            database = db
             val namespaces = NamespaceRegistry()
-            rt.putService(NamespaceRegistry::class.java, namespaces)
+            val migrations = DatabaseMigrationRegistry().apply {
+                registerMigration(namespaces.coreOwner(), CoreSchemaMigration())
+                registerMigration(namespaces.coreOwner(), CorePreferenceSchemaMigration())
+            }
+            val runner = DatabaseMigrationRunner(db, migrations, storage, log)
+            runner.runAll()
+            val coreVersions = migrations.migrations()
             val catalog = ComponentCatalog(namespaces)
-            AnnotationComponentScanner().scanInto(plugin, plugin.javaClass.packageName, catalog)
-            rt.putService(ComponentCatalog::class.java, catalog)
-            val extensions = PaperExtensions(rt, catalog) {
-                val modules = ModuleOrderResolver().sort(catalog.modules())
-                install(modules.single { it is ConfigModule })
+            BundledExtensionExtractor(plugin, log).extractAll()
+            val connections = PlayerLifecycleManager()
+            lateinit var roster: SessionRoster
+            val extensions = PaperExtensions(
+                plugin, catalog, migrations,
+                mapOf(
+                    PaperTasks::class.java to scheduler,
+                    IDatabaseService::class.java to db,
+                    IDatabaseMigrationRegistry::class.java to migrations,
+                ),
+            ) {
+                check(state == State.STARTING)
+                config.reloadAll()
                 check(storage == config.globalConfig.database) {
                     "Extension resources changed the database configuration during startup"
                 }
-                modules.filterNot { it is ConfigModule || it is DatabaseModule }.forEach(::install)
-                if (migrations.migrations() != coreVersions) runStage(database, StagePhase.START)
-            }
-            rt.putService(PaperExtensions::class.java, extensions)
-            loadExtensions(namespaces, extensions, config)
-            extensions.registerListeners()
-
-            val binder = ListenerBinder(rt)
-            val runtime = rt.requireService(ExtensionRuntime::class.java)
-            val preferences = rt.requireService(JobPreferences::class.java)
-            players =
-                PlayerConnections(scope, scheduler, runtime.coordinator, log, preferences::load)
-            binder.register("PlayerConnections") { players }
-            binder.register("PlayerEvents") {
-                PlayerEvents(
-                    runtime.connections, runtime.sessions::active, log,
-                    rt.requireService(DeathResolutionService::class.java),
+                val installed = Features(
+                    plugin, scheduler, scope, config, db, catalog,
+                    checkNotNull(runtime), roster, namespaces, ::ready,
                 )
+                features = installed
+                if (migrations.migrations() != coreVersions) runner.runAll()
+                installed.publish()
             }
-            installed.forEach { it.registerListeners(binder) }
-            log.info("[Bootstrap-Listener] Registered {} listeners", binder.registeredCount)
-            installed.filterNot { it is DatabaseModule }.forEach { runStage(it, StagePhase.START) }
-            val mode = config.globalConfig.game.defaultMode
-            if (mode == null) {
-                log.info("[Game] No default mode configured; skipping automatic game start.")
-            } else {
-                require(mode in runtime.playerModes) { "Unavailable default mode: $mode" }
-                val start = scope.future(start = CoroutineStart.UNDISPATCHED) {
-                    runtime.coordinator.start(mode)
-                }
-                checkNotNull(start.getNow(null)) {
-                    start.cancel(false)
-                    "Default mode startup suspended during plugin enable"
-                }
-            }
-            rt.ready = true
-            players.restore(plugin.server.onlinePlayers)
-        }
-
-        private fun loadExtensions(
-            namespaces: NamespaceRegistry,
-            extensions: PaperExtensions,
-            config: ConfigManager,
-        ) {
-            BundledExtensionExtractor(plugin, log).extractAll()
-            val data = plugin.dataFolder.toPath()
-            val connections = PlayerLifecycleManager()
-            val players = SessionPlayers(rt, scheduler, connections)
-            val runtime = ExtensionRuntime(
-                scope,
-                plugin.pluginMeta.version,
-                log,
-                arenas = { mode ->
-                    rt.requireService(ArenaManager::class.java).arenasOf(mode).map { it.id }
-                },
-                dataDirectory = data.resolve("extension-data"),
+            val games = ExtensionRuntime(
+                scope, plugin.pluginMeta.version, log,
+                arenas = { mode -> installed().arenas.arenasOf(mode).map { it.id } },
+                dataDirectory = config.dataDir.resolve("extension-data"),
                 services = mapOf(
                     ReadyRequests::class.java to ReadyRequests { view, member ->
-                        rt.requireService(SessionRoster::class.java).toggle(view, member)
+                        roster.toggle(view, member)
                     },
                 ),
                 namespaces = namespaces,
                 connections = connections,
-                playerEffects = players.presentation,
-                hub = players::hub,
+                playerEffects = { id, effect ->
+                    installed().sessionPlayers.presentation.dispatch(id, effect)
+                },
+                hub = { installed().sessionPlayers.hub(it) },
                 disabledModes = { config.globalConfig.game.disabledModes },
                 host = extensions,
                 fileContext = EmptyCoroutineContext,
             )
-            rt.putService(ExtensionRuntime::class.java, runtime)
-            rt.putService(SessionRoster::class.java, SessionRoster(runtime, log, scope))
-            rt.putService(PlayerLifecycleManager::class.java, runtime.connections)
-            val startup = scope.future(start = CoroutineStart.UNDISPATCHED) {
-                runtime.load(data.resolve("extensions"))
+            runtime = games
+            roster = SessionRoster(games, log, scope)
+            val opening = scope.async(Dispatchers.Unconfined) {
+                val descriptors = games.load(config.dataDir.resolve("extensions"))
+                descriptors.forEach {
+                    log.info("[Extension] Enabled {} v{}", it.id.value, it.version)
+                }
+                val mode = config.globalConfig.game.defaultMode ?: return@async
+                require(mode in games.playerModes) { "Unavailable default mode: $mode" }
+                games.coordinator.start(mode)
             }
-            val descriptors = checkNotNull(startup.getNow(null)) {
-                startup.cancel(false)
-                "Extension startup suspended during plugin enable"
+            startup = opening
+            if (opening.isCompleted) {
+                opening.getCompletionExceptionOrNull()?.let { throw it }
+                finishStart(extensions)
+                return
             }
-            descriptors.forEach { log.info("[Extension] Enabled {} v{}", it.id.value, it.version) }
+            opening.invokeOnCompletion { error ->
+                if (state != State.STARTING) return@invokeOnCompletion
+                scheduler.global(1) {
+                    if (state != State.STARTING) return@global
+                    try {
+                        if (error != null) throw error
+                        finishStart(extensions)
+                    } catch (failure: Throwable) {
+                        log.error("[Bootstrap] Startup failed", failure)
+                        plugin.server.pluginManager.disablePlugin(plugin)
+                    }
+                }.completion().whenComplete { result, failure ->
+                    if (state == State.STARTING && result != TaskResult.COMPLETED) {
+                        log.error(
+                            "[Bootstrap] Startup handoff failed: {}",
+                            result,
+                            failure ?: error
+                        )
+                        beginStop()
+                    }
+                }
+            }
         }
 
-        private fun install(module: IBootstrapModule) {
-            installed += module
-            runStage(module, StagePhase.LOAD)
+        private fun installed() = checkNotNull(features) { "Content is not configured" }
+
+        private fun finishStart(extensions: PaperExtensions) {
+            lifecycle.publish {
+                val app = installed()
+                commands = app.commands(extensions, ::reload)
+                extensions.registerListeners()
+                app.bindListeners()
+                app.start { producers += it }
+                app.players.restore(plugin.server.onlinePlayers)
+            }
+            log.info("[Bootstrap] Enabled.")
         }
 
-        @Synchronized
         fun reload(): CompletionStage<Unit> {
-            if (reloadTask?.isDone == false) {
-                return CompletableFuture.failedFuture(IllegalStateException("Reload in progress"))
-            }
-            val result = scope.future(start = CoroutineStart.UNDISPATCHED) {
-                check(rt.ready) { "Plugin is not ready for reload" }
-                val elapsed = measureTime { reloadRuntime() }
-                log.info("[Bootstrap] Reloaded in {}ms.", elapsed.inWholeMilliseconds)
-            }
-            reloadTask = result
+            val result = lifecycle.reload { scope.future { reloadRuntime() } }
             return result.whenComplete { _, failure ->
-                if (failure != null && rt.ready) log.error("[Bootstrap] Reload failed", failure)
+                if (failure != null && ready) log.error("[Bootstrap] Reload failed", failure)
             }.minimalCompletionStage()
         }
 
         private suspend fun reloadRuntime() {
-            val runtime = rt.requireService(ExtensionRuntime::class.java)
-            val settings = rt.requireService(SessionSettings::class.java)
-            var restore = emptyList<Runnable>()
-            runtime.coordinator.reload(
+            val app = installed()
+            var restore = emptyList<() -> Unit>()
+            checkNotNull(runtime).coordinator.reload(
                 prepare = { active ->
                     var prepared: PlayerSettings? = null
-                    onGlobal {
-                        restore = checkpoints()
-                        installed.filterNot { it is MutationModule }.forEach {
-                            runStage(it, StagePhase.RELOAD)
-                        }
-                        prepared = active?.let { settings.resolve(it).players }
-                        installed.filterIsInstance<MutationModule>().forEach {
-                            runStage(it, StagePhase.RELOAD)
-                        }
+                    onGlobal(State.READY) {
+                        restore = app.checkpoints()
+                        prepared = app.reload(active)
                     }
                     prepared
                 },
                 rollback = { failure ->
-                    if (rt.ready && restore.isNotEmpty()) {
-                        onGlobal { rollback(restore, failure) }
+                    if (ready && restore.isNotEmpty()) {
+                        onGlobal(State.READY) {
+                            for (undo in restore.asReversed()) {
+                                try {
+                                    undo()
+                                } catch (error: Throwable) {
+                                    if (error !== failure) failure.addSuppressed(error)
+                                }
+                            }
+                        }
                     }
                 },
-            ) { settings.resolve(it).players }
-            onGlobal { players.restore(plugin.server.onlinePlayers) }
+            ) { app.settings.resolve(it).players }
+            onGlobal(State.READY) { app.players.restore(plugin.server.onlinePlayers) }
         }
 
-        private suspend fun onGlobal(action: () -> Unit) {
-            val task = scheduler.global(1) {
-                check(rt.ready) { "Plugin disabled during reload" }
+        private suspend fun onGlobal(expected: State, action: () -> Unit) {
+            scheduler.global(1) {
+                check(state == expected) { "Plugin state changed during $expected" }
                 action()
-            }
-            task.use {
+            }.use {
                 val outcome = it.completion().await()
-                check(outcome == TaskResult.COMPLETED) { "Reload task ended with $outcome" }
+                check(outcome == TaskResult.COMPLETED) { "Global task ended with $outcome" }
             }
         }
 
-        private fun rollback(restore: List<Runnable>, failure: Throwable) {
-            for (action in restore) {
-                try {
-                    action.run()
-                } catch (error: Throwable) {
-                    if (error !== failure) failure.addSuppressed(error)
-                }
-            }
+        fun close() {
+            beginStop()
+            lifecycle.awaitStop()
         }
 
-        private fun checkpoints(): List<Runnable> {
-            val jobs = rt.requireService(JobManager::class.java)
-            val skills = rt.requireService(SkillRegistry::class.java)
-            val previousJobs = jobs.registeredJobs()
-            val previousSkills = skills.registeredSkills()
-            return listOf(
-                rt.requireService(ConfigManager::class.java).checkpoint(),
-                I18n.checkpoint(),
-                rt.requireService(ArenaManager::class.java).checkpoint(),
-                rt.requireService(LobbyManager::class.java).checkpoint(),
-                Runnable { jobs.replaceAllRegistered(previousJobs) },
-                Runnable { skills.replaceAllRegistered(previousSkills) },
-                rt.requireService(AbilityService::class.java).checkpoint(),
-            )
-        }
+        private fun beginStop() = lifecycle.stop(::shutdown)
 
-        private fun runStage(module: IBootstrapModule, stage: StagePhase) {
-            val task = when (stage) {
-                StagePhase.LOAD -> module.install(rt)
-                StagePhase.START -> module.start(rt)
-                StagePhase.RELOAD -> module.reload(rt)
-                StagePhase.STOP -> module.stop(rt)
-            } ?: return
-
-            fun message(text: String?) {
-                if (!text.isNullOrBlank()) log.info(
-                    "[{}] [{}] {}",
-                    stage.tag(),
-                    module.name(),
-                    text
-                )
-            }
-            message(task.beginMessage())
-            task.action().run()
-            message(task.endMessage())
-        }
-
-        @Synchronized
-        override fun close() {
-            rt.ready = false
-            reloadTask?.cancel(false)
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { shutdown() }
-        }
-
-        private suspend fun shutdown() {
-            val elapsed = measureTime {
-                release("listeners") { PaperEventBridge.unregisterAll(plugin) }
-                release("periodic tasks") { rt.cancelTrackedTasks() }
-                release("game session and extensions") {
-                    val runtime = rt.getService(ExtensionRuntime::class.java)
-                    if (runtime == null) stopMutations() else runtime.close(::stopMutations)
-                }
-                installed.asReversed().filterNot {
-                    it is MutationModule || it is DatabaseModule
-                }.forEach(::stop)
-                installed.filterIsInstance<DatabaseModule>().forEach(::stop)
-                installed.clear()
-                release("scheduler") { scheduler.close() }
-                release("plugin scope") { scope.cancel() }
-            }
-            log.info("[Bootstrap] Disabled in {}ms.", elapsed.inWholeMilliseconds)
-        }
-
-        private fun stopMutations() {
-            installed.filterIsInstance<MutationModule>().forEach(::stop)
-        }
-
-        private fun stop(module: IBootstrapModule) =
-            release(module.name()) { runStage(module, StagePhase.STOP) }
-
-        private inline fun release(name: String, action: () -> Unit) {
-            try {
-                action()
-            } catch (failure: Throwable) {
+        private fun shutdown() {
+            var primary: Throwable? = null
+            fun failed(name: String, failure: Throwable) {
                 log.error("[Bootstrap] Failed to stop {}", name, failure)
+                val first = primary
+                if (first == null) primary = failure
+                else if (failure !== first) first.addSuppressed(failure)
+            }
+
+            fun release(name: String, action: () -> Unit) {
+                try {
+                    action()
+                } catch (failure: Throwable) {
+                    failed(name, failure)
+                }
+            }
+
+            startup?.cancel()
+            release("listeners") { PaperEventBridge.unregisterAll(plugin) }
+            producers.asReversed().forEach { release("producer", it::close) }
+            producers.clear()
+            val drain = scope.async(Dispatchers.Unconfined) {
+                try {
+                    withTimeout(25_000) {
+                        startup?.join()
+                        runtime?.close { features?.stopMutations() }
+                    }
+                } catch (failure: Throwable) {
+                    failed("session and extensions", failure)
+                }
+                features?.stop(::release)
+                withContext(Dispatchers.IO) {
+                    release("database") {
+                        database?.shutdown { features?.data?.flushParticipants() }
+                    }
+                }
+            }
+            drain.invokeOnCompletion { error ->
+                if (error != null) failed("shutdown", error)
+                release("scheduler", scheduler::close)
+                scope.cancel()
+                lifecycle.finish(primary)
             }
         }
 
