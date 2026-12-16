@@ -21,7 +21,7 @@ interface IAbilityConfigView {
         return "$base.$child"
     }
 
-    fun enabled(defaultValue: Boolean) =
+    fun enabled(defaultValue: Boolean): Boolean =
         StrictConfig.bool(
             section,
             "enabled",
@@ -29,7 +29,7 @@ interface IAbilityConfigView {
             path("enabled")
         )
 
-    fun defaultActive(defaultValue: Boolean) =
+    fun defaultActive(defaultValue: Boolean): Boolean =
         StrictConfig.bool(
             section,
             "default-active",
@@ -83,6 +83,6 @@ interface IAbilityConfigView {
             path,
             defaultValue,
             path(path)
-        )!!
+        ) ?: defaultValue
 
 }

@@ -152,12 +152,12 @@ internal class GameAdminHandlers(
         }
 
         val curMode = activeMode()
-        if (curMode != null && inst.type() != curMode) {
+        if (curMode != null && inst.type != curMode) {
             messenger.errorMini(
                 sender,
                 "Arena mode mismatch. Active: ${messenger.id(curMode.asString())} <gray>arena:</gray> ${
                     messenger.id(
-                        inst.type().asString()
+                        inst.type.asString()
                     )
                 }"
             )

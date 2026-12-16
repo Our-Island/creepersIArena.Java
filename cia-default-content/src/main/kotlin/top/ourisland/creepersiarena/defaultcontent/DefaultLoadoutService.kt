@@ -6,13 +6,12 @@ import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
 import top.ourisland.creepersiarena.game.api.player.LobbySelection
 import top.ourisland.creepersiarena.paper.api.*
-import java.util.function.LongSupplier
 
-class DefaultLoadoutService(
+internal class DefaultLoadoutService(
     private val jobs: JobLookup,
     private val skills: JobSkills,
     private val hotbar: SkillHotbar,
-    private val nowTick: LongSupplier,
+    private val nowTick: () -> Long,
 ) {
 
     fun enterBattle(player: Player, selection: LobbySelection) {
@@ -40,7 +39,7 @@ class DefaultLoadoutService(
         if (armor != null && armor.size == 4) {
             inventory.armorContents = Array(4) { armor[it]?.clone() }
         }
-        hotbar.render(player, skills.skillsOf(id), nowTick.asLong)
+        hotbar.render(player, skills.skillsOf(id), nowTick())
     }
 
 }

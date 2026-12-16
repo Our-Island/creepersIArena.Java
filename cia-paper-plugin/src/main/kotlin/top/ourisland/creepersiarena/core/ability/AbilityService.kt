@@ -38,7 +38,7 @@ class AbilityService(
     private val snapshot: AbilitySettings
         get() = if (reloadLock.isHeldByCurrentThread) candidate ?: published else published
 
-    override fun registerAbility(owner: RegistrationOwner, ability: IAbility) =
+    override fun registerAbility(owner: RegistrationOwner, ability: IAbility): Unit =
         registerAbility(owner, *arrayOf(ability))
 
     override fun registerAbility(owner: RegistrationOwner, vararg providers: IAbility) {
@@ -83,7 +83,7 @@ class AbilityService(
         )
     }
 
-    override fun adminEnabled(abilityId: AbilityId) =
+    override fun adminEnabled(abilityId: AbilityId): Boolean =
         abilityId !in disabled
 
     override fun abilityIds(): List<AbilityId> =
@@ -95,10 +95,10 @@ class AbilityService(
     override fun config(abilityId: AbilityId): IAbilityConfigView =
         snapshot.view(abilityId)
 
-    fun rules(game: Creation) =
+    fun rules(game: Creation): Map<AbilityId, AbilityRule> =
         snapshot.rules(game)
 
-    fun rules(context: AbilityContext) =
+    fun rules(context: AbilityContext): Map<AbilityId, AbilityRule> =
         snapshot.rules(context)
 
     private fun AbilitySettings.rules(game: Creation) = this.rules(
@@ -114,12 +114,12 @@ class AbilityService(
             id,
             context,
             adminEnabled(id)
-        ).at(context?.phase())
+        ).at(context?.phase)
         if (state == DENY) return false
         val session = players?.active
         val roster = session?.snapshot() as? RosterSnapshot<*>
         if (roster != null) {
-            val member = context?.player()?.let { roster.member(it.uniqueId) }
+            val member = context?.player?.let { roster.member(it.uniqueId) }
             state = state.combine(evaluate(id, "mode", "mode policy") {
                 roster.ability(member, id)
             })
@@ -166,7 +166,7 @@ class AbilityService(
         refreshSession()
     }
 
-    fun reloadProviders() = applySettings(AbilitySettings.read(file))
+    fun reloadProviders(): Unit = applySettings(AbilitySettings.read(file))
 
     private fun applySettings(next: AbilitySettings) = reloadLock.withLock {
         check(reloadLock.holdCount == 1) { "Recursive ability reload" }

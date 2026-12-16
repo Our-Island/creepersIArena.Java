@@ -13,21 +13,43 @@ import top.ourisland.creepersiarena.api.game.death.IDeathResolutionRegistry
 import top.ourisland.creepersiarena.api.game.mutation.IMutationRegistry
 import top.ourisland.creepersiarena.api.game.rest.IRestStateService
 import top.ourisland.creepersiarena.api.skill.runtime.ISkillStateStore
-import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.*
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_BOSSBAR
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_MAP_PROGRESS_ROTATION
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_PROGRESS_FEEDBACK
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_RESPAWN_RECOVERY
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BATTLE_RESPAWN_VISUALS
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.BUILTIN_DEATH_CLEANUP
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.KILL_FEEDBACK
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.PARTICLE_COSMETICS
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.PARTICLE_PREVIEW_DISPLAYS
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.PARTICLE_STORE
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_CELEBRATION_BOSSBAR
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_CELEBRATION_FIREWORKS
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_CHOOSE_JOB_PHASE
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_OBJECTIVE_FEEDBACK
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_ROUND_BOSSBAR
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_SELECTION_BARRIERS
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_SPECTATOR_TOUR
+import top.ourisland.creepersiarena.defaultcontent.DefaultContentAbilities.STEAL_WAITING_BOSSBAR
 import top.ourisland.creepersiarena.defaultcontent.economy.DefaultCurrencies
 import top.ourisland.creepersiarena.defaultcontent.economy.cosmetic.particle.DefaultParticleCosmetics
 import top.ourisland.creepersiarena.defaultcontent.economy.cosmetic.particle.ParticlePreviewDisplayService
 import top.ourisland.creepersiarena.defaultcontent.economy.store.DefaultParticleStore
 import top.ourisland.creepersiarena.defaultcontent.economy.store.DefaultParticleStoreAccessListener
 import top.ourisland.creepersiarena.defaultcontent.game.death.*
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.*
 import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.config.BattleModeConfig
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealEffects
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealFrame
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealGameplayListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.paper.BattleEffects
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.paper.BattleGameplayListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.paper.BattleRespawnEffectsListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.rules.BattleDisplay
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.rules.BattleProgress
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.rules.BattleRules
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.paper.StealEffects
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.paper.StealGameplayListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.rules.StealFrame
 import top.ourisland.creepersiarena.defaultcontent.game.mutation.acceleratedtime.AcceleratedTimeMutationEffect
 import top.ourisland.creepersiarena.defaultcontent.job.listener.SkillImplementationListener
-import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinCombatUtils
+import top.ourisland.creepersiarena.defaultcontent.job.utils.CombatSkill
 import top.ourisland.creepersiarena.extension.api.ExtensionContext
 import top.ourisland.creepersiarena.extension.api.ExtensionDefinition
 import top.ourisland.creepersiarena.extension.api.ICiaExtension
@@ -37,8 +59,8 @@ import top.ourisland.creepersiarena.paper.api.*
 import top.ourisland.creepersiarena.paper.api.PaperContent.Installation.*
 
 @CiaExtensionInfo(
-    id = "cia-default-content",
-    namespace = "cia",
+    id = DefaultContentIds.EXTENSION_ID,
+    namespace = DefaultContentIds.NAMESPACE_VALUE,
     name = "CreepersIArena Default Content",
     apiVersion = 2,
     authors = ["Our Island", "Chiloven945", "xqysp"],
@@ -46,38 +68,22 @@ import top.ourisland.creepersiarena.paper.api.PaperContent.Installation.*
 )
 class DefaultContentExtension : ICiaExtension {
 
+    private lateinit var sessionSettings: SessionSettings
+    private lateinit var lobbyKits: LobbyKits
     private lateinit var steal: StealEffects
     private lateinit var recovery: BattleRespawnEffectsListener
 
     override fun onLoad(context: ExtensionContext): ExtensionDefinition {
         val paper = context.requireService(PaperContent::class.java)
-        val resources = buildList {
-            fun request(path: String, installation: PaperContent.Installation) {
-                add(path)
-                paper.resource(path, path.removePrefix("default-content/"), installation)
-            }
-
-            request("default-content/config.yml", MERGE_YAML)
-            request("default-content/arena.yml", MERGE_YAML)
-            request("default-content/skill.yml", COPY_IF_MISSING)
-            request("default-content/death-messages.yml", COPY_IF_MISSING)
-            request("lang/en_us.properties", MERGE_PROPERTIES)
-            request("lang/zh_cn.properties", MERGE_PROPERTIES)
-        }
+        val resources = paper.installResources()
         paper.components(javaClass.packageName)
-        val battle = BattleEffects(
-            context.requireService(PaperTasks::class.java),
-            context.requireService(SessionData::class.java),
-        )
+        val tasks = context.requireService(PaperTasks::class.java)
+        val sessions = context.requireService(SessionData::class.java)
         val modes = context.requireService(PlayerModes::class.java)
-        val battleMode = modes.define(DefaultModeIds.BATTLE) { creation ->
-            val settings = context.requireService(SessionSettings::class.java).resolve(creation)
-            val rules = BattleRules(BattleModeConfig.from(settings.config), settings.spawns)
-            PlayerModeConfig(settings.players, rules)
-        }
-        steal = StealEffects(context)
+        val battle = BattleEffects(tasks, sessions)
+        steal = StealEffects(tasks, sessions, context.requireService(ActiveRoster::class.java))
         return ExtensionDefinition(
-            modes = listOf(battleMode, steal.mode),
+            modes = listOf(modes.battleMode(), modes.stealMode()),
             skills = emptyList(),
             effects = battle.bindings + steal.binding,
             requiredEffects = listOf(
@@ -99,8 +105,41 @@ class DefaultContentExtension : ICiaExtension {
         )
     }
 
+    private fun PaperContent.installResources() =
+        buildList {
+            fun request(path: String, installation: PaperContent.Installation) {
+                add(path)
+                resource(path, path.removePrefix("default-content/"), installation)
+            }
+
+            request("default-content/config.yml", MERGE_YAML)
+            request("default-content/arena.yml", MERGE_YAML)
+            request("default-content/skill.yml", COPY_IF_MISSING)
+            request("default-content/death-messages.yml", COPY_IF_MISSING)
+            request("lang/en_us.properties", MERGE_PROPERTIES)
+            request("lang/zh_cn.properties", MERGE_PROPERTIES)
+        }
+
+    private fun PlayerModes.battleMode() =
+        define(DefaultModeIds.BATTLE) {
+            val settings = sessionSettings.resolve(it)
+            val rules = BattleRules(BattleModeConfig.from(settings.config), settings.spawns)
+            PlayerModeConfig(settings.players, rules)
+        }
+
+    private fun PlayerModes.stealMode() =
+        define(DefaultModeIds.STEAL) {
+            steal.create(
+                it.session,
+                sessionSettings.resolve(it),
+                lobbyKits
+            )
+        }
+
     override fun onEnable(context: ExtensionContext) {
         val paper = context.requireService(PaperContent::class.java)
+        sessionSettings = context.requireService(SessionSettings::class.java)
+        lobbyKits = context.requireService(LobbyKits::class.java)
         val plugin = paper.plugin()
         val sessions = context.requireService(ActiveRoster::class.java)
         val skills = context.requireService(ISkillStateStore::class.java)
@@ -109,11 +148,23 @@ class DefaultContentExtension : ICiaExtension {
         val tasks = context.requireService(PaperTasks::class.java)
         val config = plugin.dataFolder.toPath().resolve("config.yml")
 
+        val jobSkills = context.requireService(JobSkills::class.java)
+        val kit = DefaultLoadoutService(
+            context.requireService(JobLookup::class.java),
+            jobSkills,
+            context.requireService(SkillHotbar::class.java),
+            ticks::nowTick
+        )
         context.listen(
             PlayerInventoryUpdate::class.java,
-            DefaultInventory(context)::update
+            DefaultInventory(kit, lobbyKits)::update
         )
-        BuiltinCombatUtils.installSessions(sessions)
+        val combatSkills = DefaultJobIds.all
+                .flatMap(jobSkills::skillsOf)
+                .filterIsInstance<CombatSkill>()
+        combatSkills.forEach { it.sessions = sessions }
+        context.own { combatSkills.forEach { it.sessions = null } }
+        context.own(SkillEntities::clear)
         context.registerAbilities(paper)
         context.requireService(IMutationRegistry::class.java).registerMutation(
             paper.owner(),
@@ -127,12 +178,12 @@ class DefaultContentExtension : ICiaExtension {
         val gate = context.requireService(IAbilityGate::class.java)
         recovery = BattleRespawnEffectsListener(tasks, sessions, gate)
         val previews = ParticlePreviewDisplayService(
-            plugin,
+            tasks,
             gate,
             context.requireService(ICosmeticRegistry::class.java),
             config,
         )
-        context.own(previews::stop)
+        context.own(previews::close)
         previews.start()
         paper.listen(
             SkillEntities,
@@ -157,7 +208,8 @@ class DefaultContentExtension : ICiaExtension {
         )
     }
 
-    override fun onDisable(context: ExtensionContext) = Unit
+    override fun onDisable(context: ExtensionContext): Unit =
+        Unit
 
     private fun ExtensionContext.registerAbilities(paper: PaperContent) {
         val registry = requireService(IAbilityRegistry::class.java)
@@ -180,7 +232,12 @@ class DefaultContentExtension : ICiaExtension {
             PARTICLE_STORE,
             PARTICLE_COSMETICS,
             PARTICLE_PREVIEW_DISPLAYS,
-        ).forEach { registry.registerAbility(paper.owner(), SimpleAbility(it)) }
+        ).forEach {
+            registry.registerAbility(
+                paper.owner(),
+                SimpleAbility(it)
+            )
+        }
     }
 
     private fun ExtensionContext.registerDeathContent(

@@ -44,7 +44,7 @@ class WalletService(
         }
     }
 
-    override fun loaded(playerId: UUID?) =
+    override fun loaded(playerId: UUID?): Boolean =
         playerId != null
                 && playerData.loaded(playerId)
                 && wallets.containsKey(playerId)
@@ -67,7 +67,7 @@ class WalletService(
         playerId: UUID?,
         amount: CurrencyAmount?,
         reason: WalletChangeReason?
-    ) =
+    ): WalletTransactionResult =
         change(
             playerId,
             reason,
@@ -96,7 +96,7 @@ class WalletService(
         playerId: UUID?,
         amount: CurrencyAmount?,
         reason: WalletChangeReason?
-    ) =
+    ): WalletTransactionResult =
         change(
             playerId,
             reason,
@@ -120,7 +120,7 @@ class WalletService(
         playerId: UUID?,
         cost: CurrencyCost?,
         reason: WalletChangeReason?
-    ) =
+    ): WalletTransactionResult =
         change(
             playerId,
             reason,
@@ -128,7 +128,7 @@ class WalletService(
             cost
         ) { balances ->
             val remaining = balances.toMutableMap()
-            requireNotNull(cost).amounts()
+            requireNotNull(cost).amounts
                     .filter { it.positive() }
                     .map { amount ->
                         val id = requireNotNull(amount.currencyId)
@@ -158,24 +158,24 @@ class WalletService(
 
         if (!valid) {
             return WalletTransactionResult(
-                false,
-                false,
-                emptyMap(),
-                emptyMap(),
-                emptyMap(),
-                reason
+                success = false,
+                disabled = false,
+                beforeBalances = emptyMap(),
+                afterBalances = emptyMap(),
+                missingAmounts = emptyMap(),
+                reason = reason
             )
         }
         val before = balances(playerId)
         val missing = missing(playerId, cost)
         if (missing.isNotEmpty()) {
             return WalletTransactionResult(
-                false,
-                false,
-                before,
-                before,
-                missing,
-                reason
+                success = false,
+                disabled = false,
+                beforeBalances = before,
+                afterBalances = before,
+                missingAmounts = missing,
+                reason = reason
             )
         }
 
@@ -185,23 +185,23 @@ class WalletService(
             val next = current + changes.associate { it.currency to it.after }
             if (!persist(playerId, changes, reason)) {
                 return WalletTransactionResult(
-                    false,
-                    false,
-                    before,
-                    before,
-                    emptyMap(),
-                    reason
+                    success = false,
+                    disabled = false,
+                    beforeBalances = before,
+                    afterBalances = before,
+                    missingAmounts = emptyMap(),
+                    reason = reason
                 )
             }
             wallets[playerId] = next
         }
         return WalletTransactionResult(
-            true,
-            false,
-            before,
-            balances(playerId),
-            emptyMap(),
-            reason
+            success = true,
+            disabled = false,
+            beforeBalances = before,
+            afterBalances = balances(playerId),
+            missingAmounts = emptyMap(),
+            reason = reason
         )
     }
 
@@ -238,14 +238,14 @@ class WalletService(
         return !write.isCompletedExceptionally
     }
 
-    override fun canAfford(playerId: UUID?, cost: CurrencyCost?) =
+    override fun canAfford(playerId: UUID?, cost: CurrencyCost?): Boolean =
         loaded(playerId) && missing(playerId, cost).isEmpty()
 
     fun missing(playerId: UUID?, cost: CurrencyCost?): Map<CurrencyId, Long> =
         when {
             cost == null || !loaded(playerId) -> emptyMap()
             else -> buildMap {
-                cost.amounts().forEach {
+                cost.amounts.forEach {
                     if (!it.positive())
                         return@forEach
                     val id = requireNotNull(it.currencyId)

@@ -46,7 +46,7 @@ internal object RegistrySuggestions {
     ): CompletableFuture<Suggestions> {
         if (arenas == null) return builder.buildFuture()
         val ids = arenas.all
-                .map { arena -> arena.id().value }
+                .map { arena -> arena.id.value }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }
@@ -68,7 +68,7 @@ internal object RegistrySuggestions {
     ): CompletableFuture<Suggestions> {
         if (registry == null) return builder.buildFuture()
         val ids = registry.stores()
-                .map { store -> store.id().asString() }
+                .map { store -> store.id.asString() }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         return CiaSuggestions.withPrefix(builder, ids)
     }

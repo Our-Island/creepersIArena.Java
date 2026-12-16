@@ -40,7 +40,7 @@ class ArenaInstanceTest {
         assertEquals(listOf(redSpawn), arena.spawnGroup("red"))
         assertEquals(listOf(blueSpawn), arena.spawnGroup(" blue "))
         assertTrue(arena.spawnGroup("missing").isEmpty())
-        assertNotSame(anchor, arena.anchor())
+        assertNotSame(anchor, arena.anchor)
 
         redSpawn.x = 99.0
         groups["green"] = listOf(Location(null, 5.0, 65.0, 5.0))
@@ -50,8 +50,8 @@ class ArenaInstanceTest {
         val returnedSpawn = arena.spawnGroup("red").first()
         returnedSpawn.x = 77.0
         assertEquals(10.0, arena.spawnGroup("red").first().x)
-        assertThrows<UnsupportedOperationException> { arena.spawnGroup("red").clear() }
-        assertThrows<UnsupportedOperationException> { arena.spawnGroups().clear() }
+        assertThrows<UnsupportedOperationException> { (arena.spawnGroup("red") as MutableList).clear() }
+        assertThrows<UnsupportedOperationException> { (arena.spawnGroups as MutableMap).clear() }
 
         val fallback = arena.firstSpawnOrAnchor("missing")
         assertNotSame(anchor, fallback)

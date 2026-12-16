@@ -24,7 +24,7 @@ class StoreService(
             openStores.remove(player.uniqueId)
     }
 
-    override fun openStore(player: Player?, storeId: StoreId?) =
+    override fun openStore(player: Player?, storeId: StoreId?): Boolean =
         open(player, storeId, null)
 
     override fun openItem(
@@ -57,8 +57,8 @@ class StoreService(
         val holder = StoreInventoryHolder(id, 0)
         val inventory = Bukkit.createInventory(
             holder,
-            store.rows() * 9,
-            store.title()
+            store.rows * 9,
+            store.title
         ).also(holder::attach)
 
         val context = StoreRenderContext(player, store, 0)

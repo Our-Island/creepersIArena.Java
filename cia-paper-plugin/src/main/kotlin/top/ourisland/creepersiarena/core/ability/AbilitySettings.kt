@@ -18,17 +18,28 @@ internal class AbilitySettings private constructor(private val source: YamlConfi
 
     companion object {
 
-        fun read(file: Path) = AbilitySettings(file.readYaml())
+        fun read(file: Path) =
+            AbilitySettings(file.readYaml())
 
     }
 
     private val configuredIds by lazy {
         buildSet {
             val path = "game.abilities"
-            val root = StrictConfig.section(source, path, path) ?: return@buildSet
+            val root = StrictConfig.section(
+                source,
+                path,
+                path
+            ) ?: return@buildSet
             root.getKeys(false).forEach {
                 val namespacePath = "$path.$it"
-                val section = requireNotNull(StrictConfig.section(root, it, namespacePath)) {
+                val section = requireNotNull(
+                    StrictConfig.section(
+                        root,
+                        it,
+                        namespacePath
+                    )
+                ) {
                     "Missing ability namespace section $namespacePath"
                 }
                 val namespace = try {
@@ -97,8 +108,8 @@ internal class AbilitySettings private constructor(private val source: YamlConfi
         var decision = if (view.defaultActive(false)) ALLOW else PASS
         var allowed: Set<String>? = null
         val paths = listOfNotNull(
-            context?.modeId()?.let { "modes.${CiaConfigPaths.section(it)}" },
-            context?.arenaId()?.let { "arenas.${it.value}" },
+            context?.modeId?.let { "modes.${CiaConfigPaths.section(it)}" },
+            context?.arenaId?.let { "arenas.${it.value}" },
         )
         paths.forEach {
             val path = "${section.currentPath}.$it"
@@ -107,7 +118,7 @@ internal class AbilitySettings private constructor(private val source: YamlConfi
                 it,
                 path
             ) ?: return@forEach
-            if (override.contains("enabled")) {
+            if ("enabled" in override) {
                 if (!StrictConfig.bool(
                         override,
                         "enabled",

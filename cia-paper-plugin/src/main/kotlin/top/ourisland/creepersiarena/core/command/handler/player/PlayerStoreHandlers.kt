@@ -24,7 +24,7 @@ internal class PlayerStoreHandlers(
     fun defaultStore(sender: CommandSender) {
         val registry = this.stores
 
-        val stores = registry.stores().sortedBy { store -> store.id().asString() }
+        val stores = registry.stores().sortedBy { store -> store.id.asString() }
         if (stores.isEmpty()) {
             messenger.warn(sender, "No stores are registered.")
             return
@@ -35,16 +35,16 @@ internal class PlayerStoreHandlers(
                 panel.row(
                     "<click:suggest_command:'/cia store ${
                         CommandMessenger.escapeForAttribute(
-                            store.id().asString()
+                            store.id.asString()
                         )
                     }'>${
                         messenger.id(
-                            store.id().asString()
+                            store.id.asString()
                         )
                     }</click> <dark_gray>-</dark_gray> <gray>items:</gray> ${
                         "<gold>${
                             registry.items(
-                                store.id()
+                                store.id
                             ).size
                         }</gold>"
                     }"
@@ -55,7 +55,7 @@ internal class PlayerStoreHandlers(
             return
         }
 
-        store(sender, stores.first().id())
+        store(sender, stores.first().id)
     }
 
     fun store(sender: CommandSender, storeId: StoreId) {

@@ -1,7 +1,8 @@
 package top.ourisland.creepersiarena.core.game.death
 
 import org.bukkit.event.entity.EntityDamageEvent
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import top.ourisland.creepersiarena.api.game.death.DeathAttribution
 import top.ourisland.creepersiarena.api.game.death.DeathCauseId
@@ -20,7 +21,7 @@ class DamageAttributionStoreTest {
         store.record(victimId, attribution)
         assertEquals(
             attribution,
-            store.findRecent(victimId, 610L).orElseThrow(),
+            store.findRecent(victimId, 610L),
         )
     }
 
@@ -42,7 +43,7 @@ class DamageAttributionStoreTest {
         val store = DamageAttributionStore(600L)
         val victimId = UUID.randomUUID()
         store.record(victimId, attribution(victimId, UUID.randomUUID(), 10L))
-        assertTrue(store.findRecent(victimId, 611L).isEmpty)
+        assertNull(store.findRecent(victimId, 611L))
     }
 
     @Test
@@ -51,7 +52,7 @@ class DamageAttributionStoreTest {
         val victimId = UUID.randomUUID()
         store.record(victimId, attribution(victimId, UUID.randomUUID(), 10L))
         store.tick(611L)
-        assertTrue(store.findRecent(victimId, 611L).isEmpty)
+        assertNull(store.findRecent(victimId, 611L))
     }
 
     @Test
@@ -89,7 +90,7 @@ class DamageAttributionStoreTest {
         assertEquals(attackerId, effective.attackerId)
         assertEquals(
             StandardDeathCauses.FALL,
-            store.findRecent(victimId, 12L).orElseThrow().causeId,
+            store.findRecent(victimId, 12L)?.causeId,
         )
     }
 
@@ -127,7 +128,7 @@ class DamageAttributionStoreTest {
         assertNull(effective.attackerId)
         assertEquals(
             StandardDeathCauses.CONTACT,
-            store.findRecent(victimId, 12L).orElseThrow().causeId,
+            store.findRecent(victimId, 12L)?.causeId,
         )
     }
 

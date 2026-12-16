@@ -63,6 +63,18 @@ internal class ExtensionDiagnostics(
 
         appendList(lines, "registered-jobs", snapshot.jobs)
         appendList(lines, "registered-skills", snapshot.skills)
+        with(loaded.inventory) {
+            appendList(lines, "paper.jobs", paperJobs)
+            appendList(lines, "paper.skills", paperSkills)
+            appendList(lines, "portable.jobs", portableJobs)
+            appendList(lines, "portable.commands", portableSkills)
+            if (sharedJobs.isNotEmpty()) appendList(lines, "shared.job-ids", sharedJobs.toList())
+            if (sharedSkills.isNotEmpty()) appendList(
+                lines,
+                "shared.skill-ids",
+                sharedSkills.toList()
+            )
+        }
         appendList(lines, "registered-modes", snapshot.modes)
         appendList(lines, "registered-listeners", snapshot.listeners)
         appendList(lines, "installed-resources", snapshot.installedResources)

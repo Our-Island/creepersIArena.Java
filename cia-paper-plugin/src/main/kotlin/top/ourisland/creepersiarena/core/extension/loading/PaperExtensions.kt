@@ -3,6 +3,8 @@ package top.ourisland.creepersiarena.core.extension.loading
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner
+import top.ourisland.creepersiarena.api.job.IJob
+import top.ourisland.creepersiarena.api.skill.ISkillDefinition
 import top.ourisland.creepersiarena.core.database.DatabaseMigrationRegistry
 import top.ourisland.creepersiarena.core.extension.discovery.AnnotationComponentScanner
 import top.ourisland.creepersiarena.core.extension.discovery.ComponentCatalog
@@ -85,8 +87,8 @@ internal class PaperRegistration(
     private val requests = linkedSetOf<Request>()
     private val packages = linkedSetOf<String>()
     private val listeners = mutableListOf<Listener>()
-    private val components = ComponentCatalog(NamespaceRegistry().apply { claim(source.owner) })
-    private lateinit var definition: ExtensionDefinition
+    lateinit var inventory: ProviderInventory
+        private set
     private var published = false
 
     override fun owner() =
@@ -100,12 +102,12 @@ internal class PaperRegistration(
         target: String,
         installation: Installation
     ) {
-        check(!::definition.isInitialized)
+        check(!::inventory.isInitialized)
         requests += Request(source, target, installation)
     }
 
     override fun components(packageName: String) {
-        check(!::definition.isInitialized)
+        check(!::inventory.isInitialized)
         packages += packageName
     }
 
@@ -120,11 +122,11 @@ internal class PaperRegistration(
     }
 
     fun validate(definition: ExtensionDefinition) {
-        this.definition = definition
-        for ((source1, target) in requests) {
+        for ((path, target) in requests) {
             files.resolvePluginDataTarget(target)
-            require(source1 in definition.resources) { "Undeclared resource $source1" }
+            require(path in definition.resources) { "Undeclared resource $path" }
         }
+        val components = ComponentCatalog(NamespaceRegistry().apply { claim(owner()) })
         val scanner = AnnotationComponentScanner()
         packages.forEach {
             scanner.scanInto(
@@ -135,11 +137,8 @@ internal class PaperRegistration(
                 owner()
             )
         }
-        catalog.validateComponents(
-            owner(),
-            components.jobs(),
-            components.skills(),
-        )
+        inventory = ProviderInventory(components.jobs(), components.skills(), definition)
+        catalog.validateComponents(owner(), inventory.jobs, inventory.skills)
     }
 
     fun install() {
@@ -150,11 +149,7 @@ internal class PaperRegistration(
                 Installation.MERGE_PROPERTIES -> files.mergePropertiesResource(path, target)
             }
         }
-        catalog.registerComponents(
-            owner(),
-            components.jobs(),
-            components.skills(),
-        )
+        catalog.registerComponents(owner(), inventory.jobs, inventory.skills)
     }
 
     fun registerListeners() {
@@ -166,11 +161,9 @@ internal class PaperRegistration(
     fun snapshot(): ExtensionRegistrationSnapshot {
         val resources = files.snapshot()
         return ExtensionRegistrationSnapshot(
-            components.jobs().map { it.id().asString() } +
-                    definition.jobs.map { it.id.asString() },
-            components.skills().map { it.id().asString() } +
-                    definition.skills.map { it.id.asString() },
-            definition.modes.map { it.id().asString() },
+            inventory.paperJobs + inventory.portableJobs,
+            inventory.paperSkills + inventory.portableSkills,
+            inventory.portable.modes.map { it.id().asString() },
             listeners.map { it.javaClass.name },
             resources.installedResources,
             resources.mergedYamlResources,
@@ -196,5 +189,20 @@ internal class PublishedContent(
         }
         failure?.let { throw it }
     }
+
+}
+
+internal class ProviderInventory(
+    val jobs: List<IJob>,
+    val skills: List<ISkillDefinition>,
+    val portable: ExtensionDefinition,
+) {
+
+    val paperJobs = jobs.map { it.id().asString() }
+    val paperSkills = skills.map { it.id().asString() }
+    val portableJobs = portable.jobs.map { it.id.asString() }
+    val portableSkills = portable.skills.map { it.id.asString() }
+    val sharedJobs = paperJobs.intersect(portableJobs.toSet())
+    val sharedSkills = paperSkills.intersect(portableSkills.toSet())
 
 }

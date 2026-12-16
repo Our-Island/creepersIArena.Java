@@ -120,6 +120,9 @@ subprojects {
                         val bytes = file.readText(Charsets.ISO_8859_1)
                         val reducer =
                             file.nameWithoutExtension.substringBefore('$').endsWith("Reducer")
+                        val rules = module == "default-content" &&
+                                "/defaultcontent/game/mode/" in file.invariantSeparatorsPath &&
+                                "/rules/" in file.invariantSeparatorsPath
                         val game = module == "runtime" &&
                                 "/game/runtime/" in file.invariantSeparatorsPath
                         val core = "top/ourisland/creepersiarena/core/"
@@ -136,6 +139,18 @@ subprojects {
                                 "top/ourisland/creepersiarena/extension/runtime/",
                                 "top/ourisland/creepersiarena/core/"
                             )
+
+                            rules -> buildList {
+                                addAll(denied)
+                                addAll(platform)
+                                addAll(
+                                    listOf(
+                                        "top/ourisland/creepersiarena/paper/",
+                                        "top/ourisland/creepersiarena/defaultcontent/game/mode/battle/paper/",
+                                        "top/ourisland/creepersiarena/defaultcontent/game/mode/steal/paper/"
+                                    )
+                                )
+                            }
 
                             reducer -> denied + platform
                             else -> denied

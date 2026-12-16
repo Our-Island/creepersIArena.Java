@@ -1,5 +1,23 @@
 # Battle and Steal parity on 26.3
 
+## Production Folia gate
+
+Keep production Folia support blocked. The production JAR check rejects a Folia declaration. The
+isolated probe and the integration candidate are for rehearsal only. Preserve synchronous target
+selection and skill rejection on Paper until the cross-region design is approved.
+
+| Operation                             | Decision required before enabling Folia                                                                                                                                                |
+|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Blood Blink                           | Inspect feet, head and supporting blocks on their region owners. Preserve the farthest safe destination and the original activation tick.                                              |
+| Shadowstep                            | Replace the world-wide arrow scan with owner-maintained candidates. Preserve the shooter mark, spectral flag, 40-block limit and nearest eligible arrow.                               |
+| Combat and delayed skills             | Resolve attacker and target ownership again after scheduling. Preserve immediate cancellation, damage attribution, attack ordering and no cooldown on rejection.                       |
+| Particle preview and accelerated time | Gather audiences on player owners, change world time on the correct owner and retire pending work on disable. Preserve cadence and the distinction between physical and logical ticks. |
+| Native respawn                        | Capture the first location sent to the client. A later transfer from world spawn cannot establish parity.                                                                              |
+
+Review the design with separate regions, a retiring target, reconnects and rotation during pending
+work. Decide how to handle stale snapshots and cross-owner timing before changing selection or
+cooldown semantics. Retain the original synchronous decisions until then.
+
 ## Baseline
 
 The reference is commit b025030. ModeDefaultsTest pins the fallback records. The shipped
@@ -120,7 +138,7 @@ including when the game skips selection.
 
 ## Event and ability checks
 
-[ModeScenarioInputs](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/ModeScenarioInputs.kt)
+[ModeScenarioInputs](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/scenario/ModeScenarioInputs.kt)
 dispatches inventory and placement events against the clients' actual inventory views and world
 blocks. Damage comes from the server damage API. A MONITOR listener records the cancellation
 decision independently of health changes and resistance.
@@ -141,7 +159,7 @@ decision independently of health changes and resistance.
 
 Use the [isolated adapter procedure](event-decision-model.md#running-the-isolated-adapter-probe)
 with both
-clients. [ModeScenario](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/ModeScenario.kt)
+clients. [ModeScenario](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/scenario/ModeScenario.kt)
 runs the registered gameplay listeners, real player operations and manual logical ticks. It provides
 a synchronous driver for SessionPlayerModes, ability switches, empty job services and a rest
 observer. It invokes the production reducer directly on the shared owner. The probe therefore does

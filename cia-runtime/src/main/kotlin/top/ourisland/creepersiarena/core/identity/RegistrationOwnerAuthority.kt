@@ -3,6 +3,7 @@ package top.ourisland.creepersiarena.core.identity
 import top.ourisland.creepersiarena.api.identity.RegistrationOwner
 import top.ourisland.creepersiarena.extension.api.ExtensionId
 import top.ourisland.creepersiarena.game.api.Namespace
+import kotlin.streams.asSequence
 
 object RegistrationOwnerAuthority {
 
@@ -26,11 +27,9 @@ object RegistrationOwnerAuthority {
     private fun requireCoreCaller() {
         val authority = RegistrationOwnerAuthority::class.java
         val caller = callers.walk { frames ->
-            frames
+            frames.asSequence()
                     .map { it.declaringClass }
-                    .filter { it !== authority }
-                    .findFirst()
-                    .orElseThrow()
+                    .first { it !== authority }
         }
         if (caller.classLoader !== authority.classLoader ||
             !caller.name.startsWith("top.ourisland.creepersiarena.core.")

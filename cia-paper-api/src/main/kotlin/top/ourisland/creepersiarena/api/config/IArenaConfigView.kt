@@ -59,12 +59,12 @@ fun interface IArenaConfigView {
             key,
             defaultValue,
             "arena.settings.$key"
-        )!!
+        ) ?: defaultValue
 
     companion object {
 
         @JvmField
-        val EMPTY = IArenaConfigView { null }
+        val EMPTY: IArenaConfigView = IArenaConfigView { null }
 
     }
 

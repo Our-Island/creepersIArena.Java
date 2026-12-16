@@ -20,7 +20,7 @@ internal class StoreAdminHandlers(
     fun storeList(sender: CommandSender) {
         val registry = this.stores
 
-        val stores = registry.stores().sortedBy { store -> store.id().asString() }
+        val stores = registry.stores().sortedBy { store -> store.id.asString() }
         if (stores.isEmpty()) {
             messenger.warn(sender, "No stores are registered.")
             return
@@ -30,11 +30,11 @@ internal class StoreAdminHandlers(
         stores.forEach { store ->
             panel.row(
                 "<click:suggest_command:'/ciaa store open '>" + messenger.id(
-                    store.id()
+                    store.id
                             .asString()
                 ) + "</click> " +
-                        "<dark_gray>|</dark_gray> rows <gold>${store.rows()}</gold> " +
-                        "<dark_gray>|</dark_gray> items <gold>${registry.items(store.id()).size}</gold>"
+                        "<dark_gray>|</dark_gray> rows <gold>${store.rows}</gold> " +
+                        "<dark_gray>|</dark_gray> items <gold>${registry.items(store.id).size}</gold>"
             )
         }
         messenger.panel(sender, panel.build())

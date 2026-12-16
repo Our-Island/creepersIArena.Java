@@ -15,7 +15,6 @@ import top.ourisland.creepersiarena.game.runtime.player.CombatRules
 import top.ourisland.creepersiarena.paper.adapter.CombatResolver
 import top.ourisland.creepersiarena.paper.adapter.CoreDeathCauseMapper
 import java.util.*
-import kotlin.jvm.optionals.getOrNull
 
 class DeathResolutionService(
     private val log: Logger,
@@ -47,7 +46,7 @@ class DeathResolutionService(
     private fun resolve(event: EntityDamageEvent, victim: Player): DeathAttribution? {
         registry.resolvers().forEach {
             try {
-                val hit = it.value.resolveDamage(event, victim).getOrNull() ?: return@forEach
+                val hit = it.value.resolveDamage(event, victim) ?: return@forEach
                 namespaces.requireOwnership(it.owner, hit.causeId.namespace())
                 return hit
             } catch (failure: Throwable) {
@@ -114,7 +113,7 @@ class DeathResolutionService(
                     event,
                     victim,
                     recent
-                ).getOrNull() ?: return@forEach
+                ) ?: return@forEach
                 namespaces.requireOwnership(it.owner, cause.namespace())
                 return cause
             } catch (failure: Throwable) {

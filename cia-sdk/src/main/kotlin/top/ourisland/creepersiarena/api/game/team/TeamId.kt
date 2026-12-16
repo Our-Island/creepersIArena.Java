@@ -1,7 +1,5 @@
 package top.ourisland.creepersiarena.api.game.team
 
-import java.util.*
-
 @JvmRecord
 data class TeamId(val value: String) {
 
@@ -9,11 +7,11 @@ data class TeamId(val value: String) {
         require(pattern.matches(value)) { "Invalid team id: $value" }
     }
 
-    fun number(): OptionalInt {
-        if (!value.startsWith(PREFIX)) return OptionalInt.empty()
-        val number = value.removePrefix(PREFIX).toIntOrNull() ?: return OptionalInt.empty()
-        return if (number > 0) OptionalInt.of(number) else OptionalInt.empty()
-    }
+    val number: Int?
+        get() = when {
+            !value.startsWith(PREFIX) -> null
+            else -> value.removePrefix(PREFIX).toIntOrNull()?.takeIf { it > 0 }
+        }
 
     override fun toString(): String =
         value

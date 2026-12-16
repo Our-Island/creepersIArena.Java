@@ -9,7 +9,7 @@ deferred command cannot authorize a world write that already happened.
 ## Steal mining
 
 The production StealGameplayListener and the isolated probe inherit the same
-[break handler](../../cia-default-content/src/main/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/mining/StealMiningListener.kt).
+[break handler](../../cia-default-content/src/main/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/paper/StealMiningListener.kt).
 HIGHEST skips cancelled events. Production ignores players outside the active game. An in-game break
 is cancelled even outside the playing phase. Only a configured redstone target suppresses drops and
 experience. The LOWEST main-hand interaction continues to check the ready button first and uses the

@@ -19,9 +19,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.java.JavaPlugin
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.ModeScenario
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.MiningRound
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.mining.StealMiningListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.paper.StealMiningListener
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.rules.MiningRound
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.scenario.ModeScenario
 import top.ourisland.creepersiarena.game.api.*
 import top.ourisland.creepersiarena.game.runtime.GameDefinitionRegistry
 import top.ourisland.creepersiarena.game.runtime.GameSessionManager

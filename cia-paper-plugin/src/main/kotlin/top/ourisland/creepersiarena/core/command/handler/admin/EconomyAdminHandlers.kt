@@ -35,16 +35,13 @@ internal class EconomyAdminHandlers(
         val panel = CommandPanel.builder("Balance: ${player.name}")
         val balances = wallet.balances(player.uniqueId)
         currencies.currencies()
-                .sortedBy { currency -> currency.id().asString() }
-                .forEach { currency ->
+                .map { it.id() }
+                .sortedBy { it.asString() }
+                .forEach {
+                    val balance = balances[it] ?: 0L
                     panel.row(
-                        "<gray>•</gray> ${messenger.id(currency.id().asString())}" +
-                                " <dark_gray>=</dark_gray> <gold>${
-                                    balances.getOrDefault(
-                                        currency.id(),
-                                        0L
-                                    )
-                                }</gold>"
+                        "<gray>•</gray> ${messenger.id(it.asString())}" +
+                                " <dark_gray>=</dark_gray> <gold>$balance</gold>"
                     )
                 }
         messenger.panel(sender, panel.build())
@@ -89,14 +86,14 @@ internal class EconomyAdminHandlers(
             EconomyOperation.SET -> wallet.set(player.uniqueId, currencyAmount, reason)
         }
 
-        if (result.disabled()) {
+        if (result.disabled) {
             messenger.error(sender, "Currency ability is disabled.")
             return
         }
-        if (!result.success()) {
+        if (!result.success) {
             messenger.errorMini(
                 sender,
-                "Transaction failed. Missing: ${messenger.value(result.missingAmounts())}"
+                "Transaction failed. Missing: ${messenger.value(result.missingAmounts)}"
             )
             return
         }

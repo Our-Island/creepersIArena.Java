@@ -62,7 +62,7 @@ class MutationService(
         }
     }
 
-    fun reloadConfig() =
+    fun reloadConfig(): Unit =
         reload(abilities.config(id))
 
     fun reset(reason: MutationResetReason) {
@@ -173,7 +173,7 @@ class MutationService(
     private fun start(effect: IMutationEffect): MutationTriggerResult = try {
         val result = effect.start(this)
         val type: MutationId = effect.type()
-        timer.start(type, result.durationTicks())
+        timer.start(type, result.durationTicks)
         logger.info("[Mutation] Started {} for arena {}.", effect.type(), currentMarker())
         MutationTriggerResult.started(effect.type())
     } catch (failure: Throwable) {
@@ -207,7 +207,7 @@ class MutationService(
         return start(pickEffect() ?: return MutationTriggerResult.noEffect())
     }
 
-    fun nudgeFromDeath() =
+    fun nudgeFromDeath(): Unit =
         nudge(config.deathNudgeTicks)
 
     fun nudge(ticks: Int) {
@@ -215,13 +215,13 @@ class MutationService(
             reset(MutationResetReason.EXPIRED)
     }
 
-    override fun logger() =
+    override fun logger(): Logger =
         logger
 
-    override fun game() =
+    override fun game(): Creation? =
         games()
 
-    override fun world() =
+    override fun world(): World? =
         game()?.arena?.let(arenaWorld)
 
     override fun clockMode(): MutationClockMode =
@@ -254,7 +254,7 @@ class MutationService(
                 "effects=${registry.size()}$suffix"
     }
 
-    fun effectiveEnabled() =
+    fun effectiveEnabled(): Boolean =
         abilities.isEnabledForGame(id, "mutation")
 
     private fun currentLogicalScale(): Double =
@@ -265,19 +265,19 @@ class MutationService(
                 registry.get(timer.type)?.logicalScale(this) ?: 1.0
             )
 
-    fun gameSecondScale() =
+    fun gameSecondScale(): Double =
         currentLogicalScale()
 
-    fun skillTickScale() =
+    fun skillTickScale(): Double =
         currentLogicalScale()
 
-    fun serverTickScale() =
+    fun serverTickScale(): Double =
         currentLogicalScale()
 
-    fun maxLogicalStepsPerRun() =
+    fun maxLogicalStepsPerRun(): Int =
         config.maxLogicalStepsPerRun
 
-    fun clearPlayer(player: Player?) =
+    fun clearPlayer(player: Player?): Unit =
         registry.clearPlayer(player)
 
 }

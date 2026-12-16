@@ -1,23 +1,19 @@
 package top.ourisland.creepersiarena.defaultcontent
 
-import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.BattleState
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealLoadout
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealLobbyUi
-import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.runtime.StealSessionState
-import top.ourisland.creepersiarena.extension.api.ExtensionContext
+import top.ourisland.creepersiarena.defaultcontent.game.mode.battle.rules.BattleState
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.paper.StealLoadout
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.paper.StealLobbyUi
+import top.ourisland.creepersiarena.defaultcontent.game.mode.steal.rules.StealSessionState
 import top.ourisland.creepersiarena.game.api.PlayerState
-import top.ourisland.creepersiarena.paper.api.*
+import top.ourisland.creepersiarena.paper.api.LobbyKits
+import top.ourisland.creepersiarena.paper.api.PlayerInventoryUpdate
 import top.ourisland.creepersiarena.paper.api.PlayerInventoryUpdate.Reason
 
-internal class DefaultInventory(context: ExtensionContext) {
+internal class DefaultInventory(
+    private val kit: DefaultLoadoutService,
+    private val lobby: LobbyKits,
+) {
 
-    private val kit = DefaultLoadoutService(
-        context.requireService(JobLookup::class.java),
-        context.requireService(JobSkills::class.java),
-        context.requireService(SkillHotbar::class.java),
-        context.requireService(SkillTicks::class.java)::nowTick,
-    )
-    private val lobby = context.requireService(LobbyKits::class.java)
     private val waiting = StealLobbyUi(lobby)
 
     fun update(event: PlayerInventoryUpdate) {

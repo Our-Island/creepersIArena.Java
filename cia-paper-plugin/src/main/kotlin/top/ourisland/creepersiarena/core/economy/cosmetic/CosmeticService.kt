@@ -70,7 +70,7 @@ class CosmeticService(
         val id = selected(player.uniqueId, CosmeticSlot.PARTICLE_TRAIL) ?: return
         val cosmetic = registry.cosmetic(id) as? IParticleCosmetic ?: return
 
-        val interval = cosmetic.schedule().intervalTicks()
+        val interval = cosmetic.schedule().intervalTicks
         if (interval <= 0L || currentTick % interval != 0L) return
 
         val origin = player.location
@@ -90,7 +90,7 @@ class CosmeticService(
         }
     }
 
-    override fun loaded(playerId: UUID?) =
+    override fun loaded(playerId: UUID?): Boolean =
         playerId != null
                 && playerData.loaded(playerId)
                 && cosmetics.containsKey(playerId)

@@ -18,11 +18,10 @@ class SkillRuntime(
 ) {
 
     fun handle(job: JobId, ctx: SkillContext, cooldownEnabled: Boolean) {
-        val player = ctx.player
         val skills = registry.skillsOf(job)
         if (skills.isEmpty()) return
 
-        val playerId = player!!.uniqueId
+        val playerId = requireNotNull(ctx.player).uniqueId
         val now = ctx.nowTick
         val factor = cooldownFactor().takeIf { it.isFinite() && it >= 0 } ?: 1.0
 

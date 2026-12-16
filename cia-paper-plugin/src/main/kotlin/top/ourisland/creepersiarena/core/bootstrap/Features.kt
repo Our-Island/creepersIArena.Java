@@ -225,7 +225,7 @@ internal class Features(
         log,
         { roster.active?.context },
         { roster.active?.snapshot() as? ParticipantSnapshot },
-        { arenas[it]?.world() },
+        { arenas[it]?.world },
         gate,
         mutationRegistry,
     )

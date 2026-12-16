@@ -10,13 +10,12 @@ import org.bukkit.event.entity.EntityRemoveEvent
 import org.bukkit.event.world.EntitiesLoadEvent
 import org.bukkit.persistence.PersistentDataType
 import org.slf4j.LoggerFactory
-import top.ourisland.creepersiarena.defaultcontent.job.utils.BuiltinKeys
+import top.ourisland.creepersiarena.defaultcontent.job.utils.builtinKey
 import top.ourisland.creepersiarena.paper.api.PaperTasks
 import top.ourisland.creepersiarena.paper.api.TaskResult
 import java.lang.ref.WeakReference
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
-import java.util.function.Consumer
 
 internal object SkillEntities : Listener {
 
@@ -24,25 +23,35 @@ internal object SkillEntities : Listener {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val sources = ConcurrentHashMap<UUID, Source>()
 
-    private class Source(val owner: UUID, entity: Entity) {
+    private class Source(
+        val owner: UUID,
+        entity: Entity
+    ) {
 
         val reference = WeakReference(entity)
 
     }
 
-    @JvmStatic
+    fun clear() =
+        sources.clear()
+
     fun track(entity: Entity, owner: UUID) {
-        if (entity !is Player) sources[entity.uniqueId] = Source(owner, entity)
+        if (entity !is Player)
+            sources[entity.uniqueId] = Source(owner, entity)
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onLoad(event: EntitiesLoadEvent) {
-        for (entity in event.entities) {
+        event.entities.forEach { entity ->
             val raw = entity.persistentDataContainer.get(
-                BuiltinKeys.key("death_source_owner"), PersistentDataType.STRING,
-            ) ?: entity.scoreboardTags.firstOrNull { it.startsWith(OWNER_TAG) }
-                    ?.removePrefix(OWNER_TAG) ?: continue
-            val owner = runCatching { UUID.fromString(raw) }.getOrNull() ?: continue
+                builtinKey("death_source_owner"),
+                PersistentDataType.STRING,
+            ) ?: entity.scoreboardTags
+                    .firstOrNull { it.startsWith(OWNER_TAG) }
+                    ?.removePrefix(OWNER_TAG)
+            ?: return@forEach
+            val owner = runCatching { UUID.fromString(raw) }.getOrNull()
+                ?: return@forEach
             track(entity, owner)
         }
     }
@@ -55,8 +64,11 @@ internal object SkillEntities : Listener {
         }
     }
 
-    @JvmStatic
-    fun cleanup(player: Player, tasks: PaperTasks, remove: Consumer<Entity>) {
+    fun cleanup(
+        player: Player,
+        tasks: PaperTasks,
+        remove: (Entity) -> Unit
+    ) {
         val owner = player.uniqueId
         val world = player.world.uid
         for ((id, source) in sources) {
@@ -68,7 +80,7 @@ internal object SkillEntities : Listener {
             }
 
             fun cleanupOwned(current: Entity) {
-                if (sources[id] === source && current.world.uid == world) remove.accept(current)
+                if (sources[id] === source && current.world.uid == world) remove(current)
             }
 
             if (Bukkit.isOwnedByCurrentRegion(entity)) {

@@ -21,7 +21,7 @@ internal class AnnotationComponentScanner {
         catalog: ComponentCatalog,
         owner: RegistrationOwner,
     ) {
-        val types = names(root, basePackage.replace('.', '/'))
+        val types = names(root, basePackage.replace('.', '/') + "/")
                 .sorted()
                 .map {
                     Class.forName(it, false, loader)

@@ -45,7 +45,7 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
     private fun DeathAttribution.withRecentAttacker(victimId: UUID): DeathAttribution {
         if (attackerId != null) return this
         if (!CoreDeathCauseMapper.isExplicitEnvironmentalDamage(bukkitCause)) return this
-        val recent = recentHit(victimId, tick) ?: return this
+        val recent = findRecent(victimId, tick) ?: return this
         val attacker = recent.attackerId ?: return this
         if (recent.selfInflicted || attacker == victimId) return this
         return copy(
@@ -57,10 +57,7 @@ class DamageAttributionStore(validTicks: Long = CombatRules.HIT_WINDOW) {
     }
 
     @Synchronized
-    fun findRecent(victimId: UUID?, currentTick: Long): Optional<DeathAttribution> =
-        Optional.ofNullable(recentHit(victimId, currentTick))
-
-    private fun recentHit(victimId: UUID?, currentTick: Long): DeathAttribution? {
+    fun findRecent(victimId: UUID?, currentTick: Long): DeathAttribution? {
         val hit = hits[victimId] ?: return null
         if (currentTick - hit.tick <= lifetime) return hit
         hits.remove(victimId)

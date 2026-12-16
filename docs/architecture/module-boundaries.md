@@ -79,3 +79,27 @@ its mailbox. GameCoordinator manages connection lifetimes and replacements. Play
 detached roster values. The Paper adapter schedules entity and region effects. Default Content reads
 the snapshot through ActiveRoster. Only the plugin composition root supplies concrete services to
 the extension host.
+
+## Default Content
+
+Default Content is a separate v2 provider. Compile it against the SDK and Paper API. Both modes keep
+state transitions and scoring in their respective `rules` packages. The corresponding
+`paper` packages own listeners, world operations and presentation. Mode factories read configuration
+once per session. Acquire SessionSettings and LobbyKits in `onEnable` after the host has published
+feature services. Rules receive values and detached points. The Steal scenario in the test source
+set is also a probe input.
+
+The host inventories two kinds of content per registration owner. Paper classes supply job
+equipment, triggers and live skill executors. Portable definitions supply templates and command
+factories. Only the Paper catalog feeds live job selection and the skill hotbar. Diagnostics show
+both origins alongside the aggregate registration lists. Matching IDs across origins remain
+independent. Each registry validates duplicates within its own scope.
+
+Discovery sorts class names before instantiation and registers jobs before skills. Keep Avenger
+first for the default fallback. Preserve skill order within each job independently of slot numbers.
+The service entry and descriptor come from KSP. The plugin embeds the standalone archive at
+`META-INF/cia/bundled-extensions/cia-default-content.cia.jar`.
+
+The loader and the Java consumer example are the only Java sources. CI checks every tracked Java
+path. See [ADR-008](../decisions/ADR-008.md#normalized-sdk-and-paper-values) for construction of
+normalized SDK and Paper values.

@@ -17,11 +17,11 @@ class StoreRegistry(
 
     @Synchronized
     override fun registerStore(owner: RegistrationOwner, store: StoreDefinition) {
-        stores.register(owner, store.id(), store)
-        items.getOrPut(store.id()) { OwnedRegistry(namespaces) }
+        stores.register(owner, store.id, store)
+        items.getOrPut(store.id) { OwnedRegistry(namespaces) }
         logger.info(
             "[Store] Registered store {} by {}.",
-            store.id(),
+            store.id,
             owner.extensionId(),
         )
     }
@@ -32,8 +32,8 @@ class StoreRegistry(
         storeId: StoreId,
         item: IStoreItem,
     ) {
-        if (stores.get(storeId) == null) {
-            throw IllegalArgumentException("Cannot register item for unknown store " + storeId)
+        requireNotNull(stores[storeId]) {
+            "Cannot register item for unknown store $storeId"
         }
         items.getOrPut(storeId) { OwnedRegistry(namespaces) }.register(
             owner,
@@ -49,7 +49,7 @@ class StoreRegistry(
     }
 
     override fun store(storeId: StoreId): StoreDefinition? =
-        stores.get(storeId)?.value
+        stores[storeId]?.value
 
     override fun stores(): Collection<StoreDefinition> =
         stores.values()
@@ -64,11 +64,13 @@ class StoreRegistry(
 
     @Synchronized
     fun clearOwner(owner: RegistrationOwner) {
-        val removedStores = stores.entries().filter { it.owner === owner }.map { it.id }
+        val removedStores = stores.entries()
+                .filter { it.owner === owner }
+                .map { it.id }
         stores.clearOwner(owner)
-        items.values.forEach { registry -> registry.clearOwner(owner) }
+        items.values.forEach { it.clearOwner(owner) }
         removedStores.forEach(items::remove)
-        items.entries.removeIf { entry -> entry.value.entries().isEmpty() }
+        items.entries.removeIf { it.value.entries().isEmpty() }
     }
 
 }

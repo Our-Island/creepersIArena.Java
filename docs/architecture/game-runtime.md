@@ -82,7 +82,7 @@ Two unassigned players can generate progress, with the kill stored under team ze
 summaries. The immutable score preserves the configured progress cap while kills continue to
 accumulate.
 
-[BattleScoreTest](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/battle/BattleScoreTest.kt)
+[BattleScoreTest](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/battle/rules/BattleScoreTest.kt)
 exercises BattleRules through GameCoordinator and the session manager. A kill earns 75 points with
 three active fighters and 100 with two. Reconnecting invalidates the victim's previous participation
 token. The victim keeps the selected team after respawn, and a death attributed to the attacker's
@@ -102,7 +102,7 @@ between two arenas and checks that a respawn plan for the first is rejected in t
 adapter probe on Paper 26.3 build 273 and Folia 26.3 build 30 passed with one PlayerEvents listener
 reading the active roster.
 
-[StealPlayerRulesTest](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/runtime/StealPlayerRulesTest.kt)
+[StealPlayerRulesTest](../../cia-default-content/src/test/kotlin/top/ourisland/creepersiarena/defaultcontent/game/mode/steal/rules/StealPlayerRulesTest.kt)
 runs a three-player session through the mailbox. Cancelling readiness interrupts the countdown. A
 subsequent click retains the team preference. The tour includes the unready observer, while job
 selection and round entry include only the locked roster. A mining frame with an outstanding claim

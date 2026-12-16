@@ -22,8 +22,8 @@ class StoreClickListener(
         val store = registry.store(storeId) ?: return
         val entry = registry.item(storeId, itemId) ?: return
         val result = entry.click(StoreClickContext(player, store, service))
-        result.message()?.let { player.sendMessage(it) }
-        if (result.refresh()) service.refresh(player)
+        result.message?.let { player.sendMessage(it) }
+        if (result.refresh) service.refresh(player)
     }
 
     @EventHandler

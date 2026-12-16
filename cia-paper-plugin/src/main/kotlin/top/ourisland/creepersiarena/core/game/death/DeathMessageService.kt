@@ -10,7 +10,6 @@ import top.ourisland.creepersiarena.paper.api.Msg
 import top.ourisland.creepersiarena.paper.api.PaperTasks
 import top.ourisland.creepersiarena.paper.api.TaskResult
 import java.util.*
-import kotlin.jvm.optionals.getOrNull
 
 class DeathMessageService(
     private val log: Logger,
@@ -54,7 +53,7 @@ class DeathMessageService(
     private fun buildMessage(result: DeathResult): Component? {
         registry.messageProviders().forEach { registered ->
             try {
-                registered.value.buildMessage(result).getOrNull()?.let { return it }
+                registered.value.buildMessage(result)?.let { return it }
             } catch (failure: Throwable) {
                 log.warn("[Death] Message provider failed for {}", registered.owner, failure)
             }
